@@ -2,6 +2,28 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.2.0 — 2026-12-10 (Milestone 2)
+
+Diubah:
+- `Product` kini memuat `stock_available` (sementara = `stock_on_hand`; reservasi online mulai M6) dan `is_low_stock`.
+- `GET /products` menerima filter `low_stock`.
+
+Ditambahkan:
+- Supplier: `GET /suppliers` (filter `q`, `is_active`), `POST /suppliers` (201), `PATCH /suppliers/{id}`. Tidak ada hapus.
+- Pembelian:
+  - `GET /purchases` (filter `q`, `supplier_id`, `from`, `to`, `status`), `GET /purchases/{id}`.
+  - `POST /purchases` (201) — `{ supplier_id, invoice_number?, purchased_on, notes?, items: [{ product_id, quantity, unit_cost }] }`; total dihitung server.
+  - `POST /purchases/{id}/void` — `{ reason }`.
+- Stok:
+  - `GET /products/{id}/stock-movements` (kartu stok; filter `type`, `from`, `to`).
+  - `POST /products/{id}/stock-adjustments` (201) — `{ quantity, reason, note }`.
+- Opname:
+  - `GET /stocktakes` (filter `status`), `POST /stocktakes` (201), `GET /stocktakes/{id}`.
+  - `GET /stocktakes/{id}/items` (filter `has_difference`), `PUT /stocktakes/{id}/items` — `{ items: [{ product_id, counted_quantity|null }] }`.
+  - `POST /stocktakes/{id}/confirm`, `POST /stocktakes/{id}/cancel`.
+- Tipe mutasi stok: `purchase_in`, `purchase_void`, `adjustment`, `stocktake`.
+- Kode error: `PURCHASE_ALREADY_VOIDED` (409), `STOCKTAKE_CLOSED` (409), `STOCKTAKE_EMPTY` (422).
+
 ## 0.1.0 — 2026-12-10 (Milestone 1)
 
 Diubah:

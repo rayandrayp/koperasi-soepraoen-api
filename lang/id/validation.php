@@ -6,6 +6,7 @@
 */
 
 return [
+    'after_or_equal' => ':Attribute tidak boleh sebelum :date.',
     'array' => ':Attribute harus berupa daftar.',
     'before_or_equal' => ':Attribute tidak boleh melewati :date.',
     'boolean' => ':Attribute harus bernilai true atau false.',
@@ -32,11 +33,13 @@ return [
         'numeric' => ':Attribute minimal :min.',
         'string' => ':Attribute minimal :min karakter.',
     ],
+    'not_in' => ':Attribute tidak valid.',
     'multiple_of' => ':Attribute harus kelipatan :value.',
     'password' => [
         'letters' => ':Attribute harus mengandung huruf.',
         'numbers' => ':Attribute harus mengandung angka.',
     ],
+    'present' => ':Attribute wajib dikirim (boleh null).',
     'regex' => 'Format :attribute tidak valid.',
     'required' => ':Attribute wajib diisi.',
     'string' => ':Attribute harus berupa teks.',
@@ -82,5 +85,21 @@ return [
         'harga_jual' => 'harga jual',
         'stok_awal' => 'stok awal',
         'stok_minimum' => 'stok minimum',
+        'contact_person' => 'nama kontak',
+        'address' => 'alamat',
+        'notes' => 'catatan',
+        'supplier_id' => 'supplier',
+        'invoice_number' => 'nomor faktur',
+        'purchased_on' => 'tanggal pembelian',
+        'items' => 'item',
+        'items.*.product_id' => 'produk',
+        'items.*.quantity' => 'jumlah',
+        'items.*.unit_cost' => 'harga beli satuan',
+        'items.*.counted_quantity' => 'hitungan fisik',
+        'quantity' => 'jumlah',
+        'reason' => 'alasan',
+        'note' => 'keterangan',
+        'from' => 'tanggal mulai',
+        'to' => 'tanggal akhir',
     ],
 ];

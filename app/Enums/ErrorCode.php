@@ -30,6 +30,11 @@ enum ErrorCode: string
     case ImportCancelled = 'IMPORT_CANCELLED';
     case ImportEmpty = 'IMPORT_EMPTY';
 
+    // Stok
+    case PurchaseAlreadyVoided = 'PURCHASE_ALREADY_VOIDED';
+    case StocktakeClosed = 'STOCKTAKE_CLOSED';
+    case StocktakeEmpty = 'STOCKTAKE_EMPTY';
+
     // Bisnis (docs/spec.md bagian 5)
     case StockInsufficient = 'STOCK_INSUFFICIENT';
     case WalletInsufficient = 'WALLET_INSUFFICIENT';

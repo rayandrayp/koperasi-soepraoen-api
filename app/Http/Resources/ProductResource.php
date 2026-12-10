@@ -33,6 +33,10 @@ class ProductResource extends JsonResource
             'min_stock' => $this->min_stock,
             /** Stok fisik (jumlah mutasi stok). */
             'stock_on_hand' => $this->stock_on_hand,
+            /** Stok yang dapat dijual: stok fisik − reservasi pesanan online aktif (reservasi mulai M6). */
+            'stock_available' => $this->stock_on_hand,
+            /** Stok minimum > 0 dan stok ≤ stok minimum. */
+            'is_low_stock' => $this->min_stock > 0 && $this->stock_on_hand <= $this->min_stock,
             'photo_url' => $this->photo_path === null ? null : Storage::disk('public')->url($this->photo_path),
             'is_active' => $this->is_active,
             'is_online' => $this->is_online,

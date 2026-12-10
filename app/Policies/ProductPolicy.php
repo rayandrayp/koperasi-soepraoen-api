@@ -26,4 +26,12 @@ class ProductPolicy
     {
         return $user->hasRole(Role::Admin->value);
     }
+
+    /**
+     * Kartu stok dan penyesuaian stok.
+     */
+    public function manageStock(User $user): bool
+    {
+        return $user->hasRole(Role::Admin->value);
+    }
 }

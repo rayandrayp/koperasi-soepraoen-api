@@ -4,8 +4,14 @@ namespace App\Providers;
 
 use App\Enums\ErrorCode;
 use App\Models\Category;
+use App\Models\ImportBatch;
+use App\Models\Purchase;
+use App\Models\StockAdjustment;
+use App\Models\Stocktake;
+use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\WorkUnit;
+use App\Policies\AdminOnlyPolicy;
 use App\Policies\MasterDataPolicy;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -15,6 +21,7 @@ use Dedoc\Scramble\Support\Generator\Types\ArrayType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -28,6 +35,18 @@ class AppServiceProvider extends ServiceProvider
         foreach ([WorkUnit::class, Category::class, Unit::class] as $model) {
             Gate::policy($model, MasterDataPolicy::class);
         }
+
+        foreach ([Supplier::class, Purchase::class, Stocktake::class] as $model) {
+            Gate::policy($model, AdminOnlyPolicy::class);
+        }
+
+        // Nama pendek untuk referensi mutasi stok yang tampil di API (kartu stok).
+        Relation::morphMap([
+            'import_batch' => ImportBatch::class,
+            'purchase' => Purchase::class,
+            'stock_adjustment' => StockAdjustment::class,
+            'stocktake' => Stocktake::class,
+        ]);
 
         RateLimiter::for('login', function (Request $request) {
             $username = Str::lower($request->string('username')->value());

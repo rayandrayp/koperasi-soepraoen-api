@@ -19,6 +19,8 @@ class ListProductsRequest extends FormRequest
             'is_active' => ['sometimes', 'boolean'],
             'is_online' => ['sometimes', 'boolean'],
             'is_favorite' => ['sometimes', 'boolean'],
+            /** `true` = hanya produk dengan stok minimum > 0 dan stok ≤ stok minimum. */
+            'low_stock' => ['sometimes', 'boolean'],
             ...ListQuery::rules(['name', 'sku', 'selling_price', 'stock_on_hand', 'created_at']),
         ];
     }

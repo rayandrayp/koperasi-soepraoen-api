@@ -3,6 +3,12 @@
 return [
 
     /*
+    | Zona waktu operasional toko. Database dan API memakai UTC; zona ini
+    | dipakai untuk batas hari (nomor dokumen harian, filter tanggal).
+    */
+    'timezone' => 'Asia/Jakarta',
+
+    /*
     | Akun admin pertama yang dibuat oleh AdminAwalSeeder. Password wajib
     | diisi lewat .env; seeder menolak berjalan bila kosong.
     */
