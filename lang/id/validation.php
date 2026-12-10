@@ -1,0 +1,86 @@
+<?php
+
+/*
+| Pesan validasi Bahasa Indonesia untuk aturan yang dipakai API ini.
+| Aturan yang belum ada di sini memakai pesan bawaan (Inggris).
+*/
+
+return [
+    'array' => ':Attribute harus berupa daftar.',
+    'before_or_equal' => ':Attribute tidak boleh melewati :date.',
+    'boolean' => ':Attribute harus bernilai true atau false.',
+    'confirmed' => 'Konfirmasi :attribute tidak cocok.',
+    'current_password' => 'Password saat ini salah.',
+    'date_format' => ':Attribute harus berformat :format.',
+    'different' => ':Attribute harus berbeda dari :other.',
+    'distinct' => ':Attribute tidak boleh ganda.',
+    'enum' => ':Attribute tidak valid.',
+    'exists' => ':Attribute tidak ditemukan atau nonaktif.',
+    'file' => ':Attribute harus berupa berkas.',
+    'in' => ':Attribute harus salah satu dari: :values.',
+    'integer' => ':Attribute harus bilangan bulat.',
+    'max' => [
+        'array' => ':Attribute maksimal :max item.',
+        'file' => ':Attribute maksimal :max kilobyte.',
+        'numeric' => ':Attribute maksimal :max.',
+        'string' => ':Attribute maksimal :max karakter.',
+    ],
+    'mimes' => ':Attribute harus berkas bertipe: :values.',
+    'min' => [
+        'array' => ':Attribute minimal :min item.',
+        'file' => ':Attribute minimal :min kilobyte.',
+        'numeric' => ':Attribute minimal :min.',
+        'string' => ':Attribute minimal :min karakter.',
+    ],
+    'multiple_of' => ':Attribute harus kelipatan :value.',
+    'password' => [
+        'letters' => ':Attribute harus mengandung huruf.',
+        'numbers' => ':Attribute harus mengandung angka.',
+    ],
+    'regex' => 'Format :attribute tidak valid.',
+    'required' => ':Attribute wajib diisi.',
+    'string' => ':Attribute harus berupa teks.',
+    'unique' => ':Attribute sudah dipakai.',
+
+    'custom' => [
+        'name' => ['regex' => 'Nama hanya boleh berisi huruf, spasi, dan tanda baca.'],
+        'nama' => ['regex' => 'Nama hanya boleh berisi huruf, spasi, dan tanda baca.'],
+        'phone' => ['regex' => 'Nomor HP harus diawali 08 dan berisi 10–13 digit.'],
+        'no_hp' => ['regex' => 'Nomor HP harus diawali 08 dan berisi 10–13 digit.'],
+        'barcodes.*' => ['regex' => 'Barcode harus 8–13 digit angka.'],
+        'barcode' => ['regex' => 'Barcode harus 8–13 digit angka.'],
+        'barcode.*' => ['regex' => 'Barcode harus 8–13 digit angka.'],
+        'no_anggota' => ['regex' => 'Nomor anggota harus berformat SPR-0001.'],
+    ],
+
+    'attributes' => [
+        'name' => 'nama',
+        'username' => 'username',
+        'password' => 'password',
+        'current_password' => 'password saat ini',
+        'work_unit_id' => 'unit kerja',
+        'phone' => 'nomor HP',
+        'joined_at' => 'tanggal bergabung',
+        'salary_deduction_amount' => 'nominal potong gaji',
+        'category_id' => 'kategori',
+        'unit_id' => 'satuan',
+        'purchase_price' => 'harga beli',
+        'selling_price' => 'harga jual',
+        'min_stock' => 'stok minimum',
+        'barcodes' => 'barcode',
+        'barcodes.*' => 'barcode',
+        'barcode.*' => 'barcode',
+        'photo' => 'foto',
+        'file' => 'berkas',
+        'abbreviation' => 'singkatan',
+        'no_anggota' => 'nomor anggota',
+        'unit_kerja' => 'unit kerja',
+        'no_hp' => 'nomor HP',
+        'tanggal_bergabung' => 'tanggal bergabung',
+        'potong_gaji' => 'potong gaji',
+        'harga_beli' => 'harga beli',
+        'harga_jual' => 'harga jual',
+        'stok_awal' => 'stok awal',
+        'stok_minimum' => 'stok minimum',
+    ],
+];

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ErrorCode;
 use App\Exceptions\BusinessException;
+use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
@@ -26,7 +27,8 @@ class AuthController extends Controller
     {
         $user = User::query()->where('username', $request->string('username')->value())->first();
 
-        if ($user === null || ! Hash::check($request->string('password')->value(), $user->password)) {
+        // Akun tanpa password (hasil impor, belum di-reset admin) tidak dapat masuk.
+        if ($user === null || $user->password === null || ! Hash::check($request->string('password')->value(), $user->password)) {
             throw new BusinessException(ErrorCode::InvalidCredentials, 'Username atau password salah.', 401);
         }
 
@@ -39,7 +41,30 @@ class AuthController extends Controller
 
         $user->forceFill(['last_login_at' => now()])->save();
 
-        return new UserResource($user);
+        return new UserResource($user->load('member.workUnit'));
+    }
+
+    /**
+     * Ganti password
+     *
+     * Wajib dilakukan bila `must_change_password` bernilai true; sebelum itu endpoint lain
+     * menolak dengan `PASSWORD_CHANGE_REQUIRED` (403). Password baru minimal 8 karakter dengan huruf dan angka.
+     */
+    public function changePassword(ChangePasswordRequest $request): UserResource
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $user->update([
+            'password' => $request->string('password')->value(),
+            'must_change_password' => false,
+        ]);
+
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
+
+        return new UserResource($user->load('member.workUnit'));
     }
 
     /**
@@ -62,6 +87,6 @@ class AuthController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        return new UserResource($user);
+        return new UserResource($user->load('member.workUnit'));
     }
 }

@@ -47,7 +47,52 @@ composer analyse   # Larastan level 8
 composer openapi   # perbarui openapi.json, lalu commit
 ```
 
-Test memakai MySQL, bukan SQLite, karena test konkurensi pada milestone berikutnya butuh penguncian baris (`lockForUpdate`).
+Test memakai MySQL, bukan SQLite, karena test konkurensi butuh penguncian baris (`lockForUpdate`).
+
+- Suite `Feature` berjalan di dalam transaksi (`RefreshDatabase`).
+- Suite `Concurrency` (`tests/Concurrency`) menjalankan beberapa proses PHP sungguhan secara bersamaan, sehingga datanya di-commit (`DatabaseMigrations`). Suite ini lebih lambat; jalankan sendiri dengan `vendor/bin/pest tests/Concurrency`.
+
+## Foto produk
+
+Foto disimpan di disk `public` (`storage/app/public/products/{id}`). Jalankan sekali di setiap mesin:
+
+```bash
+php artisan storage:link
+```
+
+## Impor CSV
+
+Admin mengunggah CSV, memeriksa pratinjau, lalu commit. Tidak ada data yang disimpan sebelum commit, dan hanya baris valid yang diproses.
+
+- Pemisah `,` atau `;` dideteksi otomatis (Excel berbahasa Indonesia menyimpan dengan `;`). BOM UTF-8 dan Windows-1252 diterima.
+- Nama kolom tidak peka huruf besar/kecil; spasi diganti `_`. Maksimal 5.000 baris dan 2 MB per berkas.
+- Nilai rupiah boleh ditulis `Rp 15.000` atau `15000`. Tanggal: `2024-03-01`, `01/03/2024`, atau `01-03-2024`.
+
+**Produk** (`POST /api/v1/imports/products`)
+
+| Kolom | Wajib | Keterangan |
+|---|---|---|
+| `sku` | ya | Unik; SKU yang sudah ada ditolak (impor hanya membuat produk baru) |
+| `nama` | ya | |
+| `kategori`, `satuan` | ya | Nama; dibuat otomatis bila belum ada, ditolak bila nonaktif |
+| `harga_beli`, `harga_jual` | ya | Rupiah bulat; harga jual minimal 100 |
+| `barcode` | tidak | 8–13 digit; beberapa barcode dipisah `\|` |
+| `stok_awal` | tidak | Dicatat sebagai mutasi `opening_stock` |
+| `stok_minimum` | tidak | |
+
+**Anggota** (`POST /api/v1/imports/members`)
+
+| Kolom | Wajib | Keterangan |
+|---|---|---|
+| `nama` | ya | Huruf, spasi, titik, koma, apostrof, tanda hubung; 3–100 karakter |
+| `unit_kerja` | ya | Nama; dibuat otomatis bila belum ada |
+| `tanggal_bergabung` | ya | Tidak boleh di masa depan |
+| `no_anggota` | tidak | Format `SPR-0001`; kosong = nomor otomatis setelah nomor tertinggi |
+| `no_hp` | tidak | `08…` atau `+62…`, 10–13 digit |
+| `potong_gaji` | tidak | Kelipatan 1.000, maksimal 2.000.000 |
+| `status` | tidak | `aktif` (default) atau `nonaktif` |
+
+Akun anggota hasil impor belum memiliki password. Admin memberikan password sementara lewat `POST /api/v1/members/{id}/reset-password`.
 
 CI (GitHub Actions, `.github/workflows/ci.yml`) menjalankan keempatnya. CI gagal bila `openapi.json` yang di-commit tidak sama dengan hasil ekspor dari kode.
 
@@ -59,6 +104,8 @@ Frontend dan API berjalan di domain yang sama, dan autentikasi memakai cookie se
 2. `POST /api/v1/auth/login` dengan `{ "username", "password" }` dan header `X-XSRF-TOKEN` (nilai cookie tadi). Anggota memakai nomor anggota sebagai username.
 3. Permintaan berikutnya cukup mengirim cookie (`credentials: 'include'`), ditambah header `X-XSRF-TOKEN` untuk metode yang mengubah data.
 4. `GET /api/v1/me` mengembalikan profil dan peran. `POST /api/v1/auth/logout` mengakhiri sesi.
+
+5. Akun dengan `must_change_password: true` (anggota baru atau setelah reset oleh admin) hanya dapat memanggil `/me`, `/auth/logout`, dan `POST /api/v1/auth/change-password`. Endpoint lain menjawab 403 `PASSWORD_CHANGE_REQUIRED`.
 
 Saat pengembangan dengan dev server frontend di port lain, daftarkan host-nya di `SANCTUM_STATEFUL_DOMAINS` dan origin-nya di `CORS_ALLOWED_ORIGINS`.
 
