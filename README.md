@@ -103,7 +103,8 @@ Stok produk adalah jumlah baris `stock_movements`. Kolom `products.stock_on_hand
 - stok awal dari impor produk;
 - pembelian (`POST /api/v1/purchases`) dan void-nya;
 - penyesuaian dengan alasan (`POST /api/v1/products/{id}/stock-adjustments`);
-- konfirmasi opname (`/api/v1/stocktakes`).
+- konfirmasi opname (`/api/v1/stocktakes`);
+- penjualan kasir (`sale_out`) serta void/retur-nya (`sale_return_in`).
 
 Untuk memeriksa bahwa cache stok cocok dengan jumlah mutasi (hanya membaca; keluar dengan kode gagal bila ada selisih):
 
@@ -112,6 +113,26 @@ php artisan stock:check
 ```
 
 Nomor pembelian dan opname berurutan per hari menurut zona waktu toko (`config/koperasi.php`, Asia/Jakarta).
+
+## Kasir (POS)
+
+Alur kasir tunai:
+
+1. `POST /api/v1/shifts` dengan kas awal. Satu pengguna hanya punya satu shift terbuka.
+2. `POST /api/v1/sales/preview` untuk menghitung subtotal, diskon, dan total dari harga saat ini.
+3. `POST /api/v1/sales` dengan header `Idempotency-Key` (mis. UUID baru per transaksi). Jumlah pembayaran harus sama dengan total hitungan server. Mengirim ulang dengan key yang sama tidak menggandakan transaksi.
+4. `GET /api/v1/sales/{id}/receipt` untuk data struk.
+5. `POST /api/v1/shifts/{id}/close` dengan hitungan kas fisik; server menghitung kas seharusnya dan selisih, lalu menghapus keranjang tertahan.
+
+Diskon di atas batas, void, dan retur butuh otorisasi admin: kasir mengirim `supervisor: { username, password }` milik admin. Pengaturan ada di `.env`:
+
+| Variabel | Default | Arti |
+|---|---|---|
+| `POS_MAX_DISCOUNT_PERCENT` | 10 | Diskon maksimal tanpa otorisasi admin (persen subtotal) |
+| `POS_RETURN_DAYS` | 7 | Batas hari retur sejak transaksi |
+| `STORE_COOPERATIVE_NAME`, `STORE_NAME`, `STORE_ADDRESS`, `STORE_PHONE` | — | Identitas toko di struk |
+
+Nomor struk `TRX-YYYYMMDD-0001` berurutan per hari (WIB) dan aman terhadap beberapa kasir sekaligus.
 
 ## Autentikasi (SPA)
 

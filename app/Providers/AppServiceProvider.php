@@ -6,6 +6,8 @@ use App\Enums\ErrorCode;
 use App\Models\Category;
 use App\Models\ImportBatch;
 use App\Models\Purchase;
+use App\Models\Sale;
+use App\Models\SaleReversal;
 use App\Models\StockAdjustment;
 use App\Models\Stocktake;
 use App\Models\Supplier;
@@ -44,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
         Relation::morphMap([
             'import_batch' => ImportBatch::class,
             'purchase' => Purchase::class,
+            'sale' => Sale::class,
+            'sale_reversal' => SaleReversal::class,
             'stock_adjustment' => StockAdjustment::class,
             'stocktake' => Stocktake::class,
         ]);
@@ -53,6 +57,9 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by($username.'|'.$request->ip());
         });
+
+        // Penjualan, void, dan retur per pengguna: cukup longgar untuk kasir sibuk, menahan skrip liar.
+        RateLimiter::for('sales', fn (Request $request) => Limit::perMinute(60)->by((string) $request->user()?->getAuthIdentifier()));
 
         Scramble::configure()->withDocumentTransformers(function (OpenApi $openApi) {
             $this->useApiErrorSchemaForErrors($openApi);

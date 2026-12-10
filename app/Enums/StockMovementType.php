@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Tipe mutasi stok. Tipe penjualan dan reservasi online ditambahkan di M3/M6.
+ * Tipe mutasi stok. Tipe reservasi online ditambahkan di M6. `sale_return_in` dipakai void maupun retur.
  */
 enum StockMovementType: string
 {
@@ -12,4 +12,6 @@ enum StockMovementType: string
     case PurchaseVoid = 'purchase_void';
     case Adjustment = 'adjustment';
     case Stocktake = 'stocktake';
+    case SaleOut = 'sale_out';
+    case SaleReturnIn = 'sale_return_in';
 }
