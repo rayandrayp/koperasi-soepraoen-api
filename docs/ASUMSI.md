@@ -38,6 +38,34 @@ Catatan asumsi dan keputusan untuk repo API. Catatan prototype frontend dipindah
 - **Frontend tidak ada di repo ini.** File Vite, `package.json`, dan halaman `welcome` dari skeleton dihapus. Laravel tidak menyajikan halaman web selain `/sanctum/csrf-cookie` dan `/docs/api` (lokal).
 - **Nama cookie sesi:** `koperasi_session`.
 
+## Milestone 1 — anggota, produk, impor (disetujui pemilik proyek, 2026-12-10)
+
+Keputusan yang disetujui:
+- **Tabel `stock_movements` dimajukan ke M1**, hanya untuk tipe `opening_stock` dari impor. Tipe lain menyusul di M2/M3. `products.stock_on_hand` adalah cache yang hanya diubah oleh `App\Services\StockLedger`; stok tidak boleh negatif (`STOCK_INSUFFICIENT`).
+- **Impor hanya CSV.** Tidak ada dependensi xlsx; admin menyimpan dari Excel sebagai CSV.
+- **Akun anggota baru** mendapat password sementara acak (10 karakter) yang ditampilkan sekali di respons, lalu wajib diganti saat login pertama (`must_change_password`).
+- **Impor anggota masuk M1.**
+- **Unit kerja** adalah tabel master yang dikelola admin.
+- **SKU wajib dan unik.**
+
+Keputusan tambahan saat implementasi:
+- **Penyimpangan dari rencana: anggota hasil impor tidak diberi password.** Hash bcrypt untuk 1.000 baris terlalu lambat dalam satu permintaan. Akun dibuat dengan `password = NULL` dan tidak dapat login sampai admin memakai reset password (`account.has_password` di respons anggota menunjukkan statusnya).
+- **Nomor anggota** `SPR-` + minimal 4 digit, diambil dari tabel `sequences` dengan kunci baris. Baris urutan dibuat lewat migration, karena membuatnya saat pertama dipakai memicu deadlock MySQL (terbukti oleh test konkurensi). Impor dengan nomor eksplisit menaikkan urutan ke nomor tertinggi di berkas, sehingga nomor otomatis berikutnya tidak bentrok. Celah nomor (mis. `SPR-0008`–`SPR-0049`) dibiarkan.
+- **Username anggota = nomor anggota**, tidak dapat diubah. Nama akun mengikuti nama anggota.
+- **Menonaktifkan anggota** menonaktifkan akunnya dan menghapus sesi database miliknya (berlaku bila `SESSION_DRIVER=database`).
+- **Kategori, satuan, dan unit kerja yang belum ada dibuat otomatis saat impor**; yang nonaktif ditolak.
+- **Impor produk hanya membuat produk baru.** SKU atau barcode yang sudah ada ditolak; perubahan harga massal belum didukung.
+- **Commit memvalidasi ulang.** Bila baris yang valid saat pratinjau kini tidak valid (mis. SKU sudah dibuat orang lain), commit ditolak dengan `IMPORT_STALE` (409) dan tidak ada yang disimpan; admin mengunggah ulang. Baris yang sejak awal tidak valid dilewati.
+- **`POST /products` tidak menetapkan stok awal.** Stok awal hanya lewat impor; penyesuaian stok menyusul di milestone stok.
+- **Lookup barcode mengembalikan produk nonaktif** beserta `is_active`, agar kasir mendapat pesan yang jelas; penolakan penjualan produk nonaktif diatur di POS (M3).
+- **Pencarian produk** (`q`): nama mengandung teks, awalan SKU, atau barcode tepat. Test memastikan di bawah 200 ms untuk 10.000 produk di MySQL lokal.
+- **Foto produk** satu per produk, JPG/PNG/WebP maksimal 2 MB, di disk `public`. Mengganti foto menghapus berkas lama.
+- **Tidak ada hapus** untuk master data, anggota, dan produk; dinonaktifkan dengan `is_active`/status.
+- **Perubahan harga produk, barcode, status anggota, reset password, dan commit impor** dicatat di audit log.
+- **Pesan validasi berbahasa Indonesia** ditulis sendiri di `lang/id/validation.php` untuk aturan yang dipakai, tanpa paket tambahan.
+- **Kasir** dapat membaca produk dan master data; tidak dapat mengubah. Anggota hanya dapat melihat data anggotanya sendiri.
+
 ## Belum diputuskan / diketahui terbuka
-- **Pesan validasi masih berbahasa Inggris.** `APP_LOCALE=id`, tetapi file terjemahan `lang/id` belum ada. Pilihannya: menulis sendiri, atau memakai paket terjemahan (perlu persetujuan dependensi). Frontend sebaiknya memakai `code` dan nama field, bukan teks pesan.
+- **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.
+- **Sesi anggota nonaktif** hanya dicabut bila `SESSION_DRIVER=database`. Pilihan driver sesi produksi perlu diputuskan.
 - **Error bisnis per endpoint** (mis. `INVALID_CREDENTIALS`) ditulis di deskripsi endpoint di `openapi.json`, belum sebagai respons terstruktur, karena Scramble tidak dapat membaca status dinamis `BusinessException`.

@@ -23,6 +23,12 @@ enum ErrorCode: string
     // Autentikasi
     case InvalidCredentials = 'INVALID_CREDENTIALS';
     case AccountInactive = 'ACCOUNT_INACTIVE';
+    case PasswordChangeRequired = 'PASSWORD_CHANGE_REQUIRED';
+
+    // Impor
+    case ImportStale = 'IMPORT_STALE';
+    case ImportCancelled = 'IMPORT_CANCELLED';
+    case ImportEmpty = 'IMPORT_EMPTY';
 
     // Bisnis (docs/spec.md bagian 5)
     case StockInsufficient = 'STOCK_INSUFFICIENT';

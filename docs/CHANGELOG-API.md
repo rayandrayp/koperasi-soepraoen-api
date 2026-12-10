@@ -2,6 +2,22 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.1.0 — 2026-12-10 (Milestone 1)
+
+Diubah:
+- `User` (`/me`, login) kini memuat `must_change_password` dan `member` (`member_number`, `work_unit`, `status`) untuk akun anggota.
+- Akun dengan `must_change_password: true` mendapat 403 `PASSWORD_CHANGE_REQUIRED` di semua endpoint kecuali `/me`, `/auth/logout`, dan `/auth/change-password`.
+- Login akun tanpa password (anggota hasil impor) memberi 401 `INVALID_CREDENTIALS`.
+
+Ditambahkan:
+- `POST /auth/change-password` — `{ current_password, password, password_confirmation }` → `{ data: User }`.
+- Master data `work-units`, `categories`, `units`: `GET` (filter `q`, `is_active`, paginasi), `POST`, `PATCH /{id}`. Tidak ada hapus.
+- Anggota: `GET /members` (filter `q`, `status`, `work_unit_id`, `sort`), `POST /members` (201, password sementara di `meta.temporary_password`), `GET`/`PATCH /members/{id}`, `POST /members/{id}/activate`, `/deactivate`, `/reset-password`.
+- Produk: `GET /products` (filter `q`, `category_id`, `is_active`, `is_online`, `is_favorite`, `sort`), `GET /products/lookup?barcode=`, `POST /products`, `GET`/`PATCH /products/{id}`, `POST /products/{id}/barcodes`, `DELETE /products/{id}/barcodes/{barcode}`, `POST`/`DELETE /products/{id}/photo` (multipart).
+- Impor: `POST /imports/products`, `POST /imports/members` (multipart `file`), `GET /imports`, `GET /imports/{id}`, `GET /imports/{id}/rows`, `GET /imports/{id}/invalid-rows.csv`, `POST /imports/{id}/commit`, `POST /imports/{id}/cancel`.
+- Paginasi daftar: `page`, `per_page` (default 25, maks 100), `sort` (awalan `-` untuk menurun); respons `{ data, links, meta }`.
+- Kode error: `PASSWORD_CHANGE_REQUIRED` (403), `IMPORT_STALE` (409), `IMPORT_CANCELLED` (409), `IMPORT_EMPTY` (422). Mulai dipakai: `IMPORT_ALREADY_COMMITTED` (409), `STOCK_INSUFFICIENT` (409).
+
 ## 0.0.1 — 2026-12-10 (Milestone 0)
 
 Ditambahkan:

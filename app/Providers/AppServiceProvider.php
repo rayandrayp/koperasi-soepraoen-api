@@ -3,6 +3,10 @@
 namespace App\Providers;
 
 use App\Enums\ErrorCode;
+use App\Models\Category;
+use App\Models\Unit;
+use App\Models\WorkUnit;
+use App\Policies\MasterDataPolicy;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Response;
@@ -12,6 +16,7 @@ use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -20,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        foreach ([WorkUnit::class, Category::class, Unit::class] as $model) {
+            Gate::policy($model, MasterDataPolicy::class);
+        }
+
         RateLimiter::for('login', function (Request $request) {
             $username = Str::lower($request->string('username')->value());
 

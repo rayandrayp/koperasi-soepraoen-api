@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Imports;
+
+use Carbon\CarbonImmutable;
+use Throwable;
+
+/**
+ * Normalisasi nilai sel CSV. Nilai yang tidak dikenali dikembalikan apa adanya
+ * agar ditolak oleh validator dengan pesan yang jelas.
+ */
+final class CsvValue
+{
+    /**
+     * "Rp 12.500", "12500" → 12500. Koma/desimal tidak diterima.
+     */
+    public static function rupiah(string $value): int|string
+    {
+        $clean = str_replace(' ', '', preg_replace('/^rp\.?/i', '', trim($value)) ?? '');
+
+        if (preg_match('/^\d{1,3}(\.\d{3})+$/', $clean) === 1) {
+            $clean = str_replace('.', '', $clean);
+        }
+
+        return preg_match('/^\d+$/', $clean) === 1 ? (int) $clean : $value;
+    }
+
+    public static function integer(string $value, int $default = 0): int|string
+    {
+        $value = trim($value);
+
+        if ($value === '') {
+            return $default;
+        }
+
+        return preg_match('/^-?\d+$/', $value) === 1 ? (int) $value : $value;
+    }
+
+    /**
+     * "2024-01-31" atau "31/01/2024" → "2024-01-31".
+     */
+    public static function date(string $value): string
+    {
+        $value = trim($value);
+
+        foreach (['!Y-m-d', '!d/m/Y', '!d-m-Y'] as $format) {
+            try {
+                $date = CarbonImmutable::createFromFormat($format, $value);
+            } catch (Throwable) {
+                continue;
+            }
+
+            if ($date !== null && $date->format(ltrim($format, '!')) === $value) {
+                return $date->format('Y-m-d');
+            }
+        }
+
+        return $value;
+    }
+
+    /**
+     * "+62 812-3456-7890" → "081234567890".
+     */
+    public static function phone(string $value): ?string
+    {
+        $digits = preg_replace('/[\s\-.()]/', '', trim($value)) ?? '';
+
+        if ($digits === '') {
+            return null;
+        }
+
+        return preg_replace('/^(\+62|62)/', '0', $digits) ?? $digits;
+    }
+}
