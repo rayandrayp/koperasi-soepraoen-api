@@ -1,0 +1,329 @@
+{
+    "openapi": "3.1.2",
+    "info": {
+        "title": "Koperasi Soepraoen API",
+        "version": "0.0.1",
+        "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
+    },
+    "servers": [
+        {
+            "url": "http://localhost:8000/api/v1"
+        }
+    ],
+    "security": [
+        {
+            "apiKey": []
+        }
+    ],
+    "paths": {
+        "/auth/login": {
+            "post": {
+                "operationId": "auth.login",
+                "description": "Membuat sesi cookie (Sanctum SPA). Panggil `GET /sanctum/csrf-cookie` lebih dulu.\nDibatasi 5 percobaan per menit per username dan IP.\n\nError bisnis: `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403).",
+                "summary": "Masuk",
+                "tags": [
+                    "Auth"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoginRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`UserResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/auth/logout": {
+            "post": {
+                "operationId": "auth.logout",
+                "summary": "Keluar",
+                "tags": [
+                    "Auth"
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/me": {
+            "get": {
+                "operationId": "me",
+                "summary": "Pengguna yang sedang masuk",
+                "tags": [
+                    "Auth"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`UserResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/health": {
+            "get": {
+                "operationId": "health",
+                "description": "Memeriksa koneksi database. Mengembalikan 503 (`SERVICE_UNAVAILABLE`) bila database tidak dapat dihubungi.",
+                "summary": "Cek kesehatan layanan",
+                "tags": [
+                    "Health"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "const": "ok"
+                                        },
+                                        "database": {
+                                            "type": "string",
+                                            "const": "ok"
+                                        },
+                                        "time": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "status",
+                                        "database",
+                                        "time"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "apiKey": {
+                "type": "apiKey",
+                "in": "cookie",
+                "name": "koperasi_session"
+            }
+        },
+        "schemas": {
+            "ApiError": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "Pesan untuk ditampilkan ke pengguna."
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "Kode error stabil.",
+                        "enum": [
+                            "VALIDATION_FAILED",
+                            "UNAUTHENTICATED",
+                            "FORBIDDEN",
+                            "NOT_FOUND",
+                            "METHOD_NOT_ALLOWED",
+                            "CSRF_TOKEN_MISMATCH",
+                            "TOO_MANY_REQUESTS",
+                            "SERVICE_UNAVAILABLE",
+                            "HTTP_ERROR",
+                            "SERVER_ERROR",
+                            "INVALID_CREDENTIALS",
+                            "ACCOUNT_INACTIVE",
+                            "STOCK_INSUFFICIENT",
+                            "WALLET_INSUFFICIENT",
+                            "WALLET_EMPTY",
+                            "PIN_INVALID",
+                            "PIN_LOCKED",
+                            "PIN_NOT_SET",
+                            "SHIFT_NOT_OPEN",
+                            "SHIFT_ALREADY_OPEN",
+                            "PAYMENT_TOTAL_MISMATCH",
+                            "PAY_CODE_INVALID",
+                            "PAY_CODE_EXPIRED",
+                            "PAY_CODE_USED",
+                            "PAY_CODE_NOT_OWNER",
+                            "POS_BILL_EXPIRED",
+                            "POS_BILL_CLOSED",
+                            "MEMBER_INACTIVE",
+                            "PERIOD_ALREADY_CONFIRMED",
+                            "IMPORT_ALREADY_COMMITTED",
+                            "RECONCILIATION_MISMATCH",
+                            "ORDER_NOT_CANCELLABLE",
+                            "SUPERVISOR_AUTH_FAILED"
+                        ]
+                    },
+                    "errors": {
+                        "type": "object",
+                        "description": "Pesan per field; hanya ada pada error validasi.",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "message",
+                    "code"
+                ],
+                "title": "ApiError"
+            },
+            "LoginRequest": {
+                "type": "object",
+                "properties": {
+                    "username": {
+                        "type": "string",
+                        "description": "Username staf, atau nomor anggota (mis. `SPR-0001`) untuk anggota.",
+                        "maxLength": 50
+                    },
+                    "password": {
+                        "type": "string",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "username",
+                    "password"
+                ],
+                "title": "LoginRequest"
+            },
+            "UserResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "username": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "admin",
+                                "kasir",
+                                "anggota"
+                            ]
+                        }
+                    },
+                    "last_login_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "username",
+                    "name",
+                    "email",
+                    "is_active",
+                    "roles",
+                    "last_login_at"
+                ],
+                "title": "UserResource"
+            }
+        },
+        "responses": {
+            "ValidationException": {
+                "description": "Validation error",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ApiError"
+                        }
+                    }
+                }
+            },
+            "AuthenticationException": {
+                "description": "Unauthenticated",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ApiError"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
