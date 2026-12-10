@@ -41,7 +41,8 @@ class ProductController extends Controller
             ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
             ->when($request->has('is_active'), fn ($q) => $q->where('is_active', $request->boolean('is_active')))
             ->when($request->has('is_online'), fn ($q) => $q->where('is_online', $request->boolean('is_online')))
-            ->when($request->has('is_favorite'), fn ($q) => $q->where('is_favorite', $request->boolean('is_favorite')));
+            ->when($request->has('is_favorite'), fn ($q) => $q->where('is_favorite', $request->boolean('is_favorite')))
+            ->when($request->boolean('low_stock'), fn ($q) => $q->where('min_stock', '>', 0)->whereColumn('stock_on_hand', '<=', 'min_stock'));
 
         return ProductResource::collection(ListQuery::sort($query, $request, 'name')->paginate(ListQuery::perPage($request)));
     }
@@ -67,7 +68,7 @@ class ProductController extends Controller
     /**
      * Tambah produk
      *
-     * Stok awal tidak diisi di sini; gunakan impor produk atau mutasi stok (M2).
+     * Stok awal tidak diisi di sini; gunakan impor produk, pembelian, atau penyesuaian stok.
      */
     public function store(StoreProductRequest $request): JsonResponse
     {

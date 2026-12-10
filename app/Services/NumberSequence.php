@@ -20,6 +20,27 @@ class NumberSequence
     }
 
     /**
+     * Menyiapkan urutan harian (mis. `PB-20261210`) dan mengembalikan namanya.
+     * Panggil SEBELUM DB::transaction: membuat baris urutan di dalam transaksi yang
+     * berebut kunci memicu deadlock MySQL. Hari mengikuti config('koperasi.timezone').
+     */
+    public function daily(string $prefix): string
+    {
+        $name = $prefix.'-'.now((string) config('koperasi.timezone'))->format('Ymd');
+        DB::table('sequences')->insertOrIgnore(['name' => $name, 'value' => 0]);
+
+        return $name;
+    }
+
+    /**
+     * Nomor dokumen berikutnya dari urutan harian, mis. `PB-20261210-0001`.
+     */
+    public function nextDaily(string $name): string
+    {
+        return sprintf('%s-%04d', $name, $this->next($name));
+    }
+
+    /**
      * Menaikkan nilai urutan minimal ke $value (dipakai saat nomor diberikan dari luar, mis. impor).
      */
     public function advanceTo(string $name, int $value): void

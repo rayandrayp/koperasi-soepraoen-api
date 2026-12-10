@@ -65,6 +65,35 @@ Keputusan tambahan saat implementasi:
 - **Pesan validasi berbahasa Indonesia** ditulis sendiri di `lang/id/validation.php` untuk aturan yang dipakai, tanpa paket tambahan.
 - **Kasir** dapat membaca produk dan master data; tidak dapat mengubah. Anggota hanya dapat melihat data anggotanya sendiri.
 
+## Milestone 2 — stok (disetujui pemilik proyek, 2026-12-10)
+
+Keputusan yang disetujui:
+- **Tidak ada barang curah** (keputusan terbuka #4). Jumlah stok selalu bilangan bulat.
+- **Stok tidak boleh negatif** (keputusan terbuka #5). Semua mutasi yang membuat stok negatif ditolak dengan `STOCK_INSUFFICIENT`.
+- **Harga beli produk = harga beli terakhir.** Setiap pembelian dengan `unit_cost` berbeda memperbarui `products.purchase_price` dan mencatat `product.price_changed` di audit log. Laba kotor nanti memakai snapshot harga beli di `sale_items` (M3).
+- **Hutang ke supplier tidak dicatat.** Pembelian hanya mencatat barang masuk, nomor faktur, dan total.
+- **Pembelian langsung final.**
+  - Tidak bisa diedit; koreksi lewat void yang membuat mutasi pembalik bertipe `purchase_void` (tipe tambahan di luar daftar spesifikasi).
+  - Void ditolak dengan `STOCK_INSUFFICIENT` bila stok sudah terpakai. Harga beli produk tidak dikembalikan saat void.
+- **Opname menerapkan selisih, bukan hitungan.** Stok sistem disimpan saat hitungan diisi; saat konfirmasi yang diterapkan adalah `hitungan − stok sistem saat dihitung`. Penjualan setelah barang dihitung tetap tercatat.
+
+Keputusan tambahan saat implementasi:
+- **Nomor dokumen harian** `PB-YYYYMMDD-0001` (pembelian) dan `OPN-YYYYMMDD-0001` (opname).
+  - Hari mengikuti `config('koperasi.timezone')` = Asia/Jakarta.
+  - Baris urutan harian dibuat di luar transaksi (`NumberSequence::daily`), baru dikunci di dalamnya, untuk menghindari deadlock. Pola ini dipakai lagi untuk nomor struk di M3.
+- **Tanggal dari klien** (`purchased_on`, filter `from`/`to`) berarti tanggal di zona waktu toko. Batas "tidak boleh di masa depan" memakai tanggal WIB.
+- **Harga beli satuan di pembelian minimal Rp 1.** Barang bonus (gratis) dicatat lewat penyesuaian stok, agar harga beli produk tidak menjadi 0.
+- **Satu produk hanya satu baris per pembelian dan per opname.**
+- **Penyesuaian stok** punya kategori alasan (`damaged`, `expired`, `lost`, `correction`, `other`) dan keterangan wajib. Penyesuaian disimpan di tabel `stock_adjustments` sebagai dokumen sumber mutasi.
+- **Opname tidak memuat daftar produk otomatis.** Admin mengisi hitungan per produk (maks. 500 per permintaan); mengisi ulang menimpa hitungan lama, `null` menghapus produk dari opname.
+- **Konfirmasi opname atomik:** bila satu selisih membuat stok negatif, seluruh konfirmasi ditolak dan opname tetap `draft`.
+- **Kunci baris:** layanan stok mengunci baris produk lebih dulu (berurutan id) sebelum menulis baris lain yang merujuk produk. Insert dengan foreign key ke produk mengambil shared lock, dan menaikkannya ke exclusive lock memicu deadlock (terbukti oleh test konkurensi).
+- **`stock_available`** di respons produk untuk sementara sama dengan `stock_on_hand`; pengurangan reservasi pesanan online mulai M6.
+- **Stok menipis** = stok minimum > 0 dan stok ≤ stok minimum. Produk dengan stok minimum 0 tidak pernah dianggap menipis.
+- **`php artisan stock:check`** membandingkan `stock_on_hand` dengan jumlah mutasi dan keluar dengan kode gagal bila ada selisih. Hanya membaca; tidak memperbaiki apa pun.
+- **Referensi mutasi** memakai nama pendek (`import_batch`, `purchase`, `stock_adjustment`, `stocktake`) lewat morph map Laravel. Kelas lain di audit log tetap memakai nama kelas.
+- **Supplier, pembelian, kartu stok, penyesuaian, dan opname khusus admin.** Kasir hanya membaca produk.
+
 ## Belum diputuskan / diketahui terbuka
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.
 - **Sesi anggota nonaktif** hanya dicabut bila `SESSION_DRIVER=database`. Pilihan driver sesi produksi perlu diputuskan.

@@ -4,6 +4,9 @@ namespace App\Models;
 
 use App\Enums\StockMovementType;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Carbon;
 use LogicException;
 
 /**
@@ -18,6 +21,9 @@ use LogicException;
  * @property int|null $reference_id
  * @property string|null $reason
  * @property int|null $user_id
+ * @property Carbon $created_at
+ * @property-read Model|null $reference
+ * @property-read User|null $user
  */
 class StockMovement extends Model
 {
@@ -41,5 +47,23 @@ class StockMovement extends Model
             'quantity' => 'integer',
             'stock_after' => 'integer',
         ];
+    }
+
+    /**
+     * Dokumen sumber mutasi: import_batch, purchase, stock_adjustment, atau stocktake.
+     *
+     * @return MorphTo<Model, $this>
+     */
+    public function reference(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

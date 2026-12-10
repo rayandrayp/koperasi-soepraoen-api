@@ -8,6 +8,10 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\ProductBarcodeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductPhotoController;
+use App\Http\Controllers\ProductStockController;
+use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\StocktakeController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
 use App\Http\Controllers\WorkUnitController;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +45,20 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/products/{product}/barcodes/{barcode}', [ProductBarcodeController::class, 'destroy'])->name('products.barcodes.destroy');
         Route::post('/products/{product}/photo', [ProductPhotoController::class, 'store'])->name('products.photo.store');
         Route::delete('/products/{product}/photo', [ProductPhotoController::class, 'destroy'])->name('products.photo.destroy');
+
+        Route::get('/products/{product}/stock-movements', [ProductStockController::class, 'movements'])->name('products.stock-movements');
+        Route::post('/products/{product}/stock-adjustments', [ProductStockController::class, 'adjust'])->name('products.stock-adjustments');
+
+        Route::apiResource('suppliers', SupplierController::class)->only(['index', 'store', 'update']);
+
+        Route::apiResource('purchases', PurchaseController::class)->only(['index', 'store', 'show']);
+        Route::post('/purchases/{purchase}/void', [PurchaseController::class, 'void'])->name('purchases.void');
+
+        Route::apiResource('stocktakes', StocktakeController::class)->only(['index', 'store', 'show']);
+        Route::get('/stocktakes/{stocktake}/items', [StocktakeController::class, 'items'])->name('stocktakes.items');
+        Route::put('/stocktakes/{stocktake}/items', [StocktakeController::class, 'count'])->name('stocktakes.count');
+        Route::post('/stocktakes/{stocktake}/confirm', [StocktakeController::class, 'confirm'])->name('stocktakes.confirm');
+        Route::post('/stocktakes/{stocktake}/cancel', [StocktakeController::class, 'cancel'])->name('stocktakes.cancel');
 
         Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
         Route::post('/imports/products', [ImportController::class, 'storeProducts'])->name('imports.products.store');

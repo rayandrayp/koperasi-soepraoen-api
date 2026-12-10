@@ -3,9 +3,13 @@
 namespace App\Enums;
 
 /**
- * Tipe mutasi stok. M1 hanya memakai stok awal; tipe lain ditambahkan di M2.
+ * Tipe mutasi stok. Tipe penjualan dan reservasi online ditambahkan di M3/M6.
  */
 enum StockMovementType: string
 {
     case OpeningStock = 'opening_stock';
+    case PurchaseIn = 'purchase_in';
+    case PurchaseVoid = 'purchase_void';
+    case Adjustment = 'adjustment';
+    case Stocktake = 'stocktake';
 }

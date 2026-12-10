@@ -96,6 +96,23 @@ Akun anggota hasil impor belum memiliki password. Admin memberikan password seme
 
 CI (GitHub Actions, `.github/workflows/ci.yml`) menjalankan keempatnya. CI gagal bila `openapi.json` yang di-commit tidak sama dengan hasil ekspor dari kode.
 
+## Stok
+
+Stok produk adalah jumlah baris `stock_movements`. Kolom `products.stock_on_hand` hanya cache yang diperbarui dalam transaksi yang sama, dan baris mutasi tidak pernah diubah atau dihapus. Stok masuk dan keluar hanya lewat:
+
+- stok awal dari impor produk;
+- pembelian (`POST /api/v1/purchases`) dan void-nya;
+- penyesuaian dengan alasan (`POST /api/v1/products/{id}/stock-adjustments`);
+- konfirmasi opname (`/api/v1/stocktakes`).
+
+Untuk memeriksa bahwa cache stok cocok dengan jumlah mutasi (hanya membaca; keluar dengan kode gagal bila ada selisih):
+
+```bash
+php artisan stock:check
+```
+
+Nomor pembelian dan opname berurutan per hari menurut zona waktu toko (`config/koperasi.php`, Asia/Jakarta).
+
 ## Autentikasi (SPA)
 
 Frontend dan API berjalan di domain yang sama, dan autentikasi memakai cookie sesi.
