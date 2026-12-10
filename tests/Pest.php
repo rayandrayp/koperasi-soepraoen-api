@@ -1,9 +1,18 @@
 <?php
 
 use App\Enums\Role;
+use App\Enums\StockMovementType;
+use App\Models\CashShift;
+use App\Models\Product;
+use App\Models\Sale;
 use App\Models\User;
+use App\Services\CashShiftService;
+use App\Services\StockLedger;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -24,4 +33,57 @@ function userWithRole(Role $role, array $attributes = []): User
     $user->assignRole($role->value);
 
     return $user;
+}
+
+/**
+ * Produk aktif dengan stok awal lewat ledger.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function productWithStock(int $stock, array $attributes = []): Product
+{
+    $product = Product::factory()->create($attributes);
+
+    if ($stock > 0) {
+        DB::transaction(fn () => app(StockLedger::class)->record($product, StockMovementType::OpeningStock, $stock));
+    }
+
+    return $product->refresh();
+}
+
+function openShiftFor(User $user, int $openingCash = 100000): CashShift
+{
+    return app(CashShiftService::class)->open($user, $openingCash);
+}
+
+/**
+ * Payload penjualan tunai. $lines: [[Product, qty], ...].
+ *
+ * @param  list<array{0: Product, 1: int}>  $lines
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function cashSalePayload(array $lines, int $amount, ?int $cashReceived = null, array $overrides = []): array
+{
+    return [
+        'items' => array_map(fn (array $line) => ['product_id' => $line[0]->id, 'quantity' => $line[1]], $lines),
+        'payments' => [['method' => 'cash', 'amount' => $amount, 'cash_received' => $cashReceived ?? $amount]],
+        ...$overrides,
+    ];
+}
+
+/**
+ * @param  array<string, mixed>  $payload
+ */
+function postSale(array $payload, ?string $key = null): TestResponse
+{
+    return test()->withHeader('Idempotency-Key', $key ?? (string) Str::uuid())->postJson('/api/v1/sales', $payload);
+}
+
+/**
+ * @param  array<string, mixed>  $payload
+ */
+function reverseSale(Sale $sale, string $type, array $payload, ?string $key = null): TestResponse
+{
+    return test()->withHeader('Idempotency-Key', $key ?? (string) Str::uuid())->postJson("/api/v1/sales/{$sale->id}/{$type}", $payload);
 }

@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CashShiftController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\HeldCartController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\ProductBarcodeController;
@@ -10,6 +12,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductPhotoController;
 use App\Http\Controllers\ProductStockController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StocktakeController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
@@ -59,6 +62,22 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/stocktakes/{stocktake}/items', [StocktakeController::class, 'count'])->name('stocktakes.count');
         Route::post('/stocktakes/{stocktake}/confirm', [StocktakeController::class, 'confirm'])->name('stocktakes.confirm');
         Route::post('/stocktakes/{stocktake}/cancel', [StocktakeController::class, 'cancel'])->name('stocktakes.cancel');
+
+        Route::get('/shifts/current', [CashShiftController::class, 'current'])->name('shifts.current');
+        Route::get('/shifts', [CashShiftController::class, 'index'])->name('shifts.index');
+        Route::post('/shifts', [CashShiftController::class, 'store'])->name('shifts.store');
+        Route::get('/shifts/{shift}', [CashShiftController::class, 'show'])->name('shifts.show');
+        Route::post('/shifts/{shift}/close', [CashShiftController::class, 'close'])->name('shifts.close');
+
+        Route::apiResource('held-carts', HeldCartController::class)->only(['index', 'store', 'update', 'destroy']);
+
+        Route::post('/sales/preview', [SaleController::class, 'preview'])->name('sales.preview');
+        Route::get('/sales', [SaleController::class, 'index'])->name('sales.index');
+        Route::post('/sales', [SaleController::class, 'store'])->middleware('throttle:sales')->name('sales.store');
+        Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
+        Route::get('/sales/{sale}/receipt', [SaleController::class, 'receipt'])->name('sales.receipt');
+        Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->middleware('throttle:sales')->name('sales.void');
+        Route::post('/sales/{sale}/return', [SaleController::class, 'return'])->middleware('throttle:sales')->name('sales.return');
 
         Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
         Route::post('/imports/products', [ImportController::class, 'storeProducts'])->name('imports.products.store');

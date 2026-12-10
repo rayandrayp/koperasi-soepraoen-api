@@ -35,6 +35,13 @@ enum ErrorCode: string
     case StocktakeClosed = 'STOCKTAKE_CLOSED';
     case StocktakeEmpty = 'STOCKTAKE_EMPTY';
 
+    // Kasir
+    case IdempotencyKeyReused = 'IDEMPOTENCY_KEY_REUSED';
+    case ShiftClosed = 'SHIFT_CLOSED';
+    case SaleAlreadyReversed = 'SALE_ALREADY_REVERSED';
+    case VoidNotAllowed = 'VOID_NOT_ALLOWED';
+    case ReturnPeriodExpired = 'RETURN_PERIOD_EXPIRED';
+
     // Bisnis (docs/spec.md bagian 5)
     case StockInsufficient = 'STOCK_INSUFFICIENT';
     case WalletInsufficient = 'WALLET_INSUFFICIENT';

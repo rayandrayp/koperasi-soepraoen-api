@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\SalePayment;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * @mixin Sale
+ */
+class SaleResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            /** Nomor struk, mis. `TRX-20261210-0001`. */
+            'number' => $this->number,
+            /** `completed`, `voided`, atau `returned`. */
+            'status' => $this->status,
+            'source' => $this->source,
+            'cash_shift_id' => $this->cash_shift_id,
+            'cashier' => new ActorResource($this->whenLoaded('cashier')),
+            'subtotal' => $this->subtotal,
+            'discount' => [
+                'type' => $this->discount_type,
+                'value' => $this->discount_value,
+                /** Nominal diskon dalam rupiah. */
+                'amount' => $this->discount_amount,
+                'authorized_by' => new ActorResource($this->whenLoaded('discountAuthorizer')),
+            ],
+            'total' => $this->total,
+            'items' => $this->whenLoaded('items', fn () => $this->items->map(fn (SaleItem $item) => [
+                'product_id' => $item->product_id,
+                'sku' => $item->sku,
+                'name' => $item->name,
+                'unit_name' => $item->unit_name,
+                'unit_price' => $item->unit_price,
+                'quantity' => $item->quantity,
+                'subtotal' => $item->subtotal,
+                /** Bagian diskon transaksi untuk baris ini. */
+                'discount_amount' => $item->discount_amount,
+                'total' => $item->total,
+            ])->all()),
+            'payments' => $this->whenLoaded('payments', fn () => $this->payments->map(fn (SalePayment $payment) => [
+                'method' => $payment->method,
+                'amount' => $payment->amount,
+                'cash_received' => $payment->cash_received,
+                'change_amount' => $payment->change_amount,
+            ])->all()),
+            'reversal' => $this->whenLoaded('reversal', fn () => $this->reversal === null ? null : [
+                /** `void` atau `return`. */
+                'type' => $this->reversal->type,
+                'reason' => $this->reversal->reason,
+                'cash_refunded' => $this->reversal->cash_refunded,
+                'cash_shift_id' => $this->reversal->cash_shift_id,
+                'requested_by' => new ActorResource($this->reversal->requester),
+                'authorized_by' => new ActorResource($this->reversal->authorizer),
+                'created_at' => $this->reversal->created_at->toIso8601String(),
+            ]),
+            'completed_at' => $this->completed_at->toIso8601String(),
+        ];
+    }
+}

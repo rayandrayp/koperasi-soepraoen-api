@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\ErrorCode;
+use App\Enums\PaymentMethod;
+use App\Enums\SaleReversalType;
+use App\Enums\SaleStatus;
+use App\Enums\StockMovementType;
+use App\Exceptions\BusinessException;
+use App\Models\CashShift;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\SaleReversal;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Void dan retur seluruh transaksi: stok dikembalikan (`sale_return_in`) dan tunai dicatat keluar
+ * dari kas shift pemroses. Void hanya selama shift penjualan masih terbuka (uang keluar dari
+ * laci yang sama); retur memakai shift terbuka milik pemroses dan dibatasi sekian hari.
+ */
+class SaleReversalService
+{
+    public function __construct(
+        private readonly CashShiftService $shifts,
+        private readonly SupervisorAuthorizer $supervisor,
+        private readonly StockLedger $ledger,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /**
+     * @param  array{username: string, password: string}|null  $supervisor
+     * @return array{0: SaleReversal, 1: bool} pembalikan dan apakah ini hasil pengulangan
+     */
+    public function reverse(
+        Sale $sale,
+        SaleReversalType $type,
+        User $requester,
+        string $reason,
+        ?array $supervisor,
+        string $idempotencyKey,
+    ): array {
+        $existing = $this->findReplay($sale, $type, $requester, $idempotencyKey);
+
+        if ($existing !== null) {
+            return [$existing, true];
+        }
+
+        $authorizer = $this->supervisor->authorize($requester, $supervisor, $type === SaleReversalType::Void ? 'void' : 'retur');
+
+        return DB::transaction(function () use ($sale, $type, $requester, $reason, $authorizer, $idempotencyKey) {
+            $shift = $type === SaleReversalType::Void
+                ? $this->lockSaleShiftForVoid($sale)
+                : $this->shifts->lockOpenShift($requester);
+
+            /** @var Sale $locked */
+            $locked = Sale::query()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
+
+            $existing = $this->findReplay($locked, $type, $requester, $idempotencyKey);
+            if ($existing !== null) {
+                return [$existing, true];
+            }
+
+            if ($type === SaleReversalType::Return) {
+                $days = (int) config('koperasi.pos.return_days');
+
+                if ($locked->completed_at->lt(now()->subDays($days))) {
+                    throw new BusinessException(ErrorCode::ReturnPeriodExpired, "Retur hanya bisa dalam {$days} hari sejak transaksi.", 422);
+                }
+            }
+
+            $cashRefunded = (int) $locked->payments()->where('method', PaymentMethod::Cash->value)->sum('amount');
+
+            $reversal = SaleReversal::create([
+                'sale_id' => $locked->id,
+                'type' => $type,
+                'reason' => $reason,
+                'cash_shift_id' => $shift->id,
+                'cash_refunded' => $cashRefunded,
+                'requested_by' => $requester->id,
+                'authorized_by' => $authorizer->id,
+                'idempotency_key' => $idempotencyKey,
+            ]);
+
+            // Urutan id produk sama dengan penjualan agar penguncian tidak saling menunggu.
+            $items = $locked->items()->reorder('product_id')->with('product')->get();
+
+            foreach ($items as $item) {
+                /** @var SaleItem $item */
+                $this->ledger->record($item->product, StockMovementType::SaleReturnIn, $item->quantity, $reversal, "{$locked->number}: {$reason}");
+            }
+
+            $locked->update([
+                'status' => $type === SaleReversalType::Void ? SaleStatus::Voided : SaleStatus::Returned,
+            ]);
+
+            $this->audit->record($type === SaleReversalType::Void ? 'sale.voided' : 'sale.returned', $locked, [
+                'status' => SaleStatus::Completed->value,
+            ], [
+                'status' => $locked->status->value,
+                'number' => $locked->number,
+                'total' => $locked->total,
+                'cash_refunded' => $cashRefunded,
+                'cash_shift_id' => $shift->id,
+                'reason' => $reason,
+                'authorized_by' => $authorizer->id,
+            ]);
+
+            return [$reversal, false];
+        });
+    }
+
+    private function lockSaleShiftForVoid(Sale $sale): CashShift
+    {
+        /** @var CashShift $shift */
+        $shift = CashShift::query()->whereKey($sale->cash_shift_id)->lockForUpdate()->firstOrFail();
+
+        if (! $shift->isOpen()) {
+            throw new BusinessException(ErrorCode::VoidNotAllowed, 'Shift penjualan ini sudah ditutup. Gunakan retur.', 409);
+        }
+
+        return $shift;
+    }
+
+    /**
+     * Pengulangan permintaan yang sama (key, pemroses, dan jenis sama) mengembalikan hasil lama;
+     * selain itu penjualan yang sudah dibalik ditolak.
+     */
+    private function findReplay(Sale $sale, SaleReversalType $type, User $requester, string $idempotencyKey): ?SaleReversal
+    {
+        $reversal = SaleReversal::query()->where('sale_id', $sale->id)->first();
+
+        if ($reversal === null) {
+            return null;
+        }
+
+        if ($reversal->type === $type && $reversal->requested_by === $requester->id && $reversal->idempotency_key === $idempotencyKey) {
+            return $reversal;
+        }
+
+        $label = $reversal->type === SaleReversalType::Void ? 'di-void' : 'diretur';
+
+        throw new BusinessException(ErrorCode::SaleAlreadyReversed, "Penjualan {$sale->number} sudah {$label}.", 409);
+    }
+}

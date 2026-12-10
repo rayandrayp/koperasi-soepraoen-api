@@ -2,6 +2,24 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.3.0 — 2026-12-11 (Milestone 3)
+
+Ditambahkan:
+- Shift kasir:
+  - `POST /shifts` (201) — `{ opening_cash }`. Error `SHIFT_ALREADY_OPEN` (409).
+  - `GET /shifts/current` — shift terbuka milik pengguna dengan `summary`, atau `{ data: null }`.
+  - `GET /shifts` (filter `user_id` khusus admin, `status`, `from`, `to`), `GET /shifts/{id}`.
+  - `POST /shifts/{id}/close` — `{ counted_cash, note? }`. Error `SHIFT_CLOSED` (409).
+- Keranjang tertahan: `GET /held-carts`, `POST /held-carts` (201), `PUT /held-carts/{id}`, `DELETE /held-carts/{id}` (204) — `{ label?, items: [{ product_id, quantity }], discount?: { type, value } }`.
+- Penjualan:
+  - `POST /sales/preview` — `{ items, discount? }` → subtotal, diskon, total, `max_discount_without_authorization`, `requires_authorization`.
+  - `POST /sales` (201; 200 bila pengulangan) — header `Idempotency-Key`; `{ items, discount?, payments: [{ method: "cash", amount, cash_received }], supervisor?: { username, password } }`.
+  - `GET /sales` (filter `q`, `status`, `cashier_id`, `cash_shift_id`, `from`, `to`), `GET /sales/{id}`, `GET /sales/{id}/receipt`.
+  - `POST /sales/{id}/void`, `POST /sales/{id}/return` — header `Idempotency-Key`; `{ reason, supervisor? }`.
+- Tipe mutasi stok: `sale_out`, `sale_return_in` (referensi `sale` dan `sale_reversal`).
+- Kode error baru: `IDEMPOTENCY_KEY_REUSED` (422), `SHIFT_CLOSED` (409), `SALE_ALREADY_REVERSED` (409), `VOID_NOT_ALLOWED` (409), `RETURN_PERIOD_EXPIRED` (422). Mulai dipakai: `SHIFT_NOT_OPEN` (409), `SHIFT_ALREADY_OPEN` (409), `PAYMENT_TOTAL_MISMATCH` (422), `SUPERVISOR_AUTH_FAILED` (403).
+- Header respons `Idempotent-Replayed: true|false` pada pembuatan penjualan, void, dan retur.
+
 ## 0.2.0 — 2026-12-10 (Milestone 2)
 
 Diubah:

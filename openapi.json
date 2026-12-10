@@ -205,6 +205,483 @@
                 }
             }
         },
+        "/shifts/current": {
+            "get": {
+                "operationId": "shifts.current",
+                "description": "Shift terbuka milik pengguna beserta ringkasannya, atau `data: null` bila belum membuka shift.",
+                "summary": "Shift aktif saya",
+                "tags": [
+                    "CashShift"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CashShiftResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "null"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "allOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/CashShiftResource"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "cashier",
+                                                                "closed_by"
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/shifts": {
+            "get": {
+                "operationId": "shifts.index",
+                "description": "Kasir hanya melihat shift miliknya; admin melihat semua dan dapat memfilter `user_id`.",
+                "summary": "Daftar shift",
+                "tags": [
+                    "CashShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "user_id",
+                        "in": "query",
+                        "description": "Filter kasir (hanya untuk admin; kasir selalu melihat shift miliknya).",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/CashShiftStatus"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Tanggal buka mulai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Tanggal buka sampai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "opened_at",
+                                "-opened_at"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `CashShiftResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CashShiftResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "shifts.store",
+                "description": "Wajib sebelum berjualan. Satu pengguna hanya boleh punya satu shift terbuka:\n`SHIFT_ALREADY_OPEN` (409).",
+                "summary": "Buka shift",
+                "tags": [
+                    "CashShift"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OpenShiftRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`CashShiftResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CashShiftResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "cashier",
+                                                        "closed_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/shifts/{shift}": {
+            "get": {
+                "operationId": "shifts.show",
+                "summary": "Detail shift",
+                "tags": [
+                    "CashShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "shift",
+                        "in": "path",
+                        "required": true,
+                        "description": "The shift ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CashShiftResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CashShiftResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "cashier",
+                                                        "closed_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/shifts/{shift}/close": {
+            "post": {
+                "operationId": "shifts.close",
+                "description": "Kasir mengisi hitungan kas fisik; kas seharusnya dan selisih dihitung server. Keranjang tertahan\ndi shift ini dihapus. Admin boleh menutup shift kasir lain (tercatat di audit log).\nError: `SHIFT_CLOSED` (409).",
+                "summary": "Tutup shift",
+                "tags": [
+                    "CashShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "shift",
+                        "in": "path",
+                        "required": true,
+                        "description": "The shift ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CloseShiftRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`CashShiftResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CashShiftResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "cashier",
+                                                        "closed_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/categories": {
             "get": {
                 "operationId": "categories.index",
@@ -560,6 +1037,187 @@
                     }
                 },
                 "security": []
+            }
+        },
+        "/held-carts": {
+            "get": {
+                "operationId": "held-carts.index",
+                "description": "Harga produk yang ditampilkan adalah harga saat ini, bukan saat ditahan.",
+                "summary": "Daftar keranjang tertahan saya",
+                "tags": [
+                    "HeldCart"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "held-carts.store",
+                "description": "Butuh shift terbuka (`SHIFT_NOT_OPEN`). Maksimal 10 keranjang per kasir. Semua keranjang\ntertahan dihapus saat shift ditutup.",
+                "summary": "Tahan keranjang",
+                "tags": [
+                    "HeldCart"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HeldCartRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`HeldCartResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/HeldCartResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/held-carts/{heldCart}": {
+            "put": {
+                "operationId": "held-carts.update",
+                "summary": "Ubah keranjang tertahan",
+                "tags": [
+                    "HeldCart"
+                ],
+                "parameters": [
+                    {
+                        "name": "heldCart",
+                        "in": "path",
+                        "required": true,
+                        "description": "The held cart ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HeldCartRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`HeldCartResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/HeldCartResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "held-carts.destroy",
+                "description": "Dipanggil setelah keranjang dilanjutkan (dibayar) atau dibatalkan.",
+                "summary": "Hapus keranjang tertahan",
+                "tags": [
+                    "HeldCart"
+                ],
+                "parameters": [
+                    {
+                        "name": "heldCart",
+                        "in": "path",
+                        "required": true,
+                        "description": "The held cart ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
             }
         },
         "/imports": {
@@ -3225,6 +3883,631 @@
                 }
             }
         },
+        "/sales/preview": {
+            "post": {
+                "operationId": "sales.preview",
+                "description": "Menghitung subtotal, diskon, dan total dari harga saat ini tanpa menyimpan apa pun.\nDiskon persen dibulatkan ke bawah ke rupiah dan dibagi ke item secara proporsional.",
+                "summary": "Pratinjau penjualan",
+                "tags": [
+                    "Sale"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PreviewSaleRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SalePreviewResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SalePreviewResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/sales": {
+            "get": {
+                "operationId": "sales.index",
+                "summary": "Daftar penjualan",
+                "tags": [
+                    "Sale"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nomor struk (awalan), mis. `TRX-20261210`.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 30
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SaleStatus"
+                        }
+                    },
+                    {
+                        "name": "cashier_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "cash_shift_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Tanggal transaksi mulai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Tanggal transaksi sampai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "completed_at",
+                                "total",
+                                "number",
+                                "-completed_at",
+                                "-total",
+                                "-number"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `SaleResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SaleResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "sales.store",
+                "description": "Wajib header `Idempotency-Key` (mis. UUID per transaksi). Mengirim ulang dengan key dan isi yang sama\nmengembalikan penjualan yang sama (200, header `Idempotent-Replayed: true`); key sama dengan isi berbeda\nditolak `IDEMPOTENCY_KEY_REUSED` (422).\n\nHarga dan total dihitung server; jumlah `payments[].amount` harus sama dengan total\n(`PAYMENT_TOTAL_MISMATCH`, 422). Diskon di atas batas butuh `supervisor` (`SUPERVISOR_AUTH_FAILED`, 403).\nError lain: `SHIFT_NOT_OPEN` (409), `STOCK_INSUFFICIENT` (409).",
+                "summary": "Buat penjualan",
+                "tags": [
+                    "Sale"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreSaleRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/sales/{sale}": {
+            "get": {
+                "operationId": "sales.show",
+                "summary": "Detail penjualan",
+                "tags": [
+                    "Sale"
+                ],
+                "parameters": [
+                    {
+                        "name": "sale",
+                        "in": "path",
+                        "required": true,
+                        "description": "The sale ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SaleResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SaleResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "cashier",
+                                                        "discount",
+                                                        "items",
+                                                        "payments",
+                                                        "reversal"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/sales/{sale}/receipt": {
+            "get": {
+                "operationId": "sales.receipt",
+                "summary": "Data struk",
+                "tags": [
+                    "Sale"
+                ],
+                "parameters": [
+                    {
+                        "name": "sale",
+                        "in": "path",
+                        "required": true,
+                        "description": "The sale ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SaleReceiptResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SaleReceiptResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/sales/{sale}/void": {
+            "post": {
+                "operationId": "sales.void",
+                "description": "Hanya selama shift penjualan masih terbuka; setelahnya gunakan retur (`VOID_NOT_ALLOWED`, 409).\nButuh alasan dan otorisasi admin (`supervisor`, kecuali pemroses admin). Kasir hanya bisa me-void\npenjualannya sendiri. Stok dikembalikan dan tunai keluar dari kas shift penjualan.\nWajib header `Idempotency-Key`. Error: `SALE_ALREADY_REVERSED` (409), `SUPERVISOR_AUTH_FAILED` (403).",
+                "summary": "Void penjualan",
+                "tags": [
+                    "Sale"
+                ],
+                "parameters": [
+                    {
+                        "name": "sale",
+                        "in": "path",
+                        "required": true,
+                        "description": "The sale ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReverseSaleRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SaleResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SaleResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "cashier",
+                                                        "discount",
+                                                        "items",
+                                                        "payments",
+                                                        "reversal"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/sales/{sale}/return": {
+            "post": {
+                "operationId": "sales.return",
+                "description": "Retur seluruh transaksi dalam batas hari retur (`RETURN_PERIOD_EXPIRED`, 422). Tunai dikembalikan dari\nshift terbuka pemroses (`SHIFT_NOT_OPEN`, 409). Butuh alasan dan otorisasi admin.\nWajib header `Idempotency-Key`. Error: `SALE_ALREADY_REVERSED` (409), `SUPERVISOR_AUTH_FAILED` (403).",
+                "summary": "Retur penjualan",
+                "tags": [
+                    "Sale"
+                ],
+                "parameters": [
+                    {
+                        "name": "sale",
+                        "in": "path",
+                        "required": true,
+                        "description": "The sale ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReverseSaleRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SaleResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SaleResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "cashier",
+                                                        "discount",
+                                                        "items",
+                                                        "payments",
+                                                        "reversal"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/stocktakes": {
             "get": {
                 "operationId": "stocktakes.index",
@@ -4949,6 +6232,11 @@
                             "PURCHASE_ALREADY_VOIDED",
                             "STOCKTAKE_CLOSED",
                             "STOCKTAKE_EMPTY",
+                            "IDEMPOTENCY_KEY_REUSED",
+                            "SHIFT_CLOSED",
+                            "SALE_ALREADY_REVERSED",
+                            "VOID_NOT_ALLOWED",
+                            "RETURN_PERIOD_EXPIRED",
                             "STOCK_INSUFFICIENT",
                             "WALLET_INSUFFICIENT",
                             "WALLET_EMPTY",
@@ -4989,6 +6277,156 @@
                 ],
                 "title": "ApiError"
             },
+            "CashShiftResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "cashier": {
+                        "$ref": "#/components/schemas/ActorResource"
+                    },
+                    "status": {
+                        "description": "`open` atau `closed`.",
+                        "$ref": "#/components/schemas/CashShiftStatus"
+                    },
+                    "opened_at": {
+                        "type": "string"
+                    },
+                    "opening_cash": {
+                        "type": "integer"
+                    },
+                    "closed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "closed_by": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ActorResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "expected_cash": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Dihitung server saat tutup: kas awal + tunai masuk \u2212 tunai keluar (void/retur)."
+                    },
+                    "counted_cash": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "cash_difference": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Kas fisik \u2212 kas seharusnya. Negatif = kurang."
+                    },
+                    "closing_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "summary": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Ringkasan shift (hanya pada detail, shift aktif, dan tutup shift). `payments` berisi total per metode\ndari penjualan yang tidak di-void; `cash_out` = tunai keluar untuk void/retur yang diproses di shift ini.",
+                        "properties": {
+                            "sales_count": {
+                                "type": "integer"
+                            },
+                            "sales_total": {
+                                "type": "integer"
+                            },
+                            "voided_count": {
+                                "type": "integer"
+                            },
+                            "voided_total": {
+                                "type": "integer"
+                            },
+                            "returns_count": {
+                                "type": "integer"
+                            },
+                            "returns_cash_refunded": {
+                                "type": "integer"
+                            },
+                            "payments": {
+                                "type": "object",
+                                "properties": {
+                                    "cash": {
+                                        "type": "integer"
+                                    },
+                                    "wallet": {
+                                        "type": "integer"
+                                    },
+                                    "qris": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "required": [
+                                    "cash",
+                                    "wallet",
+                                    "qris"
+                                ]
+                            },
+                            "cash_in": {
+                                "type": "integer"
+                            },
+                            "cash_out": {
+                                "type": "integer"
+                            },
+                            "expected_cash": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "sales_count",
+                            "sales_total",
+                            "voided_count",
+                            "voided_total",
+                            "returns_count",
+                            "returns_cash_refunded",
+                            "payments",
+                            "cash_in",
+                            "cash_out",
+                            "expected_cash"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "status",
+                    "opened_at",
+                    "opening_cash",
+                    "closed_at",
+                    "expected_cash",
+                    "counted_cash",
+                    "cash_difference",
+                    "closing_note"
+                ],
+                "title": "CashShiftResource"
+            },
+            "CashShiftStatus": {
+                "type": "string",
+                "enum": [
+                    "open",
+                    "closed"
+                ],
+                "title": "CashShiftStatus"
+            },
             "CategoryRequest": {
                 "type": "object",
                 "properties": {
@@ -5025,6 +6463,28 @@
                 ],
                 "title": "ChangePasswordRequest"
             },
+            "CloseShiftRequest": {
+                "type": "object",
+                "properties": {
+                    "counted_cash": {
+                        "type": "integer",
+                        "description": "Hasil hitung uang fisik di laci (rupiah).",
+                        "minimum": 0,
+                        "maximum": 10000000000
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "counted_cash"
+                ],
+                "title": "CloseShiftRequest"
+            },
             "CountStocktakeRequest": {
                 "type": "object",
                 "properties": {
@@ -5060,6 +6520,132 @@
                     "items"
                 ],
                 "title": "CountStocktakeRequest"
+            },
+            "DiscountType": {
+                "type": "string",
+                "description": "Diskon per transaksi: persen dari subtotal (dibulatkan ke bawah) atau nominal rupiah.\n",
+                "enum": [
+                    "percent",
+                    "amount"
+                ],
+                "title": "DiscountType"
+            },
+            "HeldCartRequest": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Penanda untuk kasir, mis. nama pembeli.",
+                        "maxLength": 50
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9999
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "quantity"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "uniqueItems": true
+                    },
+                    "discount": {
+                        "type": "object",
+                        "description": "Diskon per transaksi. Kosongkan bila tanpa diskon.",
+                        "properties": {
+                            "type": {
+                                "$ref": "#/components/schemas/DiscountType"
+                            },
+                            "value": {
+                                "type": "integer",
+                                "description": "Persen (1\u2013100, dibulatkan ke bawah ke rupiah) atau nominal rupiah.",
+                                "minimum": 1,
+                                "maximum": 1000000000
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "items"
+                ],
+                "title": "HeldCartRequest"
+            },
+            "HeldCartResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "description": "Harga ditampilkan dari data produk saat ini; hitung total lewat `POST /sales/preview`.",
+                        "items": {}
+                    },
+                    "discount": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "type": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/components/schemas/DiscountType"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "value": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "value"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "label",
+                    "items",
+                    "discount",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "HeldCartResource"
             },
             "ImportBatchResource": {
                 "type": "object",
@@ -5301,6 +6887,68 @@
                 ],
                 "title": "MemberStatus"
             },
+            "OpenShiftRequest": {
+                "type": "object",
+                "properties": {
+                    "opening_cash": {
+                        "type": "integer",
+                        "description": "Kas awal di laci (rupiah).",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                    }
+                },
+                "required": [
+                    "opening_cash"
+                ],
+                "title": "OpenShiftRequest"
+            },
+            "PreviewSaleRequest": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9999
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "quantity"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "uniqueItems": true
+                    },
+                    "discount": {
+                        "type": "object",
+                        "description": "Diskon per transaksi. Kosongkan bila tanpa diskon.",
+                        "properties": {
+                            "type": {
+                                "$ref": "#/components/schemas/DiscountType"
+                            },
+                            "value": {
+                                "type": "integer",
+                                "description": "Persen (1\u2013100, dibulatkan ke bawah ke rupiah) atau nominal rupiah.",
+                                "minimum": 1,
+                                "maximum": 1000000000
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "items"
+                ],
+                "title": "PreviewSaleRequest"
+            },
             "ProductResource": {
                 "type": "object",
                 "properties": {
@@ -5508,6 +7156,359 @@
                 ],
                 "title": "PurchaseResource"
             },
+            "ReverseSaleRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 500
+                    },
+                    "supervisor": {
+                        "type": "object",
+                        "description": "Kredensial admin untuk otorisasi. Tidak perlu bila yang memproses admin.",
+                        "properties": {
+                            "username": {
+                                "type": "string",
+                                "maxLength": 50
+                            },
+                            "password": {
+                                "type": "string",
+                                "maxLength": 255
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "reason"
+                ],
+                "title": "ReverseSaleRequest"
+            },
+            "SalePreviewResource": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "subtotal": {
+                        "type": "integer"
+                    },
+                    "discount": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/components/schemas/DiscountType"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "value": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ]
+                            },
+                            "amount": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "value",
+                            "amount"
+                        ]
+                    },
+                    "total": {
+                        "type": "integer",
+                        "description": "Total yang harus dibayar; kirim sebagai jumlah `payments[].amount`."
+                    },
+                    "max_discount_without_authorization": {
+                        "type": "integer",
+                        "description": "Diskon maksimal tanpa otorisasi admin (rupiah)."
+                    },
+                    "requires_authorization": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "items",
+                    "subtotal",
+                    "discount",
+                    "total",
+                    "max_discount_without_authorization",
+                    "requires_authorization"
+                ],
+                "title": "SalePreviewResource"
+            },
+            "SaleReceiptResource": {
+                "type": "object",
+                "properties": {
+                    "store": {
+                        "type": "object",
+                        "properties": {
+                            "cooperative_name": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "address": {
+                                "type": "string"
+                            },
+                            "phone": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "cooperative_name",
+                            "name",
+                            "address",
+                            "phone"
+                        ]
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/SaleStatus"
+                    },
+                    "completed_at": {
+                        "type": "string",
+                        "description": "Waktu transaksi (UTC); tampilkan dalam zona waktu toko."
+                    },
+                    "cashier_name": {
+                        "type": "string"
+                    },
+                    "member": {
+                        "type": "null",
+                        "description": "Anggota (terisi mulai M4 saat bayar dengan saldo/kode bayar)."
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "subtotal": {
+                        "type": "integer"
+                    },
+                    "discount_amount": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "cash_received": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "change_amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "wallet_balance_after": {
+                        "type": "null",
+                        "description": "Sisa saldo anggota setelah transaksi (terisi mulai M4)."
+                    }
+                },
+                "required": [
+                    "store",
+                    "number",
+                    "status",
+                    "completed_at",
+                    "cashier_name",
+                    "member",
+                    "items",
+                    "subtotal",
+                    "discount_amount",
+                    "total",
+                    "payments",
+                    "cash_received",
+                    "change_amount",
+                    "wallet_balance_after"
+                ],
+                "title": "SaleReceiptResource"
+            },
+            "SaleResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string",
+                        "description": "Nomor struk, mis. `TRX-20261210-0001`."
+                    },
+                    "status": {
+                        "description": "`completed`, `voided`, atau `returned`.",
+                        "$ref": "#/components/schemas/SaleStatus"
+                    },
+                    "source": {
+                        "$ref": "#/components/schemas/SaleSource"
+                    },
+                    "cash_shift_id": {
+                        "type": "integer"
+                    },
+                    "cashier": {
+                        "$ref": "#/components/schemas/ActorResource"
+                    },
+                    "subtotal": {
+                        "type": "integer"
+                    },
+                    "discount": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/components/schemas/DiscountType"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "value": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ]
+                            },
+                            "amount": {
+                                "type": "integer",
+                                "description": "Nominal diskon dalam rupiah."
+                            },
+                            "authorized_by": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/components/schemas/ActorResource"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "value",
+                            "amount"
+                        ]
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "reversal": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "type": {
+                                "description": "`void` atau `return`.",
+                                "$ref": "#/components/schemas/SaleReversalType"
+                            },
+                            "reason": {
+                                "type": "string"
+                            },
+                            "cash_refunded": {
+                                "type": "integer"
+                            },
+                            "cash_shift_id": {
+                                "type": "integer"
+                            },
+                            "requested_by": {
+                                "$ref": "#/components/schemas/ActorResource"
+                            },
+                            "authorized_by": {
+                                "$ref": "#/components/schemas/ActorResource"
+                            },
+                            "created_at": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "reason",
+                            "cash_refunded",
+                            "cash_shift_id",
+                            "requested_by",
+                            "authorized_by",
+                            "created_at"
+                        ]
+                    },
+                    "completed_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "source",
+                    "cash_shift_id",
+                    "subtotal",
+                    "discount",
+                    "total",
+                    "completed_at"
+                ],
+                "title": "SaleResource"
+            },
+            "SaleReversalType": {
+                "type": "string",
+                "description": "Void: sebelum shift penjualan ditutup. Retur: sesudahnya, dalam batas hari retur.\n",
+                "enum": [
+                    "void",
+                    "return"
+                ],
+                "title": "SaleReversalType"
+            },
+            "SaleSource": {
+                "type": "string",
+                "description": "Asal penjualan. `online` dipakai pesanan online (M6).\n",
+                "enum": [
+                    "kasir",
+                    "online"
+                ],
+                "title": "SaleSource"
+            },
+            "SaleStatus": {
+                "type": "string",
+                "description": "Status penjualan. `voided` dan `returned` hanya bisa dicapai dari `completed`, satu kali.\n",
+                "enum": [
+                    "completed",
+                    "voided",
+                    "returned"
+                ],
+                "title": "SaleStatus"
+            },
             "StockAdjustmentReason": {
                 "type": "string",
                 "enum": [
@@ -5604,13 +7605,15 @@
             },
             "StockMovementType": {
                 "type": "string",
-                "description": "Tipe mutasi stok. Tipe penjualan dan reservasi online ditambahkan di M3/M6.\n",
+                "description": "Tipe mutasi stok. Tipe reservasi online ditambahkan di M6. `sale_return_in` dipakai void maupun retur.\n",
                 "enum": [
                     "opening_stock",
                     "purchase_in",
                     "purchase_void",
                     "adjustment",
-                    "stocktake"
+                    "stocktake",
+                    "sale_out",
+                    "sale_return_in"
                 ],
                 "title": "StockMovementType"
             },
@@ -5915,6 +7918,103 @@
                     "items"
                 ],
                 "title": "StorePurchaseRequest"
+            },
+            "StoreSaleRequest": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9999
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "quantity"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "uniqueItems": true
+                    },
+                    "discount": {
+                        "type": "object",
+                        "description": "Diskon per transaksi. Kosongkan bila tanpa diskon.",
+                        "properties": {
+                            "type": {
+                                "$ref": "#/components/schemas/DiscountType"
+                            },
+                            "value": {
+                                "type": "integer",
+                                "description": "Persen (1\u2013100, dibulatkan ke bawah ke rupiah) atau nominal rupiah.",
+                                "minimum": 1,
+                                "maximum": 1000000000
+                            }
+                        }
+                    },
+                    "payments": {
+                        "type": "array",
+                        "description": "Pembayaran. Jumlah `amount` harus sama persis dengan total hitungan server. Kosong bila total 0.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "method": {
+                                    "type": "string",
+                                    "description": "Saat ini hanya `cash`; `wallet` dan `qris` menyusul.",
+                                    "enum": [
+                                        "cash"
+                                    ]
+                                },
+                                "amount": {
+                                    "type": "integer",
+                                    "description": "Bagian total yang dibayar dengan metode ini (rupiah, tanpa kembalian).",
+                                    "minimum": 1,
+                                    "maximum": 1000000000
+                                },
+                                "cash_received": {
+                                    "type": "integer",
+                                    "description": "Uang tunai yang diterima kasir; kembalian = cash_received \u2212 amount.",
+                                    "minimum": 1,
+                                    "maximum": 1000000000
+                                }
+                            },
+                            "required": [
+                                "method",
+                                "amount",
+                                "cash_received"
+                            ]
+                        },
+                        "maxItems": 3,
+                        "uniqueItems": true
+                    },
+                    "supervisor": {
+                        "type": "object",
+                        "description": "Kredensial admin untuk otorisasi. Tidak perlu bila yang memproses admin.",
+                        "properties": {
+                            "username": {
+                                "type": "string",
+                                "maxLength": 50
+                            },
+                            "password": {
+                                "type": "string",
+                                "maxLength": 255
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "items",
+                    "payments"
+                ],
+                "title": "StoreSaleRequest"
             },
             "StoreStockAdjustmentRequest": {
                 "type": "object",
