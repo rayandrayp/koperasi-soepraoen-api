@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Providers;
+
+use App\Enums\ErrorCode;
+use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\OpenApi;
+use Dedoc\Scramble\Support\Generator\Response;
+use Dedoc\Scramble\Support\Generator\Schema;
+use Dedoc\Scramble\Support\Generator\Types\ArrayType;
+use Dedoc\Scramble\Support\Generator\Types\ObjectType;
+use Dedoc\Scramble\Support\Generator\Types\StringType;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        RateLimiter::for('login', function (Request $request) {
+            $username = Str::lower($request->string('username')->value());
+
+            return Limit::perMinute(5)->by($username.'|'.$request->ip());
+        });
+
+        Scramble::configure()->withDocumentTransformers(function (OpenApi $openApi) {
+            $this->useApiErrorSchemaForErrors($openApi);
+        });
+    }
+
+    /**
+     * Scramble menulis respons error dengan bentuk bawaan Laravel; samakan dengan
+     * format yang benar-benar dikirim ApiExceptionRenderer.
+     */
+    private function useApiErrorSchemaForErrors(OpenApi $openApi): void
+    {
+        $errorSchema = Schema::fromType($openApi->components->addSchema('ApiError', Schema::fromType($this->apiErrorType())));
+
+        $responses = array_values($openApi->components->responses);
+
+        foreach ($openApi->paths as $path) {
+            foreach ($path->operations as $operation) {
+                foreach ($operation->responses ?? [] as $response) {
+                    $responses[] = $response;
+                }
+            }
+        }
+
+        foreach ($responses as $response) {
+            if ($response instanceof Response && (int) $response->code >= 400) {
+                $response->setContent('application/json', $errorSchema);
+            }
+        }
+    }
+
+    private function apiErrorType(): ObjectType
+    {
+        $codes = array_map(fn (ErrorCode $code) => $code->value, ErrorCode::cases());
+
+        return (new ObjectType)
+            ->addProperty('message', (new StringType)->setDescription('Pesan untuk ditampilkan ke pengguna.'))
+            ->addProperty('code', (new StringType)->enum($codes)->setDescription('Kode error stabil.'))
+            ->addProperty('errors', (new ObjectType)
+                ->additionalProperties((new ArrayType)->setItems(new StringType))
+                ->setDescription('Pesan per field; hanya ada pada error validasi.'))
+            ->setRequired(['message', 'code']);
+    }
+}

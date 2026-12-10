@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Enums;
+
+/**
+ * Kode error yang stabil untuk dipakai frontend. Nilai yang sudah terbit
+ * tidak boleh diganti; tambahkan kode baru dan catat di docs/CHANGELOG-API.md.
+ */
+enum ErrorCode: string
+{
+    // Umum (HTTP)
+    case ValidationFailed = 'VALIDATION_FAILED';
+    case Unauthenticated = 'UNAUTHENTICATED';
+    case Forbidden = 'FORBIDDEN';
+    case NotFound = 'NOT_FOUND';
+    case MethodNotAllowed = 'METHOD_NOT_ALLOWED';
+    case CsrfTokenMismatch = 'CSRF_TOKEN_MISMATCH';
+    case TooManyRequests = 'TOO_MANY_REQUESTS';
+    case ServiceUnavailable = 'SERVICE_UNAVAILABLE';
+    case HttpError = 'HTTP_ERROR';
+    case ServerError = 'SERVER_ERROR';
+
+    // Autentikasi
+    case InvalidCredentials = 'INVALID_CREDENTIALS';
+    case AccountInactive = 'ACCOUNT_INACTIVE';
+
+    // Bisnis (docs/spec.md bagian 5)
+    case StockInsufficient = 'STOCK_INSUFFICIENT';
+    case WalletInsufficient = 'WALLET_INSUFFICIENT';
+    case WalletEmpty = 'WALLET_EMPTY';
+    case PinInvalid = 'PIN_INVALID';
+    case PinLocked = 'PIN_LOCKED';
+    case PinNotSet = 'PIN_NOT_SET';
+    case ShiftNotOpen = 'SHIFT_NOT_OPEN';
+    case ShiftAlreadyOpen = 'SHIFT_ALREADY_OPEN';
+    case PaymentTotalMismatch = 'PAYMENT_TOTAL_MISMATCH';
+    case PayCodeInvalid = 'PAY_CODE_INVALID';
+    case PayCodeExpired = 'PAY_CODE_EXPIRED';
+    case PayCodeUsed = 'PAY_CODE_USED';
+    case PayCodeNotOwner = 'PAY_CODE_NOT_OWNER';
+    case PosBillExpired = 'POS_BILL_EXPIRED';
+    case PosBillClosed = 'POS_BILL_CLOSED';
+    case MemberInactive = 'MEMBER_INACTIVE';
+    case PeriodAlreadyConfirmed = 'PERIOD_ALREADY_CONFIRMED';
+    case ImportAlreadyCommitted = 'IMPORT_ALREADY_COMMITTED';
+    case ReconciliationMismatch = 'RECONCILIATION_MISMATCH';
+    case OrderNotCancellable = 'ORDER_NOT_CANCELLABLE';
+    case SupervisorAuthFailed = 'SUPERVISOR_AUTH_FAILED';
+}
