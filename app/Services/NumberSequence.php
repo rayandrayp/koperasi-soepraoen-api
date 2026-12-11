@@ -41,6 +41,18 @@ class NumberSequence
     }
 
     /**
+     * Menyiapkan urutan bulanan (mis. `PJM-2612`, tahun dua digit) dan mengembalikan namanya.
+     * Sama seperti daily(): panggil SEBELUM DB::transaction.
+     */
+    public function monthly(string $prefix): string
+    {
+        $name = $prefix.'-'.now((string) config('koperasi.timezone'))->format('ym');
+        DB::table('sequences')->insertOrIgnore(['name' => $name, 'value' => 0]);
+
+        return $name;
+    }
+
+    /**
      * Menaikkan nilai urutan minimal ke $value (dipakai saat nomor diberikan dari luar, mis. impor).
      */
     public function advanceTo(string $name, int $value): void

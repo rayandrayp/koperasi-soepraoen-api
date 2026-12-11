@@ -322,7 +322,58 @@ Keputusan tambahan saat implementasi:
 - **Filter `active` pada pesanan** memakai status efektif: `pending_payment` yang lewat batas dihitung selesai (`expired`) walau belum ditandai penjadwal, sama dengan filter `status`.
 - **Daftar penjualan dan pesanan memuat barang** per baris. Paginasi tetap berlaku (maksimal 100 per halaman), sehingga beban kueri terbatas.
 
+## Milestone 9a — simpanan dan pinjaman (disetujui pemilik proyek, 2026-12-11)
+- **Sumbernya layar simpan pinjam di prototype frontend.** Aturan demo di `src/config.ts` frontend menjadi nilai bawaan `config('koperasi.savings_loan')`; semua angka dapat diubah lewat `.env` (lihat `.env.example`).
+- **Persen disimpan dalam basis poin** (`100` = 1%), dan semua perhitungan memakai integer:
+  - bunga flat per bulan = pokok × bunga, dibulatkan setengah ke atas ke rupiah;
+  - biaya admin dihitung dengan cara yang sama dan dipotong saat pencairan (`net_disbursed`).
+- **Pinjaman menyalin `interest_rate_bp` dan `admin_fee` saat diajukan.** Perubahan aturan tidak mengubah pengajuan atau pinjaman yang sudah ada.
+- **Pokok per angsuran** dibulatkan ke atas ke `LOAN_PRINCIPAL_ROUNDING` (Rp 100); selisihnya masuk angsuran terakhir (sama dengan frontend). Kombinasi nominal–tenor yang membuat angsuran terakhir ≤ 0 ditolak.
+- **Plafon** = min(`LOAN_PLAFON_MAX`, total simpanan × `LOAN_PLAFON_MULTIPLIER`), dibulatkan ke bawah ke `LOAN_PLAFON_ROUNDING`.
+- **Kelayakan mengajukan:**
+  - anggota aktif;
+  - tidak ada pengajuan yang menunggu maupun pinjaman berjalan (dijaga juga di database lewat kolom tersimpan `open_member_id` yang unik);
+  - plafon ≥ minimum pinjaman.
+- **Plafon diperiksa saat pengajuan, bukan saat persetujuan.** Admin yang memutuskan. Anggota yang sudah nonaktif ditolak saat pencairan (`MEMBER_INACTIVE`).
+- **Status pinjaman** memakai bahasa Inggris seperti enum lain (`submitted`, `active`, `paid_off`, `rejected`). Frontend memetakan ke label `diajukan`/`aktif`/`lunas`/`ditolak`.
+- **Nomor pinjaman** `PJM-YYMM-NNN` (bulan WIB, urutan bulanan). Pinjaman hasil migrasi bernomor `PJM-L<id impor>-<baris>`, dan nomor dari sistem lama disimpan di `legacy_number`.
+- **Jadwal angsuran dimulai periode berjalan (WIB)**, seperti frontend.
+  - Di M9b aturannya akan menjadi "periode pertama yang belum diposting".
+  - Tunggakan = angsuran belum dibayar yang periodenya sudah lewat. Status "gagal potong" dari realisasi keuangan menyusul di M9b.
+- **Ledger:**
+  - Simpanan = jumlah `savings_transactions` per jenis; `savings_accounts.balance_*` hanya cache.
+  - Pinjaman terbayar = jumlah `loan_payments`; `loans.principal_paid`/`interest_paid` dan `loan_installments.paid_at` hanya cache.
+  - Kedua ledger tidak dapat diubah atau dihapus. `php artisan savings-loan:check` memeriksa kecocokannya.
+- **Simpanan tidak dapat ditarik** (keputusan pemilik proyek). Tipe mutasi hanya `opening_balance`, `deposit`, dan `reversal`.
+  - `reversal` membalik tepat satu setoran/saldo awal yang salah catat, sekali, dengan alasan dan audit. Ini bukan jalur penarikan.
+  - Tombol "Tarik" di frontend harus dihapus.
+- **Setoran manual hanya untuk simpanan sukarela** (tunai di kantor koperasi).
+  - Simpanan pokok tercatat otomatis saat `POST /members`, dengan nominal `SAVINGS_PRINCIPAL_AMOUNT` (0 = tidak dicatat).
+  - Impor anggota (M1) tidak mencatat simpanan pokok, karena anggota lama mendapat simpanannya lewat impor simpanan awal.
+  - Simpanan wajib akan masuk lewat posting potong gaji (M9b).
+- **Rute setoran bernama `/members/{member}/savings/sukarela`, bukan `.../deposits`.** Test penjaga saldo belanja melarang kata `deposit`/`top-up` di semua rute agar tidak ada jalur top-up saldo; penjaga itu tidak diubah.
+- **Impor simpanan awal** (`opening_savings`):
+  - satu baris per anggota (pokok, wajib, sukarela), nominal 0 dilewati;
+  - tiap jenis hanya sekali mendapat saldo awal (unik di database);
+  - simpanan pokok ditolak bila anggota sudah punya simpanan pokok;
+  - commit wajib bersih dan cocok dengan total kontrol (total semua jenis), sama seperti impor saldo awal.
+- **Impor pinjaman berjalan** (`opening_loans`):
+  - Bunga dalam persen (`1`, `1,5`, `1.25%`) dikonversi ke basis poin.
+  - Jadwal dibentuk ulang dengan rumus yang sama: pokok terbayar (nominal − sisa pokok) dibagi ke angsuran yang sudah dibayar, sisa pokok ke angsuran sisanya, bunga flat dari nominal. Dengan begitu sisa pokok selalu persis sama dengan berkas.
+  - Angsuran terbayar dicatat sebagai satu pembayaran `migration`. Biaya admin dicatat 0, karena sudah dipotong di sistem lama.
+  - Konsistensi yang diperiksa: angsuran terbayar < tenor; tanpa angsuran terbayar, sisa pokok harus sama dengan nominal (dan sebaliknya).
+  - Total kontrol = total sisa pokok.
+  - Anggota nonaktif tetap boleh punya pinjaman hasil migrasi.
+- **Pelunasan dipercepat** = sisa pokok + bunga angsuran menunggak + bunga `LOAN_EARLY_PAYOFF_INTEREST_MONTHS` angsuran berikutnya (bawaan 1, yaitu bulan berjalan). Bunga sisanya tidak ditagih.
+  - Rumus ini usulan; angka bulannya dapat diubah, dan rumusnya perlu dikonfirmasi pengurus.
+  - Admin mengirim `amount` sesuai rincian; bila hitungan server sudah berubah, permintaan ditolak (`PAYMENT_TOTAL_MISMATCH`).
+- **Angsuran tunai** selalu melunasi angsuran tertua yang belum dibayar, satu per permintaan, dengan `Idempotency-Key`. Pembayaran bersamaan dijaga dengan kunci baris pinjaman (diuji di `tests/Concurrency/LoanConcurrencyTest.php`).
+- **Pengajuan bersamaan** dari anggota yang sama dijaga dengan kunci rekening simpanan dan indeks unik; hanya satu yang tercatat.
+- **Hak akses.** Admin mengelola semuanya. Anggota hanya melihat simpanan dan pinjamannya sendiri dan mengajukan pinjaman. Kasir tidak punya akses. `GET /loan-rules` dan `GET /loan-simulation` terbuka untuk semua pengguna yang masuk.
+
 ## Belum diputuskan / diketahui terbuka
+- **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
+- **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.
 - **Sesi anggota nonaktif** hanya dicabut bila `SESSION_DRIVER=database`. Pilihan driver sesi produksi perlu diputuskan.
 - **Error bisnis per endpoint** (mis. `INVALID_CREDENTIALS`) ditulis di deskripsi endpoint di `openapi.json`, belum sebagai respons terstruktur, karena Scramble tidak dapat membaca status dinamis `BusinessException`.

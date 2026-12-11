@@ -10,6 +10,8 @@ use App\Imports\CsvReader;
 use App\Imports\Importer;
 use App\Imports\MemberImporter;
 use App\Imports\OpeningBalanceImporter;
+use App\Imports\OpeningLoanImporter;
+use App\Imports\OpeningSavingsImporter;
 use App\Imports\ProductImporter;
 use App\Models\ImportBatch;
 use App\Models\ImportRow;
@@ -24,6 +26,15 @@ use Illuminate\Validation\ValidationException;
  */
 class ImportService
 {
+    /**
+     * Impor yang menyangkut uang: wajib bersih dan cocok dengan total kontrol. Nilai = kolom data yang dijumlahkan.
+     */
+    private const CONTROL_TOTAL_FIELDS = [
+        'opening_balances' => 'saldo',
+        'opening_savings' => 'total',
+        'opening_loans' => 'sisa_pokok',
+    ];
+
     public function __construct(
         private readonly CsvReader $csv,
         private readonly Container $container,
@@ -54,9 +65,9 @@ class ImportService
                 'total_rows' => count($results),
                 'valid_rows' => $validCount,
                 'invalid_rows' => count($results) - $validCount,
-                'total_amount' => $type === ImportType::OpeningBalances
-                    ? array_sum(array_map(fn (array $result) => (int) ($result['data']['saldo'] ?? 0), $results))
-                    : null,
+                'total_amount' => self::controlField($type) === null
+                    ? null
+                    : array_sum(array_map(fn (array $result) => (int) ($result['data'][self::controlField($type)] ?? 0), $results)),
                 'created_by' => $user->id,
             ]);
 
@@ -81,7 +92,7 @@ class ImportService
     }
 
     /**
-     * @param  int|null  $controlTotal  wajib untuk impor saldo awal: total saldo menurut sistem lama
+     * @param  int|null  $controlTotal  wajib untuk impor saldo awal, simpanan awal, dan pinjaman lama: total menurut sistem lama
      */
     public function commit(ImportBatch $batch, User $user, ?int $controlTotal = null): ImportBatch
     {
@@ -111,8 +122,9 @@ class ImportService
                 throw new BusinessException(ErrorCode::ImportEmpty, 'Tidak ada baris valid untuk diproses.');
             }
 
-            if ($locked->type === ImportType::OpeningBalances) {
-                $this->reconcileOpeningBalances($locked, $validRows, $controlTotal);
+            $controlField = self::controlField($locked->type);
+            if ($controlField !== null) {
+                $this->reconcile($locked, $validRows, $controlField, $controlTotal);
                 usort($validRows, fn (ImportRow $a, ImportRow $b) => ($a->data['member_id'] ?? 0) <=> ($b->data['member_id'] ?? 0));
             }
 
@@ -180,27 +192,32 @@ class ImportService
     }
 
     /**
-     * Saldo awal menyangkut uang: semua baris harus valid dan totalnya sama dengan total kontrol.
+     * Impor yang menyangkut uang: semua baris harus valid dan totalnya sama dengan total kontrol.
      *
      * @param  list<ImportRow>  $validRows
      */
-    private function reconcileOpeningBalances(ImportBatch $batch, array $validRows, ?int $controlTotal): void
+    private function reconcile(ImportBatch $batch, array $validRows, string $field, ?int $controlTotal): void
     {
         if ($controlTotal === null) {
-            throw new BusinessException(ErrorCode::ValidationFailed, 'Total kontrol wajib diisi untuk impor saldo awal.', 422, [
-                'control_total' => ['Total kontrol wajib diisi untuk impor saldo awal.'],
+            throw new BusinessException(ErrorCode::ValidationFailed, 'Total kontrol wajib diisi untuk impor ini.', 422, [
+                'control_total' => ['Total kontrol wajib diisi untuk impor ini.'],
             ]);
         }
 
         if ($batch->invalid_rows > 0) {
-            throw new BusinessException(ErrorCode::ReconciliationMismatch, "Masih ada {$batch->invalid_rows} baris bermasalah. Perbaiki berkas lalu unggah ulang; saldo awal tidak boleh diproses sebagian.", 422);
+            throw new BusinessException(ErrorCode::ReconciliationMismatch, "Masih ada {$batch->invalid_rows} baris bermasalah. Perbaiki berkas lalu unggah ulang; impor ini tidak boleh diproses sebagian.", 422);
         }
 
-        $total = array_sum(array_map(fn (ImportRow $row) => (int) ($row->data['saldo'] ?? 0), $validRows));
+        $total = array_sum(array_map(fn (ImportRow $row) => (int) ($row->data[$field] ?? 0), $validRows));
 
         if ($total !== $controlTotal) {
-            throw new BusinessException(ErrorCode::ReconciliationMismatch, sprintf('Total saldo di berkas (Rp %s) tidak sama dengan total kontrol (Rp %s).', number_format($total, 0, ',', '.'), number_format($controlTotal, 0, ',', '.')), 422);
+            throw new BusinessException(ErrorCode::ReconciliationMismatch, sprintf('Total di berkas (Rp %s) tidak sama dengan total kontrol (Rp %s).', number_format($total, 0, ',', '.'), number_format($controlTotal, 0, ',', '.')), 422);
         }
+    }
+
+    private static function controlField(ImportType $type): ?string
+    {
+        return self::CONTROL_TOTAL_FIELDS[$type->value] ?? null;
     }
 
     private function ensureDraft(ImportBatch $batch): void
@@ -218,6 +235,8 @@ class ImportService
             ImportType::Products => ProductImporter::class,
             ImportType::Members => MemberImporter::class,
             ImportType::OpeningBalances => OpeningBalanceImporter::class,
+            ImportType::OpeningSavings => OpeningSavingsImporter::class,
+            ImportType::OpeningLoans => OpeningLoanImporter::class,
         });
     }
 }

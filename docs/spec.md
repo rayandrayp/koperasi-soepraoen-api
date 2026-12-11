@@ -36,7 +36,9 @@ Backend dikembangkan **terpisah** dari frontend. Kontrak antar keduanya adalah d
 - Laporan, audit log, backup
 
 ### Di luar tahap 1 (jangan dibuat, jangan disiapkan secara berlebihan)
-Simpan pinjam, SHU, jurnal/buku besar, pengantaran, voucher/promo kompleks, push notification, mode offline kasir, multi-cabang, **top-up tunai**, **top-up online via gateway**, **penarikan/pencairan saldo**.
+> Simpan pinjam dipindahkan ke **Tahap 2** atas keputusan pemilik proyek (2026-12-11); lihat bagian 12.
+
+SHU, jurnal/buku besar, pengantaran, voucher/promo kompleks, push notification, mode offline kasir, multi-cabang, **top-up tunai**, **top-up online via gateway**, **penarikan/pencairan saldo**.
 
 ## 3. Stack dan keputusan teknis
 
@@ -266,3 +268,21 @@ Catatan: frontend (prototype yang dikembangkan) bekerja dengan mock dari `openap
 - Jangan meminta atau memverifikasi PIN anggota di endpoint kasir; PIN hanya dimasukkan anggota di aplikasinya.
 - Jangan membuat fitur di luar tahap 1. Jangan menyentuh database produksi.
 - Jangan mengubah kontrak API yang sudah dipakai frontend tanpa memberi tahu dan memperbarui `openapi.json` serta `docs/CHANGELOG-API.md`.
+
+## 12. Tahap 2 — Simpan pinjam (keputusan pemilik proyek, 2026-12-11)
+
+Backend dibuat untuk memenuhi layar simpan pinjam di prototype frontend (`/admin/simpan-pinjam`, tab simpan pinjam di detail anggota, `/app/simpan-pinjam`, `/app/simpan-pinjam/ajukan`). Simpan pinjam **terpisah total dari saldo belanja**: tidak ada jalur yang memindahkan dana antara simpanan/pinjaman dan `wallets`.
+
+### Keputusan
+- **Aturan dapat berubah.** Rumusnya dibuat sekarang; angkanya (simpanan pokok, simpanan wajib, bunga, biaya admin, tenor, plafon, minimum, pembulatan) diatur lewat konfigurasi. Pinjaman menyalin bunga dan biaya admin saat diajukan.
+- **Simpanan pokok** anggota baru tercatat saat admin mendaftarkan anggota. Simpanan anggota lama (pokok, wajib, sukarela) masuk lewat **impor CSV** dengan pratinjau dan total kontrol.
+- **Simpanan tidak dapat ditarik** (pokok, wajib, maupun sukarela). Setoran yang salah catat dikoreksi dengan baris pembalik.
+- **Pencairan pinjaman dicatat saja** (metode transfer/tunai + referensi); dana dikirim di luar sistem. Yang menyetujui hanya admin.
+- **Pinjaman berjalan dari sistem lama dimigrasi** lewat impor CSV.
+- **Pelunasan dipercepat** tersedia: sisa pokok + bunga angsuran menunggak + bunga sejumlah angsuran berikutnya yang dapat dikonfigurasi.
+
+### Milestone
+| # | Milestone | Selesai bila |
+|---|---|---|
+| M9a | Simpanan (ledger, pokok pendaftaran, setoran sukarela, koreksi), pinjaman (aturan, simulasi, pengajuan, persetujuan/pencairan, angsuran tunai, tunggakan, pelunasan dipercepat), impor simpanan awal dan pinjaman lama | Ledger = cache; tidak ada jalur ke saldo belanja; test konkurensi dan idempotensi lolos |
+| M9b | Potong gaji simpan pinjam: daftar potongan (simpanan wajib + angsuran) ke bagian keuangan, unggah realisasi, rekonsiliasi per anggota, posting sekali per periode | Posting idempotent per periode; angsuran gagal potong menjadi tunggakan |

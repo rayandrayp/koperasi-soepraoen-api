@@ -2,6 +2,48 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.11.0 — 2026-12-11 (M9a: simpanan dan pinjaman)
+
+Ditambahkan (tidak memutus kontrak). Simpan pinjam terpisah dari saldo belanja; persen dalam basis poin (`100` = 1%).
+
+**Aturan (semua pengguna yang masuk)**
+- `GET /loan-rules`: simpanan pokok, simpanan wajib per bulan, bunga, biaya admin, tenor, minimum, dan parameter plafon serta pelunasan.
+- `GET /loan-simulation?amount=&tenor=`: `principal`, `interest`, `monthly`, `last_principal`, `total_interest`, `total_payment`, `admin_fee`, `net_disbursed`. Bila pembulatan tidak memungkinkan: 422 dengan error di `amount`.
+
+**Aplikasi anggota**
+- `GET /me/savings`: `balances {pokok, wajib, sukarela}`, `total`, `plafon`, `loan_eligibility {eligible, code, reason}`.
+- `GET /me/savings/transactions`: filter `kind` dan `type`, berpaginasi.
+- `GET /me/loans`: filter `status`, boleh beberapa dipisah koma. `GET /me/loans/{loan}` memuat `installments` dan `payments`.
+- `POST /me/loans` `{amount, tenor, purpose}`:
+  - wajib `Idempotency-Key`; pengulangan mengembalikan 200;
+  - error `LOAN_NOT_ELIGIBLE`, `VALIDATION_FAILED` (`amount` di luar minimum–plafon, `tenor` tidak tersedia), `IDEMPOTENCY_KEY_REUSED`;
+  - dibatasi 10 permintaan/menit.
+
+**Admin**
+- `GET /savings-loans/summary`: total simpanan per jenis; jumlah pinjaman berjalan, sisa pokok, tagihan periode berjalan, tunggakan, dan pengajuan menunggu.
+- `GET /savings`: daftar simpanan per anggota dengan plafon; filter `q`, `status`.
+- `GET /members/{member}/savings` (dengan `loan_eligibility`) dan `GET /members/{member}/savings/transactions` (dengan `is_reversed`).
+- `POST /members/{member}/savings/sukarela` `{amount, note?}`: setoran sukarela tunai; wajib `Idempotency-Key`.
+- `POST /savings-transactions/{id}/reverse` `{reason}`: koreksi setoran/saldo awal yang salah catat. Error `SAVINGS_ALREADY_REVERSED`, `SAVINGS_INSUFFICIENT` (409).
+- `GET /loans`: filter `status` (boleh beberapa), `overdue`, `member_id`, dan `q` (nomor pinjaman, nama, atau nomor anggota). `GET /loans/{loan}` memuat `installments` dan `payments`.
+- `POST /loans/{loan}/approve` `{disbursement_method: transfer|cash, disbursement_reference?}` dan `POST /loans/{loan}/reject` `{reason}`. Error `LOAN_INVALID_STATUS` (409), `MEMBER_INACTIVE` (403).
+- `POST /loans/{loan}/installments/pay`: angsuran tertua dibayar tunai; wajib `Idempotency-Key`.
+- `GET /loans/{loan}/payoff-quote` → `{principal, interest, total, waived_interest, installment_count}`. `POST /loans/{loan}/payoff` `{amount}` mengharuskan `amount` = `total` saat ini (bila tidak: `PAYMENT_TOTAL_MISMATCH`, 409); wajib `Idempotency-Key`.
+- Impor (alur pratinjau → commit yang sama):
+  - `POST /imports/opening-savings`: kolom `no_anggota, pokok, wajib, sukarela, tanggal_cutoff`;
+  - `POST /imports/opening-loans`: kolom `no_anggota, nominal, tenor, bunga_persen, periode_angsuran_pertama, angsuran_terbayar, sisa_pokok, tanggal_cair`, opsional `no_pinjaman_lama, keperluan`;
+  - commit keduanya wajib `control_total` (total simpanan, atau total sisa pokok);
+  - `ImportType` bertambah `opening_savings` dan `opening_loans`.
+- Kode error baru: `LOAN_NOT_ELIGIBLE`, `LOAN_INVALID_STATUS`, `SAVINGS_ALREADY_REVERSED`, `SAVINGS_INSUFFICIENT`.
+
+**Perilaku yang berubah**
+- `POST /members` sekarang juga mencatat simpanan pokok pendaftaran (`SAVINGS_PRINCIPAL_AMOUNT`, bawaan Rp 100.000; 0 = tidak dicatat). Respons tidak berubah.
+
+**Catatan untuk frontend**
+- Tidak ada penarikan simpanan; tombol "Tarik" perlu dihapus.
+- Status pinjaman: `submitted`/`active`/`paid_off`/`rejected` (frontend: `diajukan`/`aktif`/`lunas`/`ditolak`).
+- Posting potong gaji simpan pinjam (tab "Posting") menyusul di M9b.
+
 ## 0.10.0 — 2026-12-11 (kebutuhan layar prototype)
 
 Ditambahkan (tidak memutus kontrak):

@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\DisbursementMethod;
+use App\Enums\ErrorCode;
+use App\Enums\LoanStatus;
+use App\Exceptions\BusinessException;
+use App\Http\Requests\SavingsLoan\ApproveLoanRequest;
+use App\Http\Requests\SavingsLoan\ListLoansRequest;
+use App\Http\Requests\SavingsLoan\PayLoanInstallmentRequest;
+use App\Http\Requests\SavingsLoan\PayoffLoanRequest;
+use App\Http\Requests\SavingsLoan\RejectLoanRequest;
+use App\Http\Resources\LoanPaymentResource;
+use App\Http\Resources\LoanResource;
+use App\Http\Support\ListQuery;
+use App\Models\Loan;
+use App\Models\User;
+use App\Services\LoanCalculator;
+use App\Services\LoanService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Pinjaman anggota (admin): pengajuan, pencairan, angsuran tunai, dan pelunasan dipercepat.
+ */
+class LoanController extends Controller
+{
+    public function __construct(
+        private readonly LoanService $loans,
+        private readonly LoanCalculator $calculator,
+    ) {}
+
+    /**
+     * Daftar pinjaman
+     */
+    public function index(ListLoansRequest $request): AnonymousResourceCollection
+    {
+        Gate::authorize('viewAny', Loan::class);
+
+        $search = $request->string('q')->trim()->value();
+        $query = Loan::query()
+            ->with(['member', 'installments', 'decider'])
+            ->when($request->statuses() !== [], fn ($q) => $q->whereIn('status', $request->statuses()))
+            ->when($request->filled('member_id'), fn ($q) => $q->where('member_id', $request->integer('member_id')))
+            ->when($request->has('overdue'), fn ($q) => $request->boolean('overdue')
+                ? $q->where('status', LoanStatus::Active)->whereHas('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', LoanCalculator::currentPeriod()))
+                : $q->whereDoesntHave('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', LoanCalculator::currentPeriod())))
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
+                ->where('number', 'like', mb_strtoupper($search).'%')
+                ->orWhereHas('member', fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('member_number', 'like', mb_strtoupper($search).'%'))));
+
+        return LoanResource::collection(ListQuery::sort($query, $request, '-submitted_at')->paginate(ListQuery::perPage($request)));
+    }
+
+    /**
+     * Detail pinjaman
+     *
+     * Termasuk jadwal angsuran dan riwayat pembayaran.
+     */
+    public function show(Loan $loan): LoanResource
+    {
+        Gate::authorize('view', Loan::class);
+
+        return new LoanResource($loan->load(['member', 'installments', 'payments', 'decider']));
+    }
+
+    /**
+     * Setujui dan cairkan pinjaman
+     *
+     * Pencairan hanya dicatat (metode + referensi); dana ditransfer/diserahkan di luar sistem.
+     * Jadwal angsuran dimulai periode berjalan. Tercatat di audit log.
+     * Error: `LOAN_INVALID_STATUS` (409, sudah diputuskan), `MEMBER_INACTIVE` (403).
+     */
+    public function approve(ApproveLoanRequest $request, Loan $loan): LoanResource
+    {
+        Gate::authorize('update', Loan::class);
+
+        /** @var User $user */
+        $user = $request->user();
+        $reference = $request->validated('disbursement_reference');
+        $approved = $this->loans->approve(
+            $loan,
+            DisbursementMethod::from($request->string('disbursement_method')->value()),
+            is_string($reference) && trim($reference) !== '' ? trim($reference) : null,
+            $user,
+        );
+
+        return new LoanResource($approved->load(['member', 'installments', 'payments', 'decider']));
+    }
+
+    /**
+     * Tolak pengajuan pinjaman
+     *
+     * Error: `LOAN_INVALID_STATUS` (409, sudah diputuskan).
+     */
+    public function reject(RejectLoanRequest $request, Loan $loan): LoanResource
+    {
+        Gate::authorize('update', Loan::class);
+
+        /** @var User $user */
+        $user = $request->user();
+        $rejected = $this->loans->reject($loan, $request->string('reason')->trim()->value(), $user);
+
+        return new LoanResource($rejected->load(['member', 'installments', 'payments', 'decider']));
+    }
+
+    /**
+     * Bayar angsuran tunai
+     *
+     * Melunasi angsuran tertua yang belum dibayar, tunai di kantor koperasi. Pinjaman otomatis `paid_off`
+     * setelah angsuran terakhir. Wajib header `Idempotency-Key`; pengulangan mengembalikan pembayaran yang sama (200).
+     * Error: `LOAN_INVALID_STATUS` (409, pinjaman tidak berjalan), `IDEMPOTENCY_KEY_REUSED`.
+     */
+    public function payInstallment(PayLoanInstallmentRequest $request, Loan $loan): JsonResponse
+    {
+        Gate::authorize('update', Loan::class);
+
+        /** @var User $user */
+        $user = $request->user();
+        [$payment, $replayed] = $this->loans->payInstallment($loan, $user, $request->idempotencyKey());
+
+        return (new LoanPaymentResource($payment))
+            ->response()
+            ->setStatusCode($replayed ? 200 : 201)
+            ->header('Idempotent-Replayed', $replayed ? 'true' : 'false');
+    }
+
+    /**
+     * Rincian pelunasan dipercepat
+     *
+     * Sisa pokok + bunga angsuran menunggak + bunga sejumlah `early_payoff_interest_months` angsuran
+     * berikutnya; bunga sisanya tidak ditagih (`waived_interest`).
+     * Error: `LOAN_INVALID_STATUS` (409, pinjaman tidak berjalan).
+     */
+    public function payoffQuote(Loan $loan): JsonResponse
+    {
+        Gate::authorize('view', Loan::class);
+
+        if ($loan->status !== LoanStatus::Active) {
+            throw new BusinessException(ErrorCode::LoanInvalidStatus, 'Pinjaman ini tidak sedang berjalan.', 409);
+        }
+
+        return new JsonResponse(['data' => $this->calculator->payoffQuote($loan->load('installments'))]);
+    }
+
+    /**
+     * Lunasi dipercepat
+     *
+     * Tunai di kantor koperasi. `amount` harus sama dengan `total` dari rincian pelunasan saat ini.
+     * Semua angsuran tersisa ditandai lunas dan pinjaman menjadi `paid_off`. Tercatat di audit log.
+     * Wajib header `Idempotency-Key`; pengulangan mengembalikan pembayaran yang sama (200).
+     * Error: `PAYMENT_TOTAL_MISMATCH` (409, nominal sudah berubah), `LOAN_INVALID_STATUS` (409), `IDEMPOTENCY_KEY_REUSED`.
+     */
+    public function payoff(PayoffLoanRequest $request, Loan $loan): JsonResponse
+    {
+        Gate::authorize('update', Loan::class);
+
+        /** @var User $user */
+        $user = $request->user();
+        [$payment, $replayed] = $this->loans->payoff($loan, $request->integer('amount'), $user, $request->idempotencyKey());
+
+        return (new LoanPaymentResource($payment))
+            ->response()
+            ->setStatusCode($replayed ? 200 : 201)
+            ->header('Idempotent-Replayed', $replayed ? 'true' : 'false');
+    }
+}
