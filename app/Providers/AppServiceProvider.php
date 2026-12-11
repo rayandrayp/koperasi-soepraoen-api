@@ -63,9 +63,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        if ($this->app->isProduction() && ($problems = ProductionGuard::problems($this->app->make('config'))) !== []) {
-            throw new LogicException('Konfigurasi production tidak aman: '.implode(' ', $problems));
-        }
+        ProductionGuard::enforce($this->app);
 
         foreach ([WorkUnit::class, Category::class, Unit::class] as $model) {
             Gate::policy($model, MasterDataPolicy::class);

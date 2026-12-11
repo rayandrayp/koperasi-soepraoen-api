@@ -9,6 +9,7 @@ use App\Models\WalletTransaction;
 use App\Support\ProductionGuard;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Config\Repository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -72,3 +73,23 @@ it('DemoSeeder mengisi data contoh yang konsisten dengan buku mutasi', function 
     $kasir = User::query()->where('username', 'kasir.demo')->firstOrFail();
     expect(Hash::check('demo12345', $kasir->password))->toBeTrue()->and($kasir->hasRole('kasir'))->toBeTrue();
 });
+
+it('menolak permintaan HTTP di production dengan konfigurasi tidak aman, tetapi tidak memblokir artisan', function (bool $console, bool $throws) {
+    $config = new Repository([
+        'app' => ['debug' => false, 'key' => '', 'url' => 'https://koperasi.example'],
+        'koperasi' => ['payments' => ['gateway' => 'midtrans']],
+    ]);
+    $app = Mockery::mock(Application::class);
+    $app->allows('isProduction')->andReturnTrue();
+    $app->allows('runningInConsole')->andReturn($console);
+    $app->allows('make')->with('config')->andReturn($config);
+
+    $enforce = fn () => ProductionGuard::enforce($app);
+
+    $throws
+        ? expect($enforce)->toThrow(LogicException::class, 'APP_KEY belum diisi.')
+        : expect($enforce())->toBeNull();
+})->with([
+    'permintaan HTTP' => [false, true],
+    'artisan (composer install, key:generate)' => [true, false],
+]);

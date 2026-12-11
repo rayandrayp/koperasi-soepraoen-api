@@ -58,7 +58,7 @@ sudo supervisorctl restart koperasi-queue:*
 
 ## 4. Daftar periksa `.env` production
 
-Aplikasi **menolak boot** di production bila `APP_DEBUG=true`, `APP_KEY` kosong, `PAYMENT_GATEWAY=fake`, atau `APP_URL` bukan `https://`.
+Di production, API **menolak melayani permintaan** (error 500, tercatat di log) bila `APP_DEBUG=true`, `APP_KEY` kosong, `PAYMENT_GATEWAY=fake`, atau `APP_URL` bukan `https://`.
 
 | Variabel | Nilai |
 |---|---|
