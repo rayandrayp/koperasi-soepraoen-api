@@ -2,9 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\LoanPaymentType;
 use App\Models\Loan;
 use App\Models\LoanInstallment;
-use App\Services\LoanCalculator;
+use App\Services\SavingsLoanPeriods;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -20,10 +21,10 @@ class LoanResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $current = LoanCalculator::currentPeriod();
+        $cutoff = SavingsLoanPeriods::overdueCutoff();
         $installments = $this->installments;
         $unpaid = $installments->filter(fn (LoanInstallment $installment) => $installment->paid_at === null)->values();
-        $overdue = $unpaid->filter(fn (LoanInstallment $installment) => $installment->period < $current);
+        $overdue = $unpaid->filter(fn (LoanInstallment $installment) => $installment->period < $cutoff);
         /** @var LoanInstallment|null $next */
         $next = $unpaid->first();
         /** @var LoanInstallment|null $first */
@@ -62,7 +63,7 @@ class LoanResource extends JsonResource
                 'period' => $next->period,
                 'amount' => $next->total(),
             ],
-            /** Angsuran yang periodenya sudah lewat dan belum dibayar. */
+            /** Angsuran belum dibayar yang periodenya sudah lewat atau sudah diposting (gagal potong). */
             'overdue_count' => $overdue->count(),
             'overdue_amount' => $overdue->sum(fn (LoanInstallment $installment) => $installment->total()),
             'submitted_at' => $this->submitted_at->toIso8601String(),
@@ -88,7 +89,17 @@ class LoanResource extends JsonResource
                 'amount' => $installment->total(),
                 'paid_at' => $installment->paid_at?->toIso8601String(),
                 'loan_payment_id' => $installment->loan_payment_id,
-                'is_overdue' => $installment->paid_at === null && $installment->period < $current,
+                'is_overdue' => $installment->paid_at === null && $installment->period < $cutoff,
+                /** Cara bayar: `payroll` (potong gaji), `cash`, `payoff` (pelunasan dipercepat), `migration`; null bila belum dibayar. */
+                'paid_via' => $installment->loan_payment_id === null ? null : match ($this->payments->firstWhere('id', $installment->loan_payment_id)?->type) {
+                    LoanPaymentType::PayrollDeduction => 'payroll',
+                    LoanPaymentType::CashInstallment => 'cash',
+                    LoanPaymentType::EarlyPayoff => 'payoff',
+                    LoanPaymentType::Migration => 'migration',
+                    null => null,
+                },
+                /** Alasan gagal potong gaji dari realisasi bagian keuangan. */
+                'deduction_failure' => $installment->deduction_failure,
             ])->all()),
             'payments' => LoanPaymentResource::collection($this->whenLoaded('payments')),
         ];

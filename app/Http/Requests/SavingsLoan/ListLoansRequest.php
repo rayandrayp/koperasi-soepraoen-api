@@ -22,7 +22,7 @@ class ListLoansRequest extends FormRequest
                     }
                 }
             }],
-            /** `true` = hanya pinjaman berjalan yang punya angsuran menunggak (periode sudah lewat, belum dibayar). */
+            /** `true` = hanya pinjaman berjalan yang punya angsuran menunggak (belum dibayar, periodenya sudah lewat atau sudah diposting). */
             'overdue' => ['sometimes', 'boolean'],
             'member_id' => ['sometimes', 'integer'],
             /** Cari nomor pinjaman, nama, atau nomor anggota. */

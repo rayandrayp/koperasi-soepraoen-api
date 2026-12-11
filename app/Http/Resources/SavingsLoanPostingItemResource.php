@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\SavingsLoanPostingInstallment;
+use App\Models\SavingsLoanPostingItem;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Satu anggota di daftar potongan beserta hasil rekonsiliasinya.
+ *
+ * @mixin SavingsLoanPostingItem
+ */
+class SavingsLoanPostingItemResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'member' => [
+                'id' => $this->member->id,
+                'member_number' => $this->member->member_number,
+                'name' => $this->member->name,
+                'work_unit' => $this->member->workUnit->name,
+                'status' => $this->member->status,
+            ],
+            'wajib_amount' => $this->wajib_amount,
+            'installment_amount' => $this->installment_amount,
+            'total_amount' => $this->total_amount,
+            /** Null sebelum realisasi diunggah; `full`, `partial`, `failed`, `missing`, atau `mismatch`. */
+            'status' => $this->status,
+            'status_label' => $this->status?->label(),
+            /** Nominal terpotong menurut realisasi; null bila anggota tidak ada di berkas. */
+            'deducted' => $this->deducted,
+            /** Keterangan dari bagian keuangan. */
+            'note' => $this->note,
+            'wajib_posted' => $this->wajib_posted,
+            'installments_posted' => $this->installments_posted,
+            'unallocated' => $this->unallocated,
+            'savings_transaction_id' => $this->savings_transaction_id,
+            'installments' => $this->installments->map(fn (SavingsLoanPostingInstallment $installment) => [
+                'loan_id' => $installment->loan_id,
+                'loan_number' => $installment->loan->number,
+                'installment_number' => $installment->loanInstallment->number,
+                'period' => $installment->loanInstallment->period,
+                'amount' => $installment->amount,
+                /** `paid`, `failed` (menjadi tunggakan), `skipped` (sudah dibayar dengan cara lain), atau null sebelum rekonsiliasi. */
+                'outcome' => $installment->outcome,
+                'failure_reason' => $installment->failure_reason,
+                'loan_payment_id' => $installment->loan_payment_id,
+            ])->all(),
+        ];
+    }
+}

@@ -139,26 +139,26 @@ class LoanCalculator
     }
 
     /**
-     * Angsuran menunggak: belum dibayar dan periodenya sudah lewat.
+     * Angsuran menunggak: belum dibayar, dan periodenya sudah lewat atau sudah diposting (gagal potong).
      *
      * @return list<LoanInstallment>
      */
-    public function overdue(Loan $loan, ?string $currentPeriod = null): array
+    public function overdue(Loan $loan, ?string $cutoff = null): array
     {
-        $current = $currentPeriod ?? self::currentPeriod();
+        $current = $cutoff ?? SavingsLoanPeriods::overdueCutoff();
 
         return array_values($loan->installments->filter(fn (LoanInstallment $installment) => $installment->paid_at === null && $installment->period < $current)->all());
     }
 
     /**
      * Pelunasan dipercepat: sisa pokok + bunga angsuran menunggak + bunga sejumlah
-     * `early_payoff_interest_months` angsuran berikutnya (mulai bulan berjalan).
+     * `early_payoff_interest_months` angsuran berikutnya (mulai periode pertama yang belum menunggak).
      *
      * @return PayoffQuote
      */
-    public function payoffQuote(Loan $loan, ?string $currentPeriod = null): array
+    public function payoffQuote(Loan $loan, ?string $cutoff = null): array
     {
-        $current = $currentPeriod ?? self::currentPeriod();
+        $current = $cutoff ?? SavingsLoanPeriods::overdueCutoff();
         $unpaid = $loan->installments->filter(fn (LoanInstallment $installment) => $installment->paid_at === null)->values();
         $chargedAhead = max(0, (int) config('koperasi.savings_loan.early_payoff_interest_months'));
 

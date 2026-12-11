@@ -19,7 +19,7 @@ class LoanPaymentResource extends JsonResource
         return [
             'id' => $this->id,
             'loan_id' => $this->loan_id,
-            /** `cash_installment` (angsuran tunai), `early_payoff` (pelunasan dipercepat), atau `migration` (terbayar di sistem lama). */
+            /** `cash_installment` (angsuran tunai), `payroll_deduction` (potong gaji), `early_payoff` (pelunasan dipercepat), atau `migration` (terbayar di sistem lama). */
             'type' => $this->type,
             'principal' => $this->principal,
             'interest' => $this->interest,

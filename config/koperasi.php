@@ -68,7 +68,10 @@ return [
     | - principal_rounding: pokok angsuran per bulan dibulatkan ke atas ke kelipatan ini; selisihnya
     |   masuk ke angsuran terakhir.
     | - early_payoff_interest_months: pelunasan dipercepat = sisa pokok + bunga tunggakan + bunga
-    |   sekian angsuran berikutnya (mulai bulan berjalan); bunga sisanya tidak ditagih.
+    |   sekian angsuran berikutnya (mulai periode pertama yang belum lewat dan belum diposting);
+    |   bunga sisanya tidak ditagih.
+    | - posting_start_period: periode (YYYY-MM) potong gaji simpan pinjam pertama yang diposting lewat
+    |   sistem. Sesudahnya posting harus berurutan. Kosong = bulan berjalan saat posting pertama.
     */
     'savings_loan' => [
         'principal_amount' => (int) env('SAVINGS_PRINCIPAL_AMOUNT', 100000),
@@ -82,6 +85,7 @@ return [
         'plafon_rounding' => (int) env('LOAN_PLAFON_ROUNDING', 100000),
         'principal_rounding' => (int) env('LOAN_PRINCIPAL_ROUNDING', 100),
         'early_payoff_interest_months' => (int) env('LOAN_EARLY_PAYOFF_INTEREST_MONTHS', 1),
+        'posting_start_period' => env('SAVINGS_LOAN_POSTING_START'),
     ],
 
     /*

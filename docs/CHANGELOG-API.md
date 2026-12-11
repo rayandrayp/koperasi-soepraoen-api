@@ -2,6 +2,40 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.12.0 — 2026-12-12 (M9b: potong gaji simpan pinjam)
+
+Ditambahkan (tidak memutus kontrak). Semua endpoint baru hanya untuk admin.
+
+**Potong gaji simpan pinjam**
+- `GET /savings-loan-postings/next`: `period`, `period_name`, `current_period`, `can_create`, `last_posted_period`, `open_posting` (daftar yang sedang diproses, atau null).
+- `GET /savings-loan-postings`: riwayat; filter `period`, `status` (`draft`, `reconciled`, `posted`, `cancelled`).
+- `POST /savings-loan-postings` `{period}`: menyimpan daftar potongan periode berikutnya dan membatalkan daftar lama periode itu yang belum diposting. Error `PERIOD_NOT_OPEN` (422), `PERIOD_ALREADY_POSTED` (409).
+- `GET /savings-loan-postings/{id}`: `deduction {member_count, installment_count, wajib_total, installment_total, total}` dan `realization {total_deducted, wajib, installments, unallocated, failed_member_count, issue_count, ...}` (null sebelum diunggah).
+- `GET .../{id}/items`: per anggota, termasuk `status`, `deducted`, `note`, `unallocated`, dan `installments[]` dengan `outcome` (`paid`, `failed`, `skipped`) serta `failure_reason`. Filter `status`, `has_installments`, `q`; urutan `member_number`, `total_amount`.
+- `GET .../{id}/issues`: baris berkas yang tidak cocok (`unknown_member`, `duplicate`, `period_mismatch`, `invalid_amount`).
+- `GET .../{id}/deduction-list.csv` (`periode, no_anggota, nama, unit_kerja, simpanan_wajib, angsuran, total_potong`) dan `GET .../{id}/follow-up.csv`.
+- `POST .../{id}/realization` (multipart `file`): kolom `periode, no_anggota, terpotong`, opsional `nama, total_potong, keterangan`. Unggah ulang menggantikan hasil sebelumnya.
+- `POST .../{id}/post` `{control_total}`:
+  - wajib `Idempotency-Key`;
+  - error `RECONCILIATION_MISMATCH`, `VALIDATION_FAILED` (realisasi belum diunggah), `PERIOD_ALREADY_POSTED`, `PERIOD_NOT_OPEN`, `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED`, `IMPORT_STALE`, `IDEMPOTENCY_KEY_REUSED`.
+- `POST .../{id}/cancel`: hanya untuk daftar yang belum diposting.
+- Kode error baru: `PERIOD_ALREADY_POSTED`, `PERIOD_NOT_OPEN`.
+
+**Perilaku yang berubah**
+- **Tunggakan** kini juga mencakup angsuran belum dibayar di periode yang sudah diposting (gagal potong), walaupun periodenya bulan berjalan. Ini berlaku untuk `overdue_count`, `overdue_amount`, `installments[].is_overdue`, filter `GET /loans?overdue=`, ringkasan, dan `payoff-quote`.
+- **Pinjaman yang disetujui** setelah daftar potongan bulan berjalan dibuat mulai diangsur bulan berikutnya.
+- `loan_payments.type` bertambah `payroll_deduction`.
+
+**Ditambahkan pada respons yang ada**
+- `installments[]` di `GET /loans/{loan}` dan `GET /me/loans/{loan}`:
+  - `paid_via`: `payroll`, `cash`, `payoff`, `migration`, atau null;
+  - `deduction_failure`: alasan gagal potong.
+- `GET /savings-loans/summary`: `posting {last_posted_period, next_period, current_posted}`.
+
+**Catatan untuk frontend**
+- Langkah tab "Potong gaji" sama dengan prototype. Perhitungan rekonsiliasi kini dilakukan di server; frontend menampilkan `items`, `issues`, dan angka `realization`.
+- Langkah 4 meminta total kontrol dari bagian keuangan, lalu mengirimnya sebagai `control_total`.
+
 ## 0.11.0 — 2026-12-11 (M9a: simpanan dan pinjaman)
 
 Ditambahkan (tidak memutus kontrak). Simpan pinjam terpisah dari saldo belanja; persen dalam basis poin (`100` = 1%).

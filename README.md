@@ -3,7 +3,7 @@
 REST API untuk aplikasi Koperasi Soepraoen, tahap 1 (unit toko): kasir, stok, saldo anggota, dan belanja online.
 Spesifikasi lengkap ada di [docs/spec.md](docs/spec.md). Asumsi dan keputusan dicatat di [docs/ASUMSI.md](docs/ASUMSI.md); perubahan kontrak API di [docs/CHANGELOG-API.md](docs/CHANGELOG-API.md).
 
-Status: **Milestone 8** selesai: fondasi, anggota dan produk, stok, kasir, saldo, QRIS, pesanan online, potong gaji, laporan, backup, dan panduan deployment.
+Status: **Milestone 9b** selesai: fondasi, anggota dan produk, stok, kasir, saldo, QRIS, pesanan online, potong gaji, laporan, backup, panduan deployment, serta simpan pinjam (tahap 2).
 
 ## Stack
 
@@ -178,6 +178,17 @@ Satu-satunya cara saldo bertambah dari luar adalah potong gaji bulanan. Admin me
 3. Konfirmasi dengan `{ funds_received }` dan header `Idempotency-Key`. Saldo baru bertambah di langkah ini.
 
 Ditolak bila dana diterima < total kredit. Setelah dikonfirmasi, periode terkunci. Anggota yang terlewat dimasukkan lewat batch susulan dengan `label`. Satu anggota hanya sekali dikredit per periode. Koreksi setelah konfirmasi lewat penyesuaian saldo.
+
+## Potong gaji simpan pinjam
+
+Terpisah dari top-up saldo belanja. Simpanan wajib dan angsuran pinjaman dipotong dari gaji oleh bagian keuangan, lalu diposting sekali per periode secara berurutan:
+
+1. `GET /api/v1/savings-loan-postings/next` menunjukkan periode berikutnya. `POST /api/v1/savings-loan-postings` `{ period }` menyimpan daftar potongan; unduh `.../deduction-list.csv` untuk bagian keuangan.
+2. Unggah realisasi ke `POST .../{id}/realization`. Kolom: `periode, no_anggota, terpotong`, opsional `nama, total_potong, keterangan`.
+3. Periksa hasil per anggota (`.../items`, `.../issues`, atau unduh `.../follow-up.csv`).
+4. Posting dengan `{ control_total }` (total kolom `terpotong`) dan header `Idempotency-Key`. Angsuran yang gagal potong menjadi tunggakan.
+
+Periode posting pertama diatur lewat `SAVINGS_LOAN_POSTING_START` (`YYYY-MM`; kosong = bulan berjalan).
 
 ## QRIS (payment gateway)
 

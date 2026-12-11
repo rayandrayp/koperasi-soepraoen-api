@@ -73,6 +73,23 @@ final class CsvValue
     }
 
     /**
+     * Periode "2026-12", "12/2026", "12-2026" → "2026-12".
+     */
+    public static function period(string $value): string
+    {
+        $value = trim($value);
+
+        if (preg_match('/^(\d{4})[-\/](\d{1,2})$/', $value, $m) === 1) {
+            return sprintf('%04d-%02d', (int) $m[1], (int) $m[2]);
+        }
+        if (preg_match('/^(\d{1,2})[-\/](\d{4})$/', $value, $m) === 1) {
+            return sprintf('%04d-%02d', (int) $m[2], (int) $m[1]);
+        }
+
+        return $value;
+    }
+
+    /**
      * "+62 812-3456-7890" → "081234567890".
      */
     public static function phone(string $value): ?string
