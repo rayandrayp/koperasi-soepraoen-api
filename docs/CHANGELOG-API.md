@@ -2,6 +2,12 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.8.1 — 2026-12-11
+
+Ditambahkan (tidak memutus kontrak):
+- `GET /reports/stock` mengembalikan `valuation { method, description, as_of }`. `method` saat ini selalu `current_purchase_price`: nilai persediaan = stok fisik × harga beli yang tercatat pada `as_of` (ISO 8601, WIB).
+- CSV `GET /reports/stock?format=csv` mendapat kolom terakhir `dasar_nilai` berisi keterangan yang sama beserta waktu laporan dibuat.
+
 ## 0.8.0 — 2026-12-11 (Milestone 8)
 
 Ditambahkan (khusus admin; dibatasi 30 permintaan/menit per pengguna):

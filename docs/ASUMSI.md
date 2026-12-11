@@ -268,6 +268,7 @@ Keputusan tambahan saat implementasi:
 - **Kanal penjualan:** per kasir untuk sumber `kasir`; semua pesanan online yang selesai digabung sebagai kanal `online`.
 - **Per metode bayar:** jumlah dari `sale_payments`. Transaksi campuran dihitung di setiap metode yang dipakainya, sehingga jumlah transaksi per metode bisa melebihi total transaksi.
 - **Nilai persediaan** = harga beli saat ini × stok fisik. Stok tersedia (dikurangi reservasi pesanan online) ditampilkan terpisah.
+  - Dasar nilai ini dicantumkan di laporan (`valuation` di JSON, kolom `dasar_nilai` di CSV) beserta waktu laporan dibuat. Alasannya, laporan stok sistem lama tidak menyebut metode penilaiannya sehingga angkanya tidak bisa ditelusuri (ditambahkan 2026-12-11 setelah evaluasi laporan sistem lama).
 - **Laporan saldo:** saldo saat ini dan total masuk/keluar mutasi dalam rentang, per anggota.
 - **Rekonsiliasi saldo** tetap lewat endpoint M4 (`/wallets/reconciliation`), tidak diduplikasi di `/reports`.
 - **Batas laju laporan:** 30 permintaan/menit per pengguna untuk semua endpoint `/reports`.
