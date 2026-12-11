@@ -2,6 +2,52 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.10.0 — 2026-12-11 (kebutuhan layar prototype)
+
+Ditambahkan (tidak memutus kontrak):
+- `GET /catalog/products/{product}`: detail produk katalog, bentuk sama dengan item daftar. 404 `NOT_FOUND` bila produk tidak aktif atau tidak dijual online.
+- Produk katalog (daftar dan detail) mendapat `is_low_stock`: `true` bila `stock_available` > 0 dan ≤ stok minimum produk. Stok fisik dan stok minimum tetap tidak ditampilkan.
+- `GET /sales`: setiap baris memuat `member` (atau null), `items`, dan `payments`, dengan bentuk sama seperti `GET /sales/{sale}`.
+- `GET /orders` dan `GET /me/orders`:
+  - setiap baris memuat `items`;
+  - filter `active`: `true` = `pending_payment` yang belum lewat batas, `paid`, `preparing`, `ready_for_pickup`; `false` = `completed`, `cancelled`, `expired` (termasuk `pending_payment` yang sudah lewat batas);
+  - filter `member_id` khusus `GET /orders` (staf); diabaikan di `GET /me/orders`.
+- `GET/POST/PUT /members…` (semua respons anggota) memuat `balance`, saldo belanja saat ini.
+- `GET /reports/dashboard`: setiap baris `recent_sales` memuat `member` (`{id, member_number, name}` atau null) dan `payment_methods` (daftar unik `cash`/`qris`/`wallet`).
+
+## 0.9.0 — 2026-12-11 (kontrak frontend)
+
+Ditambahkan (tidak memutus kontrak):
+- **Audit log** (khusus admin, hanya baca, 30 permintaan/menit):
+  - `GET /audit-logs` dengan filter:
+    - `action`: persis, atau awalan yang diakhiri titik (`wallet.`);
+    - `user_id`;
+    - `auditable_type` + `auditable_id` (wajib berpasangan);
+    - `from`/`to` (`Y-m-d`, WIB).
+  - Urutan bawaan `-created_at`, berpaginasi, mendukung `format=csv`.
+  - Baris berisi `id`, `action`, `user {id, name, username}` (null untuk proses sistem), `auditable {type, id}` (null bila tanpa objek), `old_values`, `new_values`, `ip_address`, `created_at`.
+  - `auditable.type` berupa nama pendek snake_case, mis. `member`, `wallet`, `sale`, `user`.
+  - `GET /audit-logs/actions`: `data` berisi daftar aksi yang pernah tercatat, urut abjad.
+- **Akun staf** (khusus admin; peran `admin`/`kasir` saja):
+  - `GET /users` (filter `q`, `role`, `is_active`);
+  - `POST /users` `{username, name, role}` → 201, `meta.temporary_password`, `must_change_password: true`;
+  - `GET /users/{id}`, `PUT /users/{id}` `{name, role}`;
+  - `POST /users/{id}/activate`, `POST /users/{id}/deactivate`;
+  - `POST /users/{id}/reset-password` → `data {username, temporary_password}`.
+  - Akun anggota pada endpoint ini → 404.
+  - Aksi terhadap akun sendiri (nonaktifkan, ubah peran, reset password) → 422 `VALIDATION_FAILED`.
+  - Kode error baru, keduanya 409:
+    - `LAST_ADMIN_REQUIRED`: menonaktifkan atau menurunkan admin aktif terakhir;
+    - `USER_HAS_OPEN_SHIFT`: menonaktifkan akun yang shift-nya masih terbuka.
+  - Nonaktifkan dan reset password mengakhiri sesi akun itu.
+  - Audit: `user.created`, `user.role_changed`, `user.status_changed`, `user.password_reset`.
+- `GET /sales?member_id=`: hanya penjualan atas nama anggota, yaitu yang dibayar dengan saldonya atau berasal dari pesanan onlinenya.
+- `GET /me/wallet` dan `GET /members/{id}/wallet` mendapat `salary_topup`:
+  - `period` (bulan berjalan WIB, `YYYY-MM`);
+  - `expected_amount` (`salary_deduction_amount` anggota);
+  - `status` `credited|pending`;
+  - `credited_amount`, `credited_at` (null bila belum dikredit).
+
 ## 0.8.1 — 2026-12-11
 
 Ditambahkan (tidak memutus kontrak):

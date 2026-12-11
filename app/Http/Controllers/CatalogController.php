@@ -37,6 +37,18 @@ class CatalogController extends Controller
     }
 
     /**
+     * Detail produk katalog
+     *
+     * Bentuk sama dengan item katalog. 404 `NOT_FOUND` bila produk tidak aktif atau tidak dijual online.
+     */
+    public function product(int $product): CatalogProductResource
+    {
+        return new CatalogProductResource(
+            $this->online(Product::query())->with(['category', 'unit'])->withReservedQuantity()->whereKey($product)->firstOrFail(),
+        );
+    }
+
+    /**
      * Kategori katalog
      *
      * Kategori aktif yang punya produk online.

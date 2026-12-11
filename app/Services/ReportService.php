@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\SalePayment;
 use App\Models\Wallet;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -154,7 +155,7 @@ class ReportService
             'orders_ready_for_pickup' => Order::query()->where('status', OrderStatus::ReadyForPickup->value)->count(),
             'chart_7d' => $this->dailyTotals(ReportRange::lastDays(7)),
             'chart_30d' => $this->dailyTotals(ReportRange::lastDays(30)),
-            'recent_sales' => Sale::query()->with('cashier')->latest('completed_at')->orderByDesc('id')->limit(10)->get()
+            'recent_sales' => Sale::query()->with(['cashier', 'member', 'payments'])->latest('completed_at')->orderByDesc('id')->limit(10)->get()
                 ->map(fn (Sale $sale) => [
                     'id' => $sale->id,
                     'number' => $sale->number,
@@ -162,6 +163,8 @@ class ReportService
                     'status' => $sale->status,
                     'total' => $sale->total,
                     'cashier' => $sale->cashier->name,
+                    'member' => $sale->member === null ? null : ['id' => $sale->member->id, 'member_number' => $sale->member->member_number, 'name' => $sale->member->name],
+                    'payment_methods' => $sale->payments->map(fn (SalePayment $payment) => $payment->method->value)->unique()->values()->all(),
                     'completed_at' => $sale->completed_at->toIso8601String(),
                 ])->all(),
             'top_products_30d' => $this->products(ReportRange::lastDays(30))->limit(5)->get()

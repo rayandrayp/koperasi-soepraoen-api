@@ -258,6 +258,18 @@ Tambahkan `format=csv` untuk mengunduh CSV dari:
 
 CSV memakai UTF-8 dengan BOM, koma, dan waktu WIB, maksimal `EXPORT_MAX_ROWS` baris.
 
+## Akun staf dan audit log
+
+Khusus admin.
+
+- **Akun staf** (`/api/v1/users`) hanya untuk peran `admin` dan `kasir`; akun anggota tetap lewat `/members`.
+  - Akun baru dan reset password menghasilkan password sementara yang ditampilkan sekali dan wajib diganti saat login.
+  - Username tidak dapat diubah.
+  - Admin tidak bisa menonaktifkan, menurunkan peran, atau mereset password akunnya sendiri.
+  - Selalu tersisa minimal satu admin aktif (`LAST_ADMIN_REQUIRED`).
+  - Akun dengan shift terbuka tidak bisa dinonaktifkan (`USER_HAS_OPEN_SHIFT`).
+- **Audit log** (`GET /api/v1/audit-logs`, hanya baca) bisa difilter per aksi (persis atau awalan seperti `wallet.`), pengguna, objek, dan tanggal WIB, serta diekspor dengan `format=csv`. `GET /api/v1/audit-logs/actions` mendaftar jenis aksi yang pernah tercatat.
+
 ## Operasional
 
 - **Backup harian** dijalankan scheduler pukul 01.00 WIB lewat `php artisan backup:database` (mysqldump + gzip, retensi `BACKUP_KEEP_DAYS`).

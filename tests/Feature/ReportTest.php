@@ -167,6 +167,10 @@ it('menyajikan dashboard admin', function () {
         ->assertJsonPath('data.chart_7d.6.total', 15000)
         ->assertJsonCount(4, 'data.recent_sales')
         ->assertJsonPath('data.recent_sales.0.total', 5000)
+        ->assertJsonPath('data.recent_sales.0.member.id', $this->member->id)
+        ->assertJsonPath('data.recent_sales.0.payment_methods', ['wallet'])
+        ->assertJsonPath('data.recent_sales.1.member', null)
+        ->assertJsonPath('data.recent_sales.1.payment_methods', ['cash'])
         ->assertJsonPath('data.top_products_30d.0.product_id', $this->kopi->id);
 });
 

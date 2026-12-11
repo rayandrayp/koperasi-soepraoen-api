@@ -28,7 +28,7 @@ class MemberController extends Controller
         $search = $request->string('q')->trim()->value();
 
         $query = Member::query()
-            ->with(['workUnit', 'user'])
+            ->with(['workUnit', 'user', 'wallet'])
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('member_number', 'like', mb_strtoupper($search).'%')))
@@ -52,7 +52,7 @@ class MemberController extends Controller
         $data = $request->validated();
         $result = $this->members->create($data);
 
-        return (new MemberResource($result['member']->load(['workUnit', 'user'])))
+        return (new MemberResource($result['member']->load(['workUnit', 'user', 'wallet'])))
             ->additional(['meta' => ['temporary_password' => $result['password']]])
             ->response()
             ->setStatusCode(201);
@@ -65,7 +65,7 @@ class MemberController extends Controller
     {
         Gate::authorize('view', $member);
 
-        return new MemberResource($member->load(['workUnit', 'user']));
+        return new MemberResource($member->load(['workUnit', 'user', 'wallet']));
     }
 
     /**
@@ -75,7 +75,7 @@ class MemberController extends Controller
     {
         Gate::authorize('update', $member);
 
-        return new MemberResource($this->members->update($member, $request->validated())->load(['workUnit', 'user']));
+        return new MemberResource($this->members->update($member, $request->validated())->load(['workUnit', 'user', 'wallet']));
     }
 
     /**
@@ -85,7 +85,7 @@ class MemberController extends Controller
     {
         Gate::authorize('update', $member);
 
-        return new MemberResource($this->members->setStatus($member, MemberStatus::Active)->load(['workUnit', 'user']));
+        return new MemberResource($this->members->setStatus($member, MemberStatus::Active)->load(['workUnit', 'user', 'wallet']));
     }
 
     /**
@@ -97,7 +97,7 @@ class MemberController extends Controller
     {
         Gate::authorize('update', $member);
 
-        return new MemberResource($this->members->setStatus($member, MemberStatus::Inactive)->load(['workUnit', 'user']));
+        return new MemberResource($this->members->setStatus($member, MemberStatus::Inactive)->load(['workUnit', 'user', 'wallet']));
     }
 
     /**

@@ -20,6 +20,8 @@ class ListSalesRequest extends FormRequest
             'status' => ['sometimes', Rule::enum(SaleStatus::class)],
             'cashier_id' => ['sometimes', 'integer'],
             'cash_shift_id' => ['sometimes', 'integer'],
+            /** Penjualan atas nama anggota: yang dibayar dengan saldo anggota itu atau berasal dari pesanan onlinenya. Penjualan tunai/QRIS tanpa saldo tidak punya anggota. */
+            'member_id' => ['sometimes', 'integer'],
             /** Tanggal transaksi mulai (Y-m-d, zona waktu toko). */
             'from' => ['sometimes', 'date_format:Y-m-d'],
             /** Tanggal transaksi sampai (Y-m-d, zona waktu toko). */
