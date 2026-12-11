@@ -9,6 +9,7 @@ use App\Http\Requests\SalaryTopup\ListSalaryTopupsRequest;
 use App\Http\Requests\SalaryTopup\StoreSalaryTopupRequest;
 use App\Http\Resources\SalaryTopupBatchResource;
 use App\Http\Resources\SalaryTopupItemResource;
+use App\Http\Support\CsvExport;
 use App\Http\Support\ListQuery;
 use App\Models\SalaryTopupBatch;
 use App\Models\User;
@@ -18,6 +19,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Top-up saldo potong gaji bulanan (admin).
@@ -60,7 +62,7 @@ class SalaryTopupController extends Controller
     /**
      * Riwayat batch top-up
      */
-    public function index(ListSalaryTopupsRequest $request): AnonymousResourceCollection
+    public function index(ListSalaryTopupsRequest $request): AnonymousResourceCollection|StreamedResponse
     {
         Gate::authorize('viewAny', SalaryTopupBatch::class);
 
@@ -69,7 +71,28 @@ class SalaryTopupController extends Controller
             ->when($request->filled('period'), fn ($q) => $q->where('period', $request->string('period')->value()))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->value()));
 
-        return SalaryTopupBatchResource::collection(ListQuery::sort($query, $request, '-created_at')->paginate(ListQuery::perPage($request)));
+        $query = ListQuery::sort($query, $request, '-created_at');
+
+        if (CsvExport::requested($request)) {
+            return CsvExport::fromQuery($query, 'riwayat-potong-gaji.csv', [
+                'id' => fn (SalaryTopupBatch $b) => $b->id,
+                'periode' => fn (SalaryTopupBatch $b) => $b->period,
+                'label' => fn (SalaryTopupBatch $b) => $b->label,
+                'status' => fn (SalaryTopupBatch $b) => $b->status,
+                'berkas' => fn (SalaryTopupBatch $b) => $b->original_filename,
+                'baris_valid' => fn (SalaryTopupBatch $b) => $b->valid_rows,
+                'baris_bermasalah' => fn (SalaryTopupBatch $b) => $b->invalid_rows,
+                'total_kredit' => fn (SalaryTopupBatch $b) => $b->total_credit,
+                'total_bermasalah' => fn (SalaryTopupBatch $b) => $b->total_invalid_amount,
+                'dana_diterima' => fn (SalaryTopupBatch $b) => $b->funds_received,
+                'diunggah_oleh' => fn (SalaryTopupBatch $b) => $b->creator->name,
+                'diunggah' => fn (SalaryTopupBatch $b) => $b->created_at,
+                'dikonfirmasi_oleh' => fn (SalaryTopupBatch $b) => $b->confirmer?->name,
+                'dikonfirmasi' => fn (SalaryTopupBatch $b) => $b->confirmed_at,
+            ]);
+        }
+
+        return SalaryTopupBatchResource::collection($query->paginate(ListQuery::perPage($request)));
     }
 
     /**

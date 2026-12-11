@@ -7,6 +7,7 @@ use App\Http\Requests\Shift\CloseShiftRequest;
 use App\Http\Requests\Shift\ListShiftsRequest;
 use App\Http\Requests\Shift\OpenShiftRequest;
 use App\Http\Resources\CashShiftResource;
+use App\Http\Support\CsvExport;
 use App\Http\Support\ListQuery;
 use App\Http\Support\LocalDate;
 use App\Models\CashShift;
@@ -16,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CashShiftController extends Controller
 {
@@ -26,7 +28,7 @@ class CashShiftController extends Controller
      *
      * Kasir hanya melihat shift miliknya; admin melihat semua dan dapat memfilter `user_id`.
      */
-    public function index(ListShiftsRequest $request): AnonymousResourceCollection
+    public function index(ListShiftsRequest $request): AnonymousResourceCollection|StreamedResponse
     {
         Gate::authorize('viewAny', CashShift::class);
 
@@ -41,7 +43,25 @@ class CashShiftController extends Controller
             ->when($request->filled('from'), fn ($q) => $q->where('opened_at', '>=', LocalDate::startOfDayUtc($request->string('from')->value())))
             ->when($request->filled('to'), fn ($q) => $q->where('opened_at', '<=', LocalDate::endOfDayUtc($request->string('to')->value())));
 
-        return CashShiftResource::collection(ListQuery::sort($query, $request, '-opened_at')->paginate(ListQuery::perPage($request)));
+        $query = ListQuery::sort($query, $request, '-opened_at');
+
+        if (CsvExport::requested($request)) {
+            return CsvExport::fromQuery($query, 'shift.csv', [
+                'id' => fn (CashShift $s) => $s->id,
+                'kasir' => fn (CashShift $s) => $s->user->name,
+                'status' => fn (CashShift $s) => $s->status,
+                'dibuka' => fn (CashShift $s) => $s->opened_at,
+                'ditutup' => fn (CashShift $s) => $s->closed_at,
+                'ditutup_oleh' => fn (CashShift $s) => $s->closer?->name,
+                'kas_awal' => fn (CashShift $s) => $s->opening_cash,
+                'kas_seharusnya' => fn (CashShift $s) => $s->expected_cash,
+                'kas_fisik' => fn (CashShift $s) => $s->counted_cash,
+                'selisih' => fn (CashShift $s) => $s->cash_difference,
+                'catatan' => fn (CashShift $s) => $s->closing_note,
+            ]);
+        }
+
+        return CashShiftResource::collection($query->paginate(ListQuery::perPage($request)));
     }
 
     /**

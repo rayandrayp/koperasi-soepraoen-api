@@ -2,6 +2,40 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.8.0 — 2026-12-11 (Milestone 8)
+
+Ditambahkan (khusus admin; dibatasi 30 permintaan/menit per pengguna):
+- `GET /reports/dashboard`:
+  - penjualan hari ini (`transactions`, `online_transactions`, `total`);
+  - `active_members`, `wallet_outstanding`;
+  - `low_stock { count, items[5] }`;
+  - `orders_to_prepare`, `orders_ready_for_pickup`;
+  - `chart_7d`, `chart_30d`;
+  - `recent_sales[10]`, `top_products_30d[5]`.
+- Parameter rentang laporan: `range=today|7d|30d|month|custom` (default `today`) dengan `from`/`to` (`Y-m-d`, wajib untuk `custom`, maksimal 366 hari). Semua tanggal memakai zona toko (WIB).
+- `GET /reports/sales` mengembalikan:
+  - `summary` (`transactions`, `subtotal`, `discount`, `total`, `cost`, `gross_profit`, `voided {count,total}`, `returned {count,total}`);
+  - `by_day` (setiap tanggal dalam rentang, termasuk yang nol);
+  - `by_payment_method` (`cash`/`qris`/`wallet`);
+  - `by_channel { cashiers[], online }`.
+- `GET /reports/sales/products` — produk terlaris: `quantity`, `transactions`, `revenue`, `cost`, `gross_profit`; berpaginasi.
+- `GET /reports/sales/transactions` (filter `status`, `source`, `cashier_id`) — rincian `payments { cash, qris, wallet }`, `cost`, `gross_profit`.
+- `GET /reports/stock` (filter `q`, `category_id`, `is_active` default aktif, `low_stock`; urut `name`, `sku`, `stock_on_hand`, `stock_value`) — `stock_available`, `stock_value` = harga beli × stok fisik, `totals`.
+- `GET /reports/wallets` (filter `q`, `status`, `work_unit_id`) — `credit`/`debit` dalam rentang, `balance` saat ini, `totals`.
+- `format=csv` pada semua endpoint laporan di atas (kecuali dashboard) dan pada daftar yang sudah ada, dengan hak akses daftar masing-masing:
+  - `GET /products/{id}/stock-movements` (kartu stok);
+  - `GET /shifts`;
+  - `GET /members/{id}/wallet/transactions`, `GET /me/wallet/transactions`;
+  - `GET /salary-topups`;
+  - `GET /orders`.
+  - Format: UTF-8 dengan BOM, pemisah koma, waktu WIB `Y-m-d H:i:s`, seluruh hasil filter (tanpa paginasi).
+  - Maksimal 50.000 baris; lebih dari itu ditolak 422 `VALIDATION_FAILED`.
+  - Sel teks yang diawali `=`, `+`, `-`, `@` diberi awalan `'`.
+- `GET /health`: field `backup` (`ok`, `stale`, `missing`); informatif, tidak mengubah `status`.
+
+Diubah:
+- Semua respons API membawa `X-Request-Id` (diteruskan dari permintaan bila formatnya aman, selain itu dibuat baru) serta header `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`; `Strict-Transport-Security` di production lewat HTTPS.
+
 ## 0.7.0 — 2026-12-11 (Milestone 7)
 
 Ditambahkan (khusus admin):

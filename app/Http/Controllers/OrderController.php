@@ -8,12 +8,14 @@ use App\Http\Requests\Order\CancelOrderRequest;
 use App\Http\Requests\Order\CompleteOrderRequest;
 use App\Http\Requests\Order\ListOrdersRequest;
 use App\Http\Resources\OrderResource;
+use App\Http\Support\CsvExport;
 use App\Http\Support\OrderQuery;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\OrderService;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Pemrosesan pesanan online oleh staf toko.
@@ -25,9 +27,28 @@ class OrderController extends Controller
     /**
      * Daftar pesanan
      */
-    public function index(ListOrdersRequest $request): AnonymousResourceCollection
+    public function index(ListOrdersRequest $request): AnonymousResourceCollection|StreamedResponse
     {
         Gate::authorize('viewAny', Order::class);
+
+        if (CsvExport::requested($request)) {
+            return CsvExport::fromQuery(OrderQuery::filter(Order::query()->with(['member', 'sale']), $request, search: true), 'pesanan.csv', [
+                'nomor' => fn (Order $o) => $o->number,
+                'dibuat' => fn (Order $o) => $o->created_at,
+                'no_anggota' => fn (Order $o) => $o->member->member_number,
+                'nama' => fn (Order $o) => $o->member->name,
+                'metode_bayar' => fn (Order $o) => $o->payment_method,
+                'status' => fn (Order $o) => $o->effectiveStatus(),
+                'total' => fn (Order $o) => $o->total,
+                'dibayar' => fn (Order $o) => $o->paid_at,
+                'selesai' => fn (Order $o) => $o->completed_at,
+                'struk' => fn (Order $o) => $o->sale?->number,
+                'dibatalkan' => fn (Order $o) => $o->cancelled_at,
+                'alasan_batal' => fn (Order $o) => $o->cancel_reason,
+                'refund_saldo' => fn (Order $o) => $o->wallet_refunded,
+                'refund_tunai_qris' => fn (Order $o) => $o->qris_refunded_cash,
+            ]);
+        }
 
         return OrderResource::collection(OrderQuery::paginate(Order::query()->with('member'), $request, search: true));
     }

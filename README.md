@@ -3,7 +3,7 @@
 REST API untuk aplikasi Koperasi Soepraoen, tahap 1 (unit toko): kasir, stok, saldo anggota, dan belanja online.
 Spesifikasi lengkap ada di [docs/spec.md](docs/spec.md). Asumsi dan keputusan dicatat di [docs/ASUMSI.md](docs/ASUMSI.md); perubahan kontrak API di [docs/CHANGELOG-API.md](docs/CHANGELOG-API.md).
 
-Status: **Milestone 0 (fondasi)**: autentikasi, peran, format error, audit log, health check, dan OpenAPI.
+Status: **Milestone 8** selesai: fondasi, anggota dan produk, stok, kasir, saldo, QRIS, pesanan online, potong gaji, laporan, backup, dan panduan deployment.
 
 ## Stack
 
@@ -235,6 +235,38 @@ php artisan orders:expire   # manual
 | `ORDER_QRIS_RESERVATION_MINUTES` | 30 | Batas bayar pesanan QRIS |
 | `ORDER_PAY_AT_STORE_RESERVATION_MINUTES` | 120 | Batas ambil pesanan bayar di toko |
 | `STORE_OPEN_AT`, `STORE_CLOSE_AT` | 07:00, 20:00 | Jam buka (hanya tampilan) |
+
+## Laporan dan ekspor
+
+Semua endpoint `/api/v1/reports/*` khusus admin, dibatasi 30 permintaan per menit:
+
+- `dashboard`
+- `sales`, `sales/products`, `sales/transactions`
+- `stock`
+- `wallets`
+
+Rentang dipilih dengan `range=today|7d|30d|month|custom`. Untuk `custom`, isi juga `from` dan `to` (maksimal 366 hari). Tanggal mengikuti WIB.
+
+- **Penjualan bersih** hanya menghitung transaksi `completed`. Void dan retur ditampilkan terpisah.
+- **Laba kotor** = total item − harga beli snapshot × qty.
+
+Tambahkan `format=csv` untuk mengunduh CSV dari:
+
+- laporan di atas, kecuali dashboard;
+- kartu stok, daftar shift, dan mutasi saldo (admin maupun anggota);
+- riwayat potong gaji dan pesanan.
+
+CSV memakai UTF-8 dengan BOM, koma, dan waktu WIB, maksimal `EXPORT_MAX_ROWS` baris.
+
+## Operasional
+
+- **Backup harian** dijalankan scheduler pukul 01.00 WIB lewat `php artisan backup:database` (mysqldump + gzip, retensi `BACKUP_KEEP_DAYS`).
+- **Uji restore mingguan** lewat `php artisan backup:verify`, ke database sementara.
+- **Health check** `/api/v1/health` menampilkan `backup: ok | stale | missing`.
+- **Deployment** (Nginx, PHP-FPM, cron, supervisor, SSL, `.env` production, restore) dijelaskan di [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Data contoh** untuk lokal/staging: `php artisan db:seed --class=DemoSeeder`. Ditolak di production.
+
+Di lokal Windows, arahkan `BACKUP_MYSQLDUMP_PATH` dan `BACKUP_MYSQL_PATH` ke `C:\wamp64\bin\mysql\mysql9.1.0\bin\mysqldump.exe` dan `...\mysql.exe`. Test backup otomatis di-skip bila klien tersebut tidak ada.
 
 ## Autentikasi (SPA)
 

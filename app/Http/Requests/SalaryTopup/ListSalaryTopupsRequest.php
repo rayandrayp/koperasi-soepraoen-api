@@ -3,6 +3,7 @@
 namespace App\Http\Requests\SalaryTopup;
 
 use App\Enums\SalaryTopupStatus;
+use App\Http\Support\CsvExport;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -18,6 +19,7 @@ class ListSalaryTopupsRequest extends FormRequest
             /** Periode `YYYY-MM`. */
             'period' => ['sometimes', 'string', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
             'status' => ['sometimes', Rule::enum(SalaryTopupStatus::class)],
+            ...CsvExport::rules(),
             ...ListQuery::rules(['created_at', 'period']),
         ];
     }

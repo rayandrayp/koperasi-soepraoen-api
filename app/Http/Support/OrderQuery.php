@@ -19,6 +19,15 @@ final class OrderQuery
      */
     public static function paginate(Builder $query, FormRequest $request, bool $search): LengthAwarePaginator
     {
+        return self::filter($query, $request, $search)->paginate(ListQuery::perPage($request));
+    }
+
+    /**
+     * @param  Builder<Order>  $query
+     * @return Builder<Order>
+     */
+    public static function filter(Builder $query, FormRequest $request, bool $search): Builder
+    {
         $term = $search ? $request->string('q')->trim()->value() : '';
 
         $query
@@ -30,7 +39,7 @@ final class OrderQuery
             ->when($request->filled('from'), fn (Builder $q) => $q->where('created_at', '>=', LocalDate::startOfDayUtc($request->string('from')->value())))
             ->when($request->filled('to'), fn (Builder $q) => $q->where('created_at', '<=', LocalDate::endOfDayUtc($request->string('to')->value())));
 
-        return ListQuery::sort($query, $request, '-created_at')->paginate(ListQuery::perPage($request));
+        return ListQuery::sort($query, $request, '-created_at');
     }
 
     public static function loadDetail(Order $order): Order

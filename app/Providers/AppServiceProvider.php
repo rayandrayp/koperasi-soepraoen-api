@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Enums\ErrorCode;
+use App\Enums\Role;
 use App\Models\Category;
 use App\Models\ImportBatch;
 use App\Models\Order;
@@ -14,6 +15,7 @@ use App\Models\StockAdjustment;
 use App\Models\Stocktake;
 use App\Models\Supplier;
 use App\Models\Unit;
+use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WorkUnit;
 use App\Payments\FakeGateway;
@@ -21,6 +23,7 @@ use App\Payments\MidtransGateway;
 use App\Payments\PaymentGateway;
 use App\Policies\AdminOnlyPolicy;
 use App\Policies\MasterDataPolicy;
+use App\Support\ProductionGuard;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Response;
@@ -60,6 +63,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->isProduction() && ($problems = ProductionGuard::problems($this->app->make('config'))) !== []) {
+            throw new LogicException('Konfigurasi production tidak aman: '.implode(' ', $problems));
+        }
+
         foreach ([WorkUnit::class, Category::class, Unit::class] as $model) {
             Gate::policy($model, MasterDataPolicy::class);
         }
@@ -67,6 +74,8 @@ class AppServiceProvider extends ServiceProvider
         foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class] as $model) {
             Gate::policy($model, AdminOnlyPolicy::class);
         }
+
+        Gate::define('viewReports', fn (User $user) => $user->hasRole(Role::Admin->value));
 
         // Nama pendek untuk referensi mutasi stok dan saldo yang tampil di API (kartu stok).
         Relation::morphMap([
@@ -95,6 +104,7 @@ class AppServiceProvider extends ServiceProvider
 
         // QRIS kasir dan notifikasi gateway (per IP; gateway mengirim ulang bila ditolak).
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(20)->by((string) $request->user()?->getAuthIdentifier()));
+        RateLimiter::for('reports', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('qris', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by((string) $request->ip()));
 

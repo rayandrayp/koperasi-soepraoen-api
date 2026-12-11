@@ -1,0 +1,74 @@
+<?php
+
+use App\Models\Member;
+use App\Models\Product;
+use App\Models\StockMovement;
+use App\Models\User;
+use App\Models\Wallet;
+use App\Models\WalletTransaction;
+use App\Support\ProductionGuard;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Config\Repository;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+
+it('menambahkan header keamanan pada respons API', function () {
+    $this->getJson('/api/v1/health')
+        ->assertOk()
+        ->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('X-Frame-Options', 'DENY')
+        ->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertHeaderMissing('Strict-Transport-Security');
+});
+
+it('memberi X-Request-Id pada respons dan konteks log', function () {
+    $generated = $this->getJson('/api/v1/health')->assertOk()->headers->get('X-Request-Id');
+    expect($generated)->toMatch('/^[0-9a-f-]{36}$/');
+
+    Route::middleware('api')->get('/api/v1/_uji-log', fn () => tap(response()->noContent(), fn () => Log::info('uji')));
+    $logged = [];
+    Log::listen(function (MessageLogged $event) use (&$logged) {
+        $logged[] = $event->context;
+    });
+
+    $this->getJson('/api/v1/_uji-log', ['X-Request-Id' => 'proxy-abc-12345'])->assertHeader('X-Request-Id', 'proxy-abc-12345');
+    expect($logged)->toBe([['request_id' => 'proxy-abc-12345']]);
+
+    $injected = $this->getJson('/api/v1/health', ['X-Request-Id' => "bad\nid"])->headers->get('X-Request-Id');
+    expect($injected)->not->toBe("bad\nid")->toMatch('/^[0-9a-f-]{36}$/');
+});
+
+it('mendeteksi konfigurasi production yang tidak aman', function () {
+    $unsafe = new Repository([
+        'app' => ['debug' => true, 'key' => '', 'url' => 'http://koperasi.test'],
+        'koperasi' => ['payments' => ['gateway' => 'fake']],
+    ]);
+    expect(ProductionGuard::problems($unsafe))->toHaveCount(4);
+
+    $safe = new Repository([
+        'app' => ['debug' => false, 'key' => 'base64:abc', 'url' => 'https://koperasi.example'],
+        'koperasi' => ['payments' => ['gateway' => 'midtrans']],
+    ]);
+    expect(ProductionGuard::problems($safe))->toBe([]);
+});
+
+it('menolak DemoSeeder di production', function () {
+    $this->app['env'] = 'production';
+
+    expect(fn () => app(DemoSeeder::class)->setContainer(app())->__invoke())->toThrow(RuntimeException::class, 'production');
+});
+
+it('DemoSeeder mengisi data contoh yang konsisten dengan buku mutasi', function () {
+    $this->seed(DemoSeeder::class);
+    $this->seed(DemoSeeder::class); // kedua kali dilewati
+
+    expect(Product::query()->count())->toBe(12)
+        ->and(Member::query()->count())->toBe(10)
+        ->and((int) Product::query()->sum('stock_on_hand'))->toBe((int) StockMovement::query()->sum('quantity'))
+        ->and((int) Wallet::query()->sum('balance'))->toBe((int) WalletTransaction::query()->sum('amount'));
+
+    $kasir = User::query()->where('username', 'kasir.demo')->firstOrFail();
+    expect(Hash::check('demo12345', $kasir->password))->toBeTrue()->and($kasir->hasRole('kasir'))->toBeTrue();
+});
