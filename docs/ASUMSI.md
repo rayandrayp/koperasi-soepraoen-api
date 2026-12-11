@@ -284,7 +284,7 @@ Keputusan tambahan saat implementasi:
 - **Salinan off-site belum dibuat.** `docs/DEPLOYMENT.md` menyarankan rclone/rsync dari `BACKUP_PATH` ke penyimpanan lain.
 - **Health check** menambahkan `backup`: `ok`, `stale` (lebih tua dari `BACKUP_MAX_AGE_HOURS`, default 26), atau `missing`. Status tetap `ok` selama database hidup, agar load balancer tidak mematikan aplikasi hanya karena backup.
 - **Hardening:**
-  - Aplikasi menolak boot di production bila `APP_DEBUG=true`, `APP_KEY` kosong, `PAYMENT_GATEWAY=fake`, atau `APP_URL` bukan `https://`.
+  - Di production, permintaan HTTP ditolak bila `APP_DEBUG=true`, `APP_KEY` kosong, `PAYMENT_GATEWAY=fake`, atau `APP_URL` bukan `https://`. Perintah artisan tidak diblokir, karena `composer install` (package:discover, sebelum `.env` ada), `key:generate`, dan `config:cache` justru dipakai untuk memperbaiki konfigurasi.
   - Header keamanan dipasang pada semua respons API; HSTS hanya di production lewat HTTPS.
   - `X-Request-Id` (dari proxy bila formatnya `[A-Za-z0-9._-]{8,64}`, selain itu UUID baru) dikembalikan di respons dan ikut di setiap baris log.
   - Kanal log `json` (`LOG_STACK=json`) untuk production.

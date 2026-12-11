@@ -3,12 +3,31 @@
 namespace App\Support;
 
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Foundation\Application;
+use LogicException;
 
 /**
- * Konfigurasi yang tidak boleh dipakai di production. Aplikasi menolak berjalan bila ada yang dilanggar.
+ * Konfigurasi yang tidak boleh dipakai di production.
  */
 final class ProductionGuard
 {
+    /**
+     * Menolak melayani permintaan HTTP di production bila konfigurasi tidak aman. Perintah artisan tetap boleh
+     * berjalan: `composer install` (package:discover) sebelum `.env` ada, `key:generate`, dan `config:cache`
+     * dibutuhkan justru untuk memperbaiki konfigurasi tersebut.
+     */
+    public static function enforce(Application $app): void
+    {
+        if (! $app->isProduction() || $app->runningInConsole()) {
+            return;
+        }
+
+        $problems = self::problems($app->make('config'));
+        if ($problems !== []) {
+            throw new LogicException('Konfigurasi production tidak aman: '.implode(' ', $problems));
+        }
+    }
+
     /**
      * @return list<string>
      */
