@@ -78,4 +78,6 @@ enum ErrorCode: string
     case ReconciliationMismatch = 'RECONCILIATION_MISMATCH';
     case OrderNotCancellable = 'ORDER_NOT_CANCELLABLE';
     case SupervisorAuthFailed = 'SUPERVISOR_AUTH_FAILED';
+    case LastAdminRequired = 'LAST_ADMIN_REQUIRED';
+    case UserHasOpenShift = 'USER_HAS_OPEN_SHIFT';
 }

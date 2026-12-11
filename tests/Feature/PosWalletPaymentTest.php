@@ -274,3 +274,25 @@ it('void dan retur mengembalikan saldo lewat refund, juga untuk anggota yang kin
 
     $this->artisan('wallet:check')->assertSuccessful();
 });
+
+it('memfilter daftar penjualan per anggota: hanya penjualan atas nama anggota itu', function () {
+    $other = memberWithBalance(50000);
+
+    $this->actingAs($this->kasir);
+    postSale(cashSalePayload([[$this->gula, 1]], 16000))->assertCreated();
+
+    foreach ([$this->member, $other] as $member) {
+        $token = claimCode($this->kasir, issueCode($member), 16000)->json('data.id');
+        test()->actingAs($this->kasir);
+        postSale([
+            'items' => [['product_id' => $this->gula->id, 'quantity' => 1]],
+            'payments' => [['method' => 'wallet', 'amount' => 16000, 'pay_token_id' => $token]],
+        ])->assertCreated();
+    }
+
+    $this->actingAs($this->kasir)->getJson('/api/v1/sales')->assertJsonPath('meta.total', 3);
+    $this->getJson("/api/v1/sales?member_id={$this->member->id}")
+        ->assertOk()
+        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.total', 16000);
+});

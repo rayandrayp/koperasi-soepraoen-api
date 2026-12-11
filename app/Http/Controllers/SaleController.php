@@ -45,6 +45,7 @@ class SaleController extends Controller
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->value()))
             ->when($request->filled('cashier_id'), fn ($q) => $q->where('cashier_id', $request->integer('cashier_id')))
             ->when($request->filled('cash_shift_id'), fn ($q) => $q->where('cash_shift_id', $request->integer('cash_shift_id')))
+            ->when($request->filled('member_id'), fn ($q) => $q->where('member_id', $request->integer('member_id')))
             ->when($request->filled('from'), fn ($q) => $q->where('completed_at', '>=', LocalDate::startOfDayUtc($request->string('from')->value())))
             ->when($request->filled('to'), fn ($q) => $q->where('completed_at', '<=', LocalDate::endOfDayUtc($request->string('to')->value())));
 

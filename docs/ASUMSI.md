@@ -298,6 +298,24 @@ Keputusan tambahan saat implementasi:
   - belum membuat transaksi penjualan contoh.
 - **Batas memori test** dinaikkan ke 512 MB di `phpunit.xml`, karena pembuatan OpenAPI (Scramble) di akhir suite melewati batas bawaan 128 MB.
 
+## Kontrak frontend 0.9.0 (disetujui pemilik proyek, 2026-12-11)
+- **Audit log hanya baca, khusus admin.** Membukanya tidak ikut dicatat. `user_agent` tidak ditampilkan.
+- **Jenis objek audit** ditampilkan sebagai nama pendek:
+  - Model di morph map tersimpan dengan aliasnya (mis. `sale`), model lain dengan nama kelas lengkap.
+  - API menyeragamkan keduanya menjadi snake_case dari nama kelas (`member`, `wallet`, `user`); filter `auditable_type` mencocokkan kedua bentuk.
+- **Filter `action` berawalan** hanya bila nilainya diakhiri titik (`wallet.`), agar `wallet` tidak ikut mencocokkan `wallet_x.*`.
+- **Akun staf** terpisah dari akun anggota:
+  - `/users` hanya untuk `admin` dan `kasir`; mengubah akun menjadi atau dari `anggota` tidak didukung.
+  - Username tidak dapat diubah (menjadi jejak di audit dan struk), dan awalan `SPR-` dicadangkan untuk nomor anggota.
+- **Minimal satu admin aktif.** Menonaktifkan atau menurunkan admin mengunci semua baris admin aktif (urut id) dalam transaksi, sehingga dua admin yang saling menonaktifkan bersamaan tetap menyisakan satu (diuji di `tests/Concurrency`).
+- **Aksi terhadap akun sendiri** (nonaktifkan, ubah peran, reset password) ditolak 422. Ganti password sendiri lewat `/auth/change-password`.
+- **Akun dengan shift terbuka tidak bisa dinonaktifkan**, karena kas shift itu harus ditutup dan dihitung oleh pemiliknya.
+- **Filter penjualan per anggota** hanya mencakup penjualan yang tercatat atas nama anggota (bayar saldo atau pesanan online). Belanja tunai/QRIS di kasir tidak punya identitas anggota, karena kasir tidak menanyakan anggota.
+- **Status top-up potong gaji** di saldo anggota:
+  - Hanya bulan berjalan (WIB).
+  - `credited` bila ada baris potong gaji yang sudah dikredit untuk periode itu; selain itu `pending`, termasuk bila anggota tidak ikut potong gaji (`expected_amount` 0).
+  - Frontend menentukan teksnya.
+
 ## Belum diputuskan / diketahui terbuka
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.
 - **Sesi anggota nonaktif** hanya dicabut bila `SESSION_DRIVER=database`. Pilihan driver sesi produksi perlu diputuskan.

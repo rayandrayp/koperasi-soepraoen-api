@@ -111,3 +111,18 @@ function memberWithBalance(int $balance, ?string $pin = '135790', array $attribu
 
     return $member->refresh()->load(['wallet', 'user']);
 }
+
+/**
+ * Isi unduhan CSV (UTF-8 dengan BOM) sebagai baris-baris sel.
+ *
+ * @return list<list<string>>
+ */
+function csvRows(TestResponse $response): array
+{
+    $body = $response->streamedContent();
+    expect(str_starts_with($body, "\u{FEFF}"))->toBeTrue();
+
+    $lines = preg_split('/\r?\n/', trim(substr($body, 3))) ?: [];
+
+    return array_map(fn (string $line) => str_getcsv($line, ',', '"', ''), $lines);
+}

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Enums\ErrorCode;
 use App\Enums\Role;
+use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\ImportBatch;
 use App\Models\Order;
@@ -69,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($model, MasterDataPolicy::class);
         }
 
-        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class] as $model) {
+        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class, AuditLog::class, User::class] as $model) {
             Gate::policy($model, AdminOnlyPolicy::class);
         }
 

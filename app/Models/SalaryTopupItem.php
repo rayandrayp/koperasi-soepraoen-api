@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $credited_period
  * @property int|null $wallet_transaction_id
  * @property-read Member|null $member
+ * @property-read WalletTransaction|null $walletTransaction
  */
 class SalaryTopupItem extends Model
 {
@@ -45,5 +46,15 @@ class SalaryTopupItem extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class);
+    }
+
+    /**
+     * Mutasi saldo `topup_salary` hasil konfirmasi; null sebelum dikredit.
+     *
+     * @return BelongsTo<WalletTransaction, $this>
+     */
+    public function walletTransaction(): BelongsTo
+    {
+        return $this->belongsTo(WalletTransaction::class);
     }
 }

@@ -247,3 +247,31 @@ it('hanya untuk admin', function () {
     $this->getJson("/api/v1/salary-topups/{$id}")->assertForbidden();
     uploadTopup(topupCsv([['2026-12', $this->ani->member_number, '200000']]))->assertForbidden();
 });
+
+it('menampilkan status top-up bulan berjalan di saldo anggota dan admin', function () {
+    $this->actingAs($this->ani->user)->getJson('/api/v1/me/wallet')
+        ->assertOk()
+        ->assertJsonPath('data.salary_topup', [
+            'period' => '2026-12',
+            'expected_amount' => 200000,
+            'status' => 'pending',
+            'credited_amount' => null,
+            'credited_at' => null,
+        ]);
+
+    $this->actingAs($this->admin);
+    $id = uploadTopup(topupCsv([['2026-12', $this->ani->member_number, '200000']]))->json('data.id');
+    confirmTopup($id, 200000)->assertOk();
+
+    $this->getJson("/api/v1/members/{$this->ani->id}/wallet")
+        ->assertOk()
+        ->assertJsonPath('data.salary_topup.status', 'credited')
+        ->assertJsonPath('data.salary_topup.credited_amount', 200000)
+        ->assertJsonPath('data.salary_topup.credited_at', '2026-12-11T03:00:00+00:00');
+
+    // Bulan berikutnya (WIB) kembali menunggu.
+    $this->travelTo('2026-12-31 17:00:00');
+    $this->actingAs($this->ani->user)->getJson('/api/v1/me/wallet')
+        ->assertJsonPath('data.salary_topup.period', '2027-01')
+        ->assertJsonPath('data.salary_topup.status', 'pending');
+});

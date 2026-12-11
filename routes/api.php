@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CashShiftController;
 use App\Http\Controllers\CatalogController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StocktakeController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\WalletController;
 use App\Http\Controllers\WorkUnitController;
 use Illuminate\Support\Facades\Route;
@@ -159,6 +161,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/salary-topups/{salaryTopup}/invalid-items.csv', [SalaryTopupController::class, 'invalidItems'])->name('salary-topups.invalid-items');
         Route::post('/salary-topups/{salaryTopup}/confirm', [SalaryTopupController::class, 'confirm'])->name('salary-topups.confirm');
         Route::post('/salary-topups/{salaryTopup}/cancel', [SalaryTopupController::class, 'cancel'])->name('salary-topups.cancel');
+
+        // Akun staf dan audit log (admin).
+        Route::apiResource('users', UserController::class)->only(['index', 'store', 'show', 'update']);
+        Route::post('/users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+        Route::post('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+        Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+        Route::middleware('throttle:reports')->group(function () {
+            Route::get('/audit-logs/actions', [AuditLogController::class, 'actions'])->name('audit-logs.actions');
+            Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        });
 
         Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
         Route::post('/imports/products', [ImportController::class, 'storeProducts'])->name('imports.products.store');

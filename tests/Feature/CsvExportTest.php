@@ -5,7 +5,6 @@ use App\Enums\StockMovementType;
 use App\Http\Support\CsvExport;
 use App\Services\StockLedger;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     $this->travelTo('2026-12-10 16:30:00'); // 23.30 WIB
@@ -14,19 +13,6 @@ beforeEach(function () {
     $this->gula = productWithStock(20, ['sku' => 'GULA-1', 'name' => '=HYPERLINK("x")', 'purchase_price' => 10000, 'selling_price' => 16000]);
     $this->member = memberWithBalance(25000);
 });
-
-/**
- * @return list<list<string>>
- */
-function csvRows(TestResponse $response): array
-{
-    $body = $response->streamedContent();
-    expect(str_starts_with($body, "\u{FEFF}"))->toBeTrue();
-
-    $lines = preg_split('/\r?\n/', trim(substr($body, 3))) ?: [];
-
-    return array_map(fn (string $line) => str_getcsv($line, ',', '"', ''), $lines);
-}
 
 it('mengunduh kartu stok sebagai CSV UTF-8 dengan waktu WIB', function () {
     $response = $this->actingAs($this->admin)->get("/api/v1/products/{$this->gula->id}/stock-movements?format=csv")
