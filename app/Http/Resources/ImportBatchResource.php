@@ -24,6 +24,10 @@ class ImportBatchResource extends JsonResource
             'total_rows' => $this->total_rows,
             'valid_rows' => $this->valid_rows,
             'invalid_rows' => $this->invalid_rows,
+            /** Impor saldo awal: total saldo baris valid (rupiah). */
+            'total_amount' => $this->total_amount,
+            /** Impor saldo awal: total kontrol yang diisi saat commit. */
+            'control_total' => $this->control_total,
             'created_by' => $this->created_by,
             'committed_by' => $this->committed_by,
             'committed_at' => $this->committed_at?->toIso8601String(),

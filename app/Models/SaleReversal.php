@@ -17,6 +17,7 @@ use LogicException;
  * @property string $reason
  * @property int $cash_shift_id
  * @property int $cash_refunded
+ * @property int $wallet_refunded
  * @property int $requested_by
  * @property int $authorized_by
  * @property string $idempotency_key
@@ -45,6 +46,7 @@ class SaleReversal extends Model
         return [
             'type' => SaleReversalType::class,
             'cash_refunded' => 'integer',
+            'wallet_refunded' => 'integer',
         ];
     }
 

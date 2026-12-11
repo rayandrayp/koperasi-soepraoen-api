@@ -15,6 +15,8 @@ use LogicException;
  * @property int|null $cash_received
  * @property int|null $change_amount
  * @property string|null $reference
+ * @property int|null $wallet_pay_token_id
+ * @property int|null $pos_bill_id
  * @property Carbon $created_at
  */
 class SalePayment extends Model

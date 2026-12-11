@@ -2,12 +2,16 @@
 
 use App\Enums\Role;
 use App\Enums\StockMovementType;
+use App\Enums\WalletTransactionType;
 use App\Models\CashShift;
+use App\Models\Member;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\CashShiftService;
 use App\Services\StockLedger;
+use App\Services\WalletLedger;
+use App\Services\WalletPinService;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -86,4 +90,24 @@ function postSale(array $payload, ?string $key = null): TestResponse
 function reverseSale(Sale $sale, string $type, array $payload, ?string $key = null): TestResponse
 {
     return test()->withHeader('Idempotency-Key', $key ?? (string) Str::uuid())->postJson("/api/v1/sales/{$sale->id}/{$type}", $payload);
+}
+
+/**
+ * Anggota aktif dengan saldo (lewat ledger) dan PIN saldo.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function memberWithBalance(int $balance, ?string $pin = '135790', array $attributes = []): Member
+{
+    $member = Member::factory()->create($attributes);
+
+    if ($balance > 0) {
+        DB::transaction(fn () => app(WalletLedger::class)->record($member->wallet, WalletTransactionType::Adjustment, $balance, null, 'Saldo uji'));
+    }
+
+    if ($pin !== null) {
+        app(WalletPinService::class)->change($member->wallet->refresh(), $pin, null);
+    }
+
+    return $member->refresh()->load(['wallet', 'user']);
 }

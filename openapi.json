@@ -1515,6 +1515,52 @@
                 }
             }
         },
+        "/imports/opening-balances": {
+            "post": {
+                "operationId": "imports.opening-balances.store",
+                "description": "Kolom wajib: `no_anggota, saldo, tanggal_cutoff`. Satu anggota hanya sekali mendapat saldo awal;\nkoreksi sesudahnya lewat penyesuaian saldo. Commit wajib `control_total` dan ditolak\n`RECONCILIATION_MISMATCH` bila ada baris bermasalah atau total berbeda.",
+                "summary": "Unggah impor saldo awal",
+                "tags": [
+                    "Import"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreImportRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`ImportBatchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ImportBatchResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/imports/{import}": {
             "get": {
                 "operationId": "imports.show",
@@ -1824,7 +1870,7 @@
         "/imports/{import}/commit": {
             "post": {
                 "operationId": "imports.commit",
-                "description": "Menyimpan semua baris valid dalam satu transaksi; baris bermasalah dilewati.\nError: `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409), `IMPORT_STALE` (409, data berubah sejak pratinjau), `IMPORT_EMPTY` (422).",
+                "description": "Menyimpan semua baris valid dalam satu transaksi; baris bermasalah dilewati (kecuali impor saldo awal,\nyang wajib bersih dan cocok dengan `control_total`: `RECONCILIATION_MISMATCH`, 422).\nError: `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409), `IMPORT_STALE` (409, data berubah sejak pratinjau), `IMPORT_EMPTY` (422).",
                 "summary": "Proses impor",
                 "tags": [
                     "Import"
@@ -1840,6 +1886,15 @@
                         }
                     }
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CommitImportRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
                         "description": "`ImportBatchResource`",
@@ -1867,6 +1922,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -2459,6 +2517,788 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/me/wallet": {
+            "get": {
+                "operationId": "me.wallet",
+                "summary": "Saldo saya",
+                "tags": [
+                    "MemberWallet"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`WalletResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/WalletResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/me/wallet/transactions": {
+            "get": {
+                "operationId": "me.wallet.transactions",
+                "summary": "Mutasi saldo saya",
+                "tags": [
+                    "MemberWallet"
+                ],
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/WalletTransactionType"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Tanggal mulai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Tanggal sampai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "-created_at"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `WalletTransactionResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/WalletTransactionResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/me/wallet/pin": {
+            "put": {
+                "operationId": "me.wallet.pin",
+                "description": "PIN 6 digit. Mengganti PIN wajib menyertakan `current_pin` (salah \u2192 `PIN_INVALID`, terkunci \u2192 `PIN_LOCKED`).",
+                "summary": "Buat atau ganti PIN saldo",
+                "tags": [
+                    "MemberWallet"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangePinRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`WalletResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/WalletResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/me/pay-tokens": {
+            "post": {
+                "operationId": "me.pay-tokens.store",
+                "description": "Memverifikasi PIN lalu menerbitkan kode 12 digit (berlaku 60 detik, sekali pakai) untuk dipindai kasir.\nKode aktif lama dibatalkan. Error: `PIN_INVALID`, `PIN_LOCKED` (423), `PIN_NOT_SET`, `WALLET_EMPTY`, `MEMBER_INACTIVE` (403).",
+                "summary": "Tampilkan kode bayar",
+                "tags": [
+                    "MemberWallet"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PinRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`PayTokenResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PayTokenResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/me/pay-tokens/{payToken}": {
+            "get": {
+                "operationId": "me.pay-tokens.show",
+                "description": "Untuk polling: `active` \u2192 `claimed` \u2192 `used` (dengan nomor struk, saldo terpakai, total belanja, sisa saldo) / `cancelled` / `expired`.",
+                "summary": "Status kode bayar saya",
+                "tags": [
+                    "MemberWallet"
+                ],
+                "parameters": [
+                    {
+                        "name": "payToken",
+                        "in": "path",
+                        "required": true,
+                        "description": "The pay token ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PayTokenResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PayTokenResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/me/pos-bills/{code}": {
+            "get": {
+                "operationId": "me.pos-bills.show",
+                "description": "Detail tagihan hasil pindai: nama toko, kasir, nominal, saldo yang akan dipakai, dan sisa yang dibayar di kasir.",
+                "summary": "Lihat QR tagihan kasir",
+                "tags": [
+                    "MemberWallet"
+                ],
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PosBillScanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PosBillScanResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/me/pos-bills/{code}/authorize": {
+            "post": {
+                "operationId": "me.pos-bills.authorize",
+                "description": "Menyetujui tagihan dengan PIN. Saldo baru dipotong saat kasir menyelesaikan penjualan.\nError: `PIN_INVALID`, `PIN_LOCKED`, `POS_BILL_EXPIRED`, `POS_BILL_CLOSED`, `WALLET_EMPTY`, `MEMBER_INACTIVE`.",
+                "summary": "Bayar QR tagihan dengan saldo",
+                "tags": [
+                    "MemberWallet"
+                ],
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PinRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`PosBillScanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PosBillScanResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/pay-tokens/claim": {
+            "post": {
+                "operationId": "pay-tokens.claim",
+                "description": "Butuh shift terbuka. Mengembalikan anggota dan saldo yang akan dipakai = min(saldo, `amount_due`).\nSelesaikan dengan `POST /sales` (pembayaran `wallet` + `pay_token_id`) sebelum `claim_expires_at`.\nError: `PAY_CODE_INVALID`, `PAY_CODE_EXPIRED` (422), `PAY_CODE_USED` (409), `WALLET_EMPTY`, `MEMBER_INACTIVE`, `SHIFT_NOT_OPEN`.",
+                "summary": "Tebus kode bayar",
+                "tags": [
+                    "PayToken"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClaimPayTokenRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`ClaimedPayTokenResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ClaimedPayTokenResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/pay-tokens/{payToken}/cancel": {
+            "post": {
+                "operationId": "pay-tokens.cancel",
+                "description": "Kode menjadi `cancelled` dan saldo tidak berubah.",
+                "summary": "Batalkan tebusan kode bayar",
+                "tags": [
+                    "PayToken"
+                ],
+                "parameters": [
+                    {
+                        "name": "payToken",
+                        "in": "path",
+                        "required": true,
+                        "description": "The pay token ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ClaimedPayTokenResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ClaimedPayTokenResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/pos-bills": {
+            "post": {
+                "operationId": "pos-bills.store",
+                "description": "Butuh shift terbuka. Berlaku 5 menit; tagihan menunggu sebelumnya milik kasir ini dibatalkan.\nPantau dengan `GET /pos-bills/{id}` sampai `authorized`, lalu selesaikan dengan `POST /sales`\n(pembayaran `wallet` + `pos_bill_id`).",
+                "summary": "Buat QR tagihan",
+                "tags": [
+                    "PosBill"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StorePosBillRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`PosBillResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PosBillResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/pos-bills/{posBill}": {
+            "get": {
+                "operationId": "pos-bills.show",
+                "summary": "Status QR tagihan",
+                "tags": [
+                    "PosBill"
+                ],
+                "parameters": [
+                    {
+                        "name": "posBill",
+                        "in": "path",
+                        "required": true,
+                        "description": "The pos bill ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PosBillResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PosBillResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/pos-bills/{posBill}/cancel": {
+            "post": {
+                "operationId": "pos-bills.cancel",
+                "description": "Saldo tidak berubah. Error: `POS_BILL_CLOSED` (409) bila sudah dibayar.",
+                "summary": "Batalkan QR tagihan",
+                "tags": [
+                    "PosBill"
+                ],
+                "parameters": [
+                    {
+                        "name": "posBill",
+                        "in": "path",
+                        "required": true,
+                        "description": "The pos bill ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PosBillResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PosBillResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -4257,6 +5097,7 @@
                                                     "type": "object",
                                                     "required": [
                                                         "cashier",
+                                                        "member",
                                                         "discount",
                                                         "items",
                                                         "payments",
@@ -4380,6 +5221,7 @@
                                                     "type": "object",
                                                     "required": [
                                                         "cashier",
+                                                        "member",
                                                         "discount",
                                                         "items",
                                                         "payments",
@@ -4467,6 +5309,7 @@
                                                     "type": "object",
                                                     "required": [
                                                         "cashier",
+                                                        "member",
                                                         "discount",
                                                         "items",
                                                         "payments",
@@ -5860,6 +6703,436 @@
                 }
             }
         },
+        "/wallets/reconciliation": {
+            "get": {
+                "operationId": "wallets.reconciliation",
+                "description": "Total cache saldo harus sama dengan total ledger (`difference` = 0, `mismatched_wallets` kosong),\ndisertai total mutasi per tipe pada `date`.",
+                "summary": "Rekonsiliasi saldo",
+                "tags": [
+                    "Wallet"
+                ],
+                "parameters": [
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "Hari untuk total mutasi per tipe (Y-m-d, zona waktu toko). Default hari ini.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/members/{member}/wallet": {
+            "get": {
+                "operationId": "members.wallet",
+                "summary": "Saldo anggota",
+                "tags": [
+                    "Wallet"
+                ],
+                "parameters": [
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "description": "The member ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`WalletResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/WalletResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/members/{member}/wallet/transactions": {
+            "get": {
+                "operationId": "members.wallet.transactions",
+                "summary": "Mutasi saldo anggota",
+                "tags": [
+                    "Wallet"
+                ],
+                "parameters": [
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "description": "The member ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/WalletTransactionType"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Tanggal mulai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Tanggal sampai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "-created_at"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `WalletTransactionResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/WalletTransactionResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/members/{member}/wallet/adjustments": {
+            "post": {
+                "operationId": "members.wallet.adjustments",
+                "description": "Menambah (positif) atau mengurangi (negatif) saldo dengan alasan; tercatat di audit log.\nWajib header `Idempotency-Key`; pengulangan mengembalikan mutasi yang sama (200).\nError: `WALLET_INSUFFICIENT` (409) bila saldo menjadi negatif, `IDEMPOTENCY_KEY_REUSED` (422).",
+                "summary": "Penyesuaian saldo",
+                "tags": [
+                    "Wallet"
+                ],
+                "parameters": [
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "description": "The member ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreWalletAdjustmentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/members/{member}/wallet/reset-pin": {
+            "post": {
+                "operationId": "members.wallet.reset-pin",
+                "description": "Mengosongkan PIN dan membuka kunci; anggota membuat PIN baru di aplikasi. Tercatat di audit log.",
+                "summary": "Reset PIN saldo",
+                "tags": [
+                    "Wallet"
+                ],
+                "parameters": [
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "description": "The member ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`WalletResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/WalletResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/work-units": {
             "get": {
                 "operationId": "work-units.index",
@@ -6463,6 +7736,99 @@
                 ],
                 "title": "ChangePasswordRequest"
             },
+            "ChangePinRequest": {
+                "type": "object",
+                "properties": {
+                    "current_pin": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "PIN lama; wajib bila PIN sudah pernah dibuat."
+                    },
+                    "pin": {
+                        "type": "string",
+                        "description": "PIN baru 6 digit, bukan angka sama semua atau berurutan."
+                    },
+                    "pin_confirmation": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "pin",
+                    "pin_confirmation"
+                ],
+                "title": "ChangePinRequest"
+            },
+            "ClaimPayTokenRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Kode bayar 12 digit dari aplikasi anggota."
+                    },
+                    "amount_due": {
+                        "type": "integer",
+                        "description": "Sisa tagihan penjualan yang sedang dibayar (rupiah). Saldo yang dipakai = min(saldo, sisa tagihan).",
+                        "minimum": 1,
+                        "maximum": 1000000000
+                    }
+                },
+                "required": [
+                    "code",
+                    "amount_due"
+                ],
+                "title": "ClaimPayTokenRequest"
+            },
+            "ClaimedPayTokenResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Kirim sebagai `payments[].pay_token_id` saat membuat penjualan."
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PayTokenStatus"
+                    },
+                    "member": {
+                        "type": "object",
+                        "properties": {
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "member_number",
+                            "name"
+                        ]
+                    },
+                    "wallet_amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Saldo yang akan dipakai (rupiah); kirim sebagai `payments[].amount` metode `wallet`."
+                    },
+                    "claim_expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Batas waktu menyelesaikan penjualan dengan kode ini."
+                    }
+                },
+                "required": [
+                    "id",
+                    "status",
+                    "member",
+                    "wallet_amount",
+                    "claim_expires_at"
+                ],
+                "title": "ClaimedPayTokenResource"
+            },
             "CloseShiftRequest": {
                 "type": "object",
                 "properties": {
@@ -6484,6 +7850,21 @@
                     "counted_cash"
                 ],
                 "title": "CloseShiftRequest"
+            },
+            "CommitImportRequest": {
+                "type": "object",
+                "properties": {
+                    "control_total": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Wajib untuk impor saldo awal: total saldo menurut sistem lama (rupiah).",
+                        "minimum": 0,
+                        "maximum": 1000000000000
+                    }
+                },
+                "title": "CommitImportRequest"
             },
             "CountStocktakeRequest": {
                 "type": "object",
@@ -6671,6 +8052,20 @@
                     "invalid_rows": {
                         "type": "integer"
                     },
+                    "total_amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Impor saldo awal: total saldo baris valid (rupiah)."
+                    },
+                    "control_total": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Impor saldo awal: total kontrol yang diisi saat commit."
+                    },
                     "created_by": {
                         "type": "integer"
                     },
@@ -6704,6 +8099,8 @@
                     "total_rows",
                     "valid_rows",
                     "invalid_rows",
+                    "total_amount",
+                    "control_total",
                     "created_by",
                     "committed_by",
                     "committed_at",
@@ -6765,7 +8162,8 @@
                 "type": "string",
                 "enum": [
                     "products",
-                    "members"
+                    "members",
+                    "opening_balances"
                 ],
                 "title": "ImportType"
             },
@@ -6901,6 +8299,235 @@
                     "opening_cash"
                 ],
                 "title": "OpenShiftRequest"
+            },
+            "PayTokenResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Hanya ditampilkan selama kode masih bisa dipindai."
+                    },
+                    "status": {
+                        "description": "`active` \u2192 `claimed` (kasir sedang memproses) \u2192 `used` / `cancelled` / `expired`.",
+                        "$ref": "#/components/schemas/PayTokenStatus"
+                    },
+                    "expires_at": {
+                        "type": "string"
+                    },
+                    "used": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "sale_number": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "sale_total": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ]
+                            },
+                            "wallet_amount": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ]
+                            },
+                            "balance_after": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "sale_number",
+                            "sale_total",
+                            "wallet_amount",
+                            "balance_after"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "code",
+                    "status",
+                    "expires_at",
+                    "used"
+                ],
+                "title": "PayTokenResource"
+            },
+            "PayTokenStatus": {
+                "type": "string",
+                "description": "Status kode bayar. `expired` tidak disimpan oleh job; dihitung saat dibaca (lihat WalletPayToken::effectiveStatus).\n",
+                "enum": [
+                    "active",
+                    "claimed",
+                    "used",
+                    "cancelled",
+                    "expired"
+                ],
+                "title": "PayTokenStatus"
+            },
+            "PinRequest": {
+                "type": "object",
+                "properties": {
+                    "pin": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "pin"
+                ],
+                "title": "PinRequest"
+            },
+            "PosBillResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Kirim sebagai `payments[].pos_bill_id` saat membuat penjualan."
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "Isi QR yang dipindai aplikasi anggota."
+                    },
+                    "amount": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "description": "`waiting` \u2192 `authorized` \u2192 `completed`; cabang `cancelled`, `expired`.",
+                        "$ref": "#/components/schemas/PosBillStatus"
+                    },
+                    "expires_at": {
+                        "type": "string"
+                    },
+                    "member": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "member_number",
+                            "name"
+                        ]
+                    },
+                    "wallet_amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Saldo yang disetujui anggota; kirim sebagai `payments[].amount` metode `wallet`."
+                    },
+                    "remaining_amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Sisa yang harus dibayar dengan metode lain."
+                    },
+                    "authorization_expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "sale_number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "code",
+                    "amount",
+                    "status",
+                    "expires_at",
+                    "member",
+                    "wallet_amount",
+                    "remaining_amount",
+                    "authorization_expires_at",
+                    "sale_number"
+                ],
+                "title": "PosBillResource"
+            },
+            "PosBillScanResource": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "store_name": {
+                        "type": "string"
+                    },
+                    "cashier_name": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PosBillStatus"
+                    },
+                    "expires_at": {
+                        "type": "string"
+                    },
+                    "wallet_amount": {
+                        "description": "Saldo yang akan dipakai = min(saldo, nominal tagihan)."
+                    },
+                    "remaining_amount": {
+                        "description": "Sisa yang dibayar di kasir dengan tunai/QRIS.",
+                        "type": "number"
+                    },
+                    "can_authorize": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "code",
+                    "store_name",
+                    "cashier_name",
+                    "amount",
+                    "status",
+                    "expires_at",
+                    "wallet_amount",
+                    "remaining_amount",
+                    "can_authorize"
+                ],
+                "title": "PosBillScanResource"
+            },
+            "PosBillStatus": {
+                "type": "string",
+                "description": "Status QR tagihan kasir. `expired` dihitung saat dibaca (lihat PosBill::effectiveStatus).\n",
+                "enum": [
+                    "waiting",
+                    "authorized",
+                    "completed",
+                    "cancelled",
+                    "expired"
+                ],
+                "title": "PosBillStatus"
             },
             "PreviewSaleRequest": {
                 "type": "object",
@@ -7285,8 +8912,23 @@
                         "type": "string"
                     },
                     "member": {
-                        "type": "null",
-                        "description": "Anggota (terisi mulai M4 saat bayar dengan saldo/kode bayar)."
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Anggota yang membayar dengan saldo.",
+                        "properties": {
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "member_number",
+                            "name"
+                        ]
                     },
                     "items": {
                         "type": "array",
@@ -7322,8 +8964,7 @@
                         ]
                     },
                     "wallet_balance_after": {
-                        "type": "null",
-                        "description": "Sisa saldo anggota setelah transaksi (terisi mulai M4)."
+                        "description": "Sisa saldo anggota setelah transaksi (bila bayar dengan saldo)."
                     }
                 },
                 "required": [
@@ -7366,6 +9007,29 @@
                     },
                     "cashier": {
                         "$ref": "#/components/schemas/ActorResource"
+                    },
+                    "member": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Anggota yang membayar dengan saldo (terisi dari kode bayar / QR tagihan).",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "member_number",
+                            "name"
+                        ]
                     },
                     "subtotal": {
                         "type": "integer"
@@ -7441,6 +9105,9 @@
                             "cash_refunded": {
                                 "type": "integer"
                             },
+                            "wallet_refunded": {
+                                "type": "integer"
+                            },
                             "cash_shift_id": {
                                 "type": "integer"
                             },
@@ -7458,6 +9125,7 @@
                             "type",
                             "reason",
                             "cash_refunded",
+                            "wallet_refunded",
                             "cash_shift_id",
                             "requested_by",
                             "authorized_by",
@@ -7779,6 +9447,21 @@
                 ],
                 "title": "StoreMemberRequest"
             },
+            "StorePosBillRequest": {
+                "type": "object",
+                "properties": {
+                    "amount": {
+                        "type": "integer",
+                        "description": "Sisa tagihan penjualan yang sedang dibayar (rupiah).",
+                        "minimum": 1,
+                        "maximum": 1000000000
+                    }
+                },
+                "required": [
+                    "amount"
+                ],
+                "title": "StorePosBillRequest"
+            },
             "StoreProductBarcodeRequest": {
                 "type": "object",
                 "properties": {
@@ -7968,9 +9651,10 @@
                             "properties": {
                                 "method": {
                                     "type": "string",
-                                    "description": "Saat ini hanya `cash`; `wallet` dan `qris` menyusul.",
+                                    "description": "`cash` atau `wallet` (paling banyak satu per metode); `qris` menyusul di M5.",
                                     "enum": [
-                                        "cash"
+                                        "cash",
+                                        "wallet"
                                     ]
                                 },
                                 "amount": {
@@ -7981,15 +9665,28 @@
                                 },
                                 "cash_received": {
                                     "type": "integer",
-                                    "description": "Uang tunai yang diterima kasir; kembalian = cash_received \u2212 amount.",
+                                    "description": "Tunai: uang yang diterima kasir; kembalian = cash_received \u2212 amount.",
                                     "minimum": 1,
                                     "maximum": 1000000000
+                                },
+                                "pay_token_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "Saldo: ID kode bayar yang sudah ditebus (`POST /pay-tokens/claim`). Isi salah satu dengan `pos_bill_id`."
+                                },
+                                "pos_bill_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "Saldo: ID QR tagihan yang sudah disetujui anggota."
                                 }
                             },
                             "required": [
                                 "method",
-                                "amount",
-                                "cash_received"
+                                "amount"
                             ]
                         },
                         "maxItems": 3,
@@ -8053,6 +9750,27 @@
                     }
                 },
                 "title": "StoreStocktakeRequest"
+            },
+            "StoreWalletAdjustmentRequest": {
+                "type": "object",
+                "properties": {
+                    "amount": {
+                        "type": "integer",
+                        "description": "Positif menambah, negatif mengurangi saldo (rupiah). Saldo tidak boleh menjadi negatif.",
+                        "minimum": -1000000000,
+                        "maximum": 1000000000
+                    },
+                    "reason": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "amount",
+                    "reason"
+                ],
+                "title": "StoreWalletAdjustmentRequest"
             },
             "SupplierRequest": {
                 "type": "object",
@@ -8402,6 +10120,141 @@
                     "reason"
                 ],
                 "title": "VoidPurchaseRequest"
+            },
+            "WalletResource": {
+                "type": "object",
+                "properties": {
+                    "member": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "status": {
+                                "$ref": "#/components/schemas/MemberStatus"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "member_number",
+                            "name",
+                            "status"
+                        ]
+                    },
+                    "balance": {
+                        "type": "integer",
+                        "description": "Saldo dalam rupiah. Hanya untuk belanja; tidak dapat ditarik tunai."
+                    },
+                    "pin": {
+                        "type": "object",
+                        "properties": {
+                            "is_set": {
+                                "type": "boolean"
+                            },
+                            "is_locked": {
+                                "type": "boolean"
+                            },
+                            "locked_until": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "is_set",
+                            "is_locked",
+                            "locked_until"
+                        ]
+                    }
+                },
+                "required": [
+                    "member",
+                    "balance",
+                    "pin"
+                ],
+                "title": "WalletResource"
+            },
+            "WalletTransactionResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "description": "`opening_balance`, `topup_salary`, `purchase`, `refund`, atau `adjustment`.",
+                        "$ref": "#/components/schemas/WalletTransactionType"
+                    },
+                    "amount": {
+                        "type": "integer",
+                        "description": "Positif = saldo bertambah, negatif = berkurang (rupiah)."
+                    },
+                    "balance_after": {
+                        "type": "integer"
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "reference": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "type": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "`sale`, `sale_reversal`, atau `import_batch`."
+                            },
+                            "id": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "id"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "type",
+                    "amount",
+                    "balance_after",
+                    "description",
+                    "reference",
+                    "created_at"
+                ],
+                "title": "WalletTransactionResource"
+            },
+            "WalletTransactionType": {
+                "type": "string",
+                "description": "Tipe mutasi saldo (docs/spec.md 7.5). Saldo hanya bertambah lewat opening_balance, topup_salary, refund, dan adjustment admin; hanya berkurang lewat purchase dan adjustment admin. Tidak ada top-up tunai/online dan tidak ada penarikan.\n",
+                "enum": [
+                    "opening_balance",
+                    "topup_salary",
+                    "purchase",
+                    "refund",
+                    "adjustment"
+                ],
+                "title": "WalletTransactionType"
             },
             "WorkUnitRequest": {
                 "type": "object",

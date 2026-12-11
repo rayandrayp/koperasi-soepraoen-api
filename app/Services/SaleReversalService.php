@@ -7,12 +7,14 @@ use App\Enums\PaymentMethod;
 use App\Enums\SaleReversalType;
 use App\Enums\SaleStatus;
 use App\Enums\StockMovementType;
+use App\Enums\WalletTransactionType;
 use App\Exceptions\BusinessException;
 use App\Models\CashShift;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SaleReversal;
 use App\Models\User;
+use App\Models\Wallet;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,6 +28,7 @@ class SaleReversalService
         private readonly CashShiftService $shifts,
         private readonly SupervisorAuthorizer $supervisor,
         private readonly StockLedger $ledger,
+        private readonly WalletLedger $wallets,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -71,6 +74,7 @@ class SaleReversalService
             }
 
             $cashRefunded = (int) $locked->payments()->where('method', PaymentMethod::Cash->value)->sum('amount');
+            $walletRefunded = (int) $locked->payments()->where('method', PaymentMethod::Wallet->value)->sum('amount');
 
             $reversal = SaleReversal::create([
                 'sale_id' => $locked->id,
@@ -78,10 +82,19 @@ class SaleReversalService
                 'reason' => $reason,
                 'cash_shift_id' => $shift->id,
                 'cash_refunded' => $cashRefunded,
+                'wallet_refunded' => $walletRefunded,
                 'requested_by' => $requester->id,
                 'authorized_by' => $authorizer->id,
                 'idempotency_key' => $idempotencyKey,
             ]);
+
+            // Saldo dikembalikan lewat refund (juga bila anggota kini nonaktif: saldo tidak boleh hilang).
+            if ($walletRefunded > 0 && $locked->member_id !== null) {
+                /** @var Wallet $wallet */
+                $wallet = Wallet::query()->where('member_id', $locked->member_id)->firstOrFail();
+                $label = $type === SaleReversalType::Void ? 'void' : 'retur';
+                $this->wallets->record($wallet, WalletTransactionType::Refund, $walletRefunded, $reversal, "Pengembalian {$locked->number} ({$label})");
+            }
 
             // Urutan id produk sama dengan penjualan agar penguncian tidak saling menunggu.
             $items = $locked->items()->reorder('product_id')->with('product')->get();
@@ -103,6 +116,7 @@ class SaleReversalService
                 'total' => $locked->total,
                 'cash_refunded' => $cashRefunded,
                 'cash_shift_id' => $shift->id,
+                'wallet_refunded' => $walletRefunded,
                 'reason' => $reason,
                 'authorized_by' => $authorizer->id,
             ]);

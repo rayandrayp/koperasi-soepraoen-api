@@ -126,7 +126,32 @@ Keputusan tambahan saat implementasi:
 - **Penguncian:** setiap penulisan yang memengaruhi kas shift mengunci baris shift lebih dulu, lalu penjualan, lalu produk berurutan id. Satu shift terbuka per pengguna dijaga kolom unik `open_user_id` (kolom terhitung).
 - **Shift yang sudah ditutup** tidak bisa diubah (dijaga model dan CHECK). Penjualan, item, pembayaran, dan pembalikan tidak bisa diubah atau dihapus; satu-satunya perubahan penjualan adalah status `completed` → `voided`/`returned`.
 
+## Milestone 4 — saldo anggota (disetujui pemilik proyek, 2026-12-11)
+
+- **Saldo hanya untuk belanja.** Tidak ada top-up tunai, top-up online, atau penarikan. Saldo bertambah hanya lewat saldo awal (impor), top-up potong gaji (`topup_salary`, endpoint menyusul di M7), refund void/retur, dan penyesuaian admin.
+- **Saldo = jumlah `wallet_transactions`.** `wallets.balance` hanya cache yang diperbarui dalam transaksi yang sama oleh `WalletLedger`, dan tidak boleh negatif (dijaga kode dan CHECK). Mutasi tidak pernah diubah atau dihapus. `php artisan wallet:check` dan `GET /wallets/reconciliation` membandingkan keduanya.
+- **Setiap anggota punya satu dompet,** dibuat otomatis saat anggota dibuat (migrasi mengisi dompet untuk anggota lama).
+- **PIN 6 digit,** disimpan sebagai hash. PIN lemah ditolak (semua digit sama, atau berurutan naik/turun). PIN pertama dibuat tanpa PIN lama; mengganti PIN wajib PIN lama.
+- **5 kali PIN salah mengunci dompet 15 menit** (`WALLET_PIN_LOCK_MINUTES`), tercatat di audit (`wallet.pin_locked`). Selama terkunci, PIN benar pun ditolak (`PIN_LOCKED`, 423). Hitungan salah direset setelah PIN benar. Admin bisa mereset PIN (`wallet.pin_reset`): PIN dikosongkan dan kunci dibuka.
+- **Kasir tidak pernah memasukkan atau memverifikasi PIN anggota.** PIN diverifikasi di aplikasi anggota saat menampilkan kode bayar atau menyetujui QR tagihan.
+- **Kode bayar:** 12 digit acak (`random_int`), berlaku 60 detik (`WALLET_PAY_TOKEN_TTL_SECONDS`), sekali pakai, unik selamanya. Membuat kode baru membatalkan kode aktif lama. Saat ditebus kasir, kode berstatus `claimed` selama 5 menit (`WALLET_CLAIM_TTL_SECONDS`) dan hanya bisa dipakai kasir dan shift itu. Kasir bisa membatalkan tebusan; saldo tidak berubah.
+- **QR tagihan:** dibuat kasir dengan nominal, berlaku 5 menit (`WALLET_POS_BILL_TTL_SECONDS`). Tagihan menunggu sebelumnya milik kasir yang sama dibatalkan. Anggota memindai, melihat nama toko, kasir, nominal, dan saldo yang akan dipakai, lalu menyetujui dengan PIN. Persetujuan berlaku 5 menit.
+- **Saldo dipotong hanya saat penjualan dibuat** (`POST /sales`), dalam transaksi yang sama dengan stok dan pembayaran. Saldo yang dipakai = min(saldo, tagihan) saat ditebus/disetujui. Nominal dari kasir (`amount_due`, nominal QR) hanya membatasi pemakaian saldo; penjualan tetap menghitung total di server, memeriksa jumlah pembayaran = total, nominal saldo = nominal yang ditebus/disetujui, dan saldo diperiksa ulang di bawah kunci. Bila saldo berkurang sebelum finalisasi, penjualan gagal `WALLET_INSUFFICIENT` (409) tanpa efek apa pun.
+- **Maksimal satu pembayaran saldo per penjualan,** dengan tepat satu `pay_token_id` atau `pos_bill_id`. Sisanya dibayar tunai. Penjualan mencatat `member_id` anggota pemilik saldo.
+- **Void/retur mengembalikan saldo** lewat mutasi `refund` (referensi `sale_reversal`); jumlahnya dicatat di `sale_reversals.wallet_refunded`. Refund tetap masuk walau anggota kini nonaktif.
+- **Anggota nonaktif tidak bisa memakai saldo** (`MEMBER_INACTIVE`, 403). Aturan saldo anggota yang keluar (keputusan terbuka #8) belum diputuskan.
+- **Kedaluwarsa dihitung saat dibaca** (`effectiveStatus()`), tanpa cron.
+- **Penyesuaian admin:** positif atau negatif, wajib alasan (5–255 karakter) dan `Idempotency-Key`, tidak boleh membuat saldo negatif, tercatat di audit (`wallet.adjusted`, saldo lama dan baru).
+- **Impor saldo awal:** kolom `no_anggota`, `saldo`, `tanggal_cutoff`. Commit wajib `control_total` dan ditolak `RECONCILIATION_MISMATCH` (422) bila ada satu saja baris bermasalah atau total berbeda (tidak ada commit sebagian). Satu anggota hanya sekali mendapat saldo awal (dijaga juga oleh indeks unik); saldo 0 dilewati. Koreksi sesudahnya lewat penyesuaian.
+- **Rate limit:** endpoint yang memakai PIN 10 per menit per pengguna; tebus kode dan buat QR tagihan 30 per menit per pengguna.
+- **Penguncian penjualan:** shift → kode bayar / QR tagihan → dompet → produk (urut id). Void/retur: shift → penjualan → dompet → produk.
+
+Keputusan tambahan saat implementasi:
+- **Kode bayar dan QR tagihan bukan referensi mutasi saldo;** mutasi `purchase` merujuk ke penjualan, dan `sale_payments` menyimpan `wallet_pay_token_id` atau `pos_bill_id`.
+- **Kode QR tagihan** adalah 32 karakter heksadesimal acak; anggota mengaksesnya lewat `/me/pos-bills/{code}`. Tagihan yang sudah disetujui anggota lain tidak terlihat (404).
+
 ## Belum diputuskan / diketahui terbuka
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.
 - **Sesi anggota nonaktif** hanya dicabut bila `SESSION_DRIVER=database`. Pilihan driver sesi produksi perlu diputuskan.
 - **Error bisnis per endpoint** (mis. `INVALID_CREDENTIALS`) ditulis di deskripsi endpoint di `openapi.json`, belum sebagai respons terstruktur, karena Scramble tidak dapat membaca status dinamis `BusinessException`.
+- **Saldo anggota yang keluar** (keputusan terbuka #8): belum ada aturan pencairan atau pemindahan; saldo tetap tercatat dan tidak bisa dipakai selama anggota nonaktif.
