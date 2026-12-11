@@ -20,6 +20,7 @@ use App\Http\Controllers\ProductPhotoController;
 use App\Http\Controllers\ProductStockController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\QrisPaymentController;
+use App\Http\Controllers\SalaryTopupController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StocktakeController;
 use App\Http\Controllers\SupplierController;
@@ -137,6 +138,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/members/{member}/wallet/transactions', [WalletController::class, 'transactions'])->name('members.wallet.transactions');
         Route::post('/members/{member}/wallet/adjustments', [WalletController::class, 'adjust'])->name('members.wallet.adjustments');
         Route::post('/members/{member}/wallet/reset-pin', [WalletController::class, 'resetPin'])->name('members.wallet.reset-pin');
+
+        // Top-up saldo potong gaji (admin).
+        Route::get('/salary-topups/periods', [SalaryTopupController::class, 'periods'])->name('salary-topups.periods');
+        Route::get('/salary-topups', [SalaryTopupController::class, 'index'])->name('salary-topups.index');
+        Route::post('/salary-topups', [SalaryTopupController::class, 'store'])->name('salary-topups.store');
+        Route::get('/salary-topups/{salaryTopup}', [SalaryTopupController::class, 'show'])->name('salary-topups.show');
+        Route::get('/salary-topups/{salaryTopup}/items', [SalaryTopupController::class, 'items'])->name('salary-topups.items');
+        Route::get('/salary-topups/{salaryTopup}/invalid-items.csv', [SalaryTopupController::class, 'invalidItems'])->name('salary-topups.invalid-items');
+        Route::post('/salary-topups/{salaryTopup}/confirm', [SalaryTopupController::class, 'confirm'])->name('salary-topups.confirm');
+        Route::post('/salary-topups/{salaryTopup}/cancel', [SalaryTopupController::class, 'cancel'])->name('salary-topups.cancel');
 
         Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
         Route::post('/imports/products', [ImportController::class, 'storeProducts'])->name('imports.products.store');

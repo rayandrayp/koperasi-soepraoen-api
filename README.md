@@ -168,6 +168,16 @@ php artisan wallet:check
 | `WALLET_POS_BILL_TTL_SECONDS` | 300 | Masa berlaku QR tagihan |
 | `WALLET_CLAIM_TTL_SECONDS` | 300 | Batas waktu menyelesaikan penjualan setelah kode ditebus / tagihan disetujui |
 
+## Top-up potong gaji
+
+Satu-satunya cara saldo bertambah dari luar adalah potong gaji bulanan. Admin menjalankan:
+
+1. Pilih periode (`GET /api/v1/salary-topups/periods`), lalu unggah CSV dari keuangan ke `POST /api/v1/salary-topups`. Kolom CSV: `periode, no_anggota, nama, unit_kerja, nominal_potong`.
+2. Periksa rekonsiliasi (`GET /api/v1/salary-topups/{id}`) dan baris bermasalah (`.../items?is_valid=0` atau unduh `.../invalid-items.csv`). Baris bermasalah tidak diproses.
+3. Konfirmasi dengan `{ funds_received }` dan header `Idempotency-Key`. Saldo baru bertambah di langkah ini.
+
+Ditolak bila dana diterima < total kredit. Setelah dikonfirmasi, periode terkunci. Anggota yang terlewat dimasukkan lewat batch susulan dengan `label`. Satu anggota hanya sekali dikredit per periode. Koreksi setelah konfirmasi lewat penyesuaian saldo.
+
 ## QRIS (payment gateway)
 
 QRIS dibayar lebih dulu, baru penjualan dibuat:
