@@ -111,7 +111,10 @@ it('hanya admin yang mengelola saldo anggota', function () {
 });
 
 it('tidak menyediakan jalur top-up tunai/online atau penarikan saldo', function () {
-    $uris = collect(Route::getRoutes()->getRoutes())->map(fn ($route) => $route->uri())->all();
+    // Satu-satunya jalur top-up: potong gaji bulanan oleh admin.
+    $uris = collect(Route::getRoutes()->getRoutes())->map(fn ($route) => $route->uri())
+        ->reject(fn (string $uri) => str_starts_with($uri, 'api/v1/salary-topups'))
+        ->all();
 
     foreach ($uris as $uri) {
         expect($uri)->not->toMatch('/top-?up|withdraw|cash-?out|tarik|cairkan|deposit/i');
@@ -130,4 +133,13 @@ it('tidak menyediakan jalur top-up tunai/online atau penarikan saldo', function 
         ->all();
 
     expect($writers)->toBe(['WalletLedger.php']);
+
+    $topupWriters = collect(iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path(), FilesystemIterator::SKIP_DOTS))))
+        ->map(fn (SplFileInfo $file) => $file->getPathname())
+        ->filter(fn (string $file) => str_ends_with($file, '.php') && str_contains((string) file_get_contents($file), 'WalletTransactionType::TopupSalary'))
+        ->map(fn (string $file) => basename($file))
+        ->values()
+        ->all();
+
+    expect($topupWriters)->toBe(['SalaryTopupService.php']);
 });

@@ -128,7 +128,7 @@ Keputusan tambahan saat implementasi:
 
 ## Milestone 4 — saldo anggota (disetujui pemilik proyek, 2026-12-11)
 
-- **Saldo hanya untuk belanja.** Tidak ada top-up tunai, top-up online, atau penarikan. Saldo bertambah hanya lewat saldo awal (impor), top-up potong gaji (`topup_salary`, endpoint menyusul di M7), refund void/retur, dan penyesuaian admin.
+- **Saldo hanya untuk belanja.** Tidak ada top-up tunai, top-up online, atau penarikan. Saldo bertambah hanya lewat saldo awal (impor), top-up potong gaji (`topup_salary`, M7), refund void/retur, dan penyesuaian admin.
 - **Saldo = jumlah `wallet_transactions`.** `wallets.balance` hanya cache yang diperbarui dalam transaksi yang sama oleh `WalletLedger`, dan tidak boleh negatif (dijaga kode dan CHECK). Mutasi tidak pernah diubah atau dihapus. `php artisan wallet:check` dan `GET /wallets/reconciliation` membandingkan keduanya.
 - **Setiap anggota punya satu dompet,** dibuat otomatis saat anggota dibuat (migrasi mengisi dompet untuk anggota lama).
 - **PIN 6 digit,** disimpan sebagai hash. PIN lemah ditolak (semua digit sama, atau berurutan naik/turun). PIN pertama dibuat tanpa PIN lama; mengganti PIN wajib PIN lama.
@@ -224,6 +224,34 @@ Keputusan tambahan saat implementasi:
 - **Rate limit checkout** 20 per menit per pengguna. Satu pesanan maksimal 50 baris dan 999 per item.
 - **Mutasi saldo pesanan** merujuk ke pesanan (`reference_type = order`). Struk penjualan pesanan menampilkan sisa saldo dari mutasi tersebut.
 - **Kategori katalog** hanya kategori aktif yang punya produk online aktif. Katalog tidak menampilkan harga beli dan stok fisik.
+
+## Milestone 7 — top-up potong gaji (disetujui pemilik proyek, 2026-12-11)
+
+- **Tabel khusus** `salary_topup_batches` dan `salary_topup_items`, terpisah dari `import_batches`, karena batch top-up punya periode, label, dan dana diterima. Pembaca CSV (`CsvReader`) dipakai ulang.
+- **Periode dikunci di database.** Kolom generated `main_confirmed_period` berindeks unik: satu periode hanya punya satu batch utama terkonfirmasi, termasuk saat dua konfirmasi berjalan bersamaan.
+- **Batch susulan:**
+  - wajib berlabel;
+  - hanya boleh setelah batch utama periode itu dikonfirmasi;
+  - anggota yang sudah dikredit di periode itu ditandai bermasalah.
+  - Indeks unik (`credited_period`, `member_id`) menjamin satu anggota hanya sekali dikredit per periode.
+- **Peringatan, bukan baris bermasalah:** nama atau unit kerja di berkas berbeda dengan data anggota, dan nominal berbeda dengan `salary_deduction_amount`. Kunci pencocokan adalah nomor anggota.
+- **Batas nominal per baris Rp 10.000.000.**
+- **Satu draft aktif per periode dan jenis batch** (utama/susulan). Mengunggah ulang membatalkan draft lama.
+- **Kelebihan dana** (dana diterima > total kredit) diperbolehkan; selisihnya ditampilkan (`surplus`) dan dicatat di audit. Dana kurang ditolak `RECONCILIATION_MISMATCH`.
+
+Keputusan tambahan saat implementasi:
+- **Baris bermasalah tidak diproses** (sesuai spec), berbeda dengan impor saldo awal yang wajib bersih. Batch tanpa baris valid ditolak `IMPORT_EMPTY`.
+- **Konfirmasi memvalidasi ulang** baris valid. Bila anggota dinonaktifkan atau sudah dikredit batch lain sejak unggah, konfirmasi ditolak `IMPORT_STALE` dan tidak ada yang dikredit.
+- **Idempotensi konfirmasi:**
+  - key dan dana sama → batch yang sama (200, `Idempotent-Replayed: true`);
+  - key sama dengan dana berbeda → `IDEMPOTENCY_KEY_REUSED`;
+  - batch yang sudah dikonfirmasi dengan key lain → `IMPORT_ALREADY_COMMITTED`.
+- **Konfirmasi mengubah status batch lebih dulu**, baru mengkredit saldo. Konfirmasi batch utama kedua untuk periode yang sama tertahan di indeks unik dan gagal `PERIOD_ALREADY_CONFIRMED` tanpa menyentuh saldo.
+- **Batch terkonfirmasi tidak bisa dibatalkan;** koreksi lewat penyesuaian saldo admin.
+- **Format periode di CSV:** `2026-12`, `12/2026`, atau `12-2026`.
+- **Keterangan mutasi** "Top-up potong gaji Desember 2026", ditambah label untuk batch susulan. Mutasi merujuk ke batch (`reference_type = salary_topup_batch`).
+- **Periode yang bisa dipilih** dihitung dari bulan berjalan di zona waktu toko: 2 bulan lalu s.d. bulan depan.
+- **Test "tidak ada jalur top-up lain"** kini mengecualikan route `/salary-topups` dan memeriksa bahwa `topup_salary` hanya ditulis oleh `SalaryTopupService`.
 
 ## Belum diputuskan / diketahui terbuka
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.

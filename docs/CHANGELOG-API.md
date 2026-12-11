@@ -2,6 +2,22 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.7.0 — 2026-12-11 (Milestone 7)
+
+Ditambahkan (khusus admin):
+- `GET /salary-topups/periods` — periode yang bisa dipilih (2 bulan lalu s.d. bulan depan) dengan status `open`/`draft`/`locked` dan total yang sudah dikredit.
+- `GET /salary-topups` (filter `period`, `status`) dan `POST /salary-topups` (201; multipart `period`, `label?`, `file`).
+  - CSV: `periode, no_anggota, nama, unit_kerja, nominal_potong`.
+- `GET /salary-topups/{id}` — `reconciliation { total_rows, valid_rows, invalid_rows, total_credit, total_invalid_amount, funds_received, surplus }`.
+- `GET /salary-topups/{id}/items` (filter `is_valid`, `has_warnings`) — `errors[]` dan `warnings[]` per baris.
+- `GET /salary-topups/{id}/invalid-items.csv`.
+- `POST /salary-topups/{id}/confirm` — header `Idempotency-Key`; `{ funds_received }`.
+  - Error: `RECONCILIATION_MISMATCH`, `PERIOD_ALREADY_CONFIRMED`, `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED`, `IMPORT_STALE`, `IMPORT_EMPTY`.
+- `POST /salary-topups/{id}/cancel` — hanya draft.
+
+Diubah:
+- Mutasi saldo bertipe `topup_salary` kini muncul dengan `reference_type = salary_topup_batch`.
+
 ## 0.6.0 — 2026-12-11 (Milestone 6)
 
 Ditambahkan:

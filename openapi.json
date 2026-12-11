@@ -6237,6 +6237,770 @@
                 }
             }
         },
+        "/salary-topups/periods": {
+            "get": {
+                "operationId": "salary-topups.periods",
+                "description": "Periode yang bisa dipilih (2 bulan lalu s.d. bulan depan) dan statusnya: `locked` bila batch utama sudah\ndikonfirmasi (hanya batch susulan berlabel yang bisa diunggah), `draft` bila ada draft, atau `open`.",
+                "summary": "Periode top-up",
+                "tags": [
+                    "SalaryTopup"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/salary-topups": {
+            "get": {
+                "operationId": "salary-topups.index",
+                "summary": "Riwayat batch top-up",
+                "tags": [
+                    "SalaryTopup"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "description": "Periode `YYYY-MM`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SalaryTopupStatus"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "period",
+                                "-created_at",
+                                "-period"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `SalaryTopupBatchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SalaryTopupBatchResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "salary-topups.store",
+                "description": "Membuat batch `draft` yang sudah divalidasi per baris; saldo belum berubah. Unggah ulang untuk periode\ndan jenis yang sama membatalkan draft lama. Baris bermasalah: nomor anggota tidak dikenal, nominal tidak\nvalid, nomor ganda, anggota nonaktif, periode berbeda, atau anggota sudah dikredit periode ini.\nError: `PERIOD_ALREADY_CONFIRMED` (409) bila batch utama periode ini sudah dikonfirmasi (pakai `label`\nuntuk batch susulan).",
+                "summary": "Unggah batch top-up",
+                "tags": [
+                    "SalaryTopup"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreSalaryTopupRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`SalaryTopupBatchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SalaryTopupBatchResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "created_by",
+                                                        "confirmed_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/salary-topups/{salaryTopup}": {
+            "get": {
+                "operationId": "salary-topups.show",
+                "summary": "Rekonsiliasi batch top-up",
+                "tags": [
+                    "SalaryTopup"
+                ],
+                "parameters": [
+                    {
+                        "name": "salaryTopup",
+                        "in": "path",
+                        "required": true,
+                        "description": "The salary topup ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SalaryTopupBatchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SalaryTopupBatchResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "created_by",
+                                                        "confirmed_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/salary-topups/{salaryTopup}/items": {
+            "get": {
+                "operationId": "salary-topups.items",
+                "summary": "Baris batch top-up",
+                "tags": [
+                    "SalaryTopup"
+                ],
+                "parameters": [
+                    {
+                        "name": "salaryTopup",
+                        "in": "path",
+                        "required": true,
+                        "description": "The salary topup ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "is_valid",
+                        "in": "query",
+                        "description": "`true` hanya baris valid, `false` hanya baris bermasalah.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "has_warnings",
+                        "in": "query",
+                        "description": "`true` hanya baris yang punya peringatan.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "row_number",
+                                "amount",
+                                "-row_number",
+                                "-amount"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `SalaryTopupItemResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SalaryTopupItemResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/salary-topups/{salaryTopup}/invalid-items.csv": {
+            "get": {
+                "operationId": "salary-topups.invalid-items",
+                "summary": "Unduh baris bermasalah (CSV)",
+                "tags": [
+                    "SalaryTopup"
+                ],
+                "parameters": [
+                    {
+                        "name": "salaryTopup",
+                        "in": "path",
+                        "required": true,
+                        "description": "The salary topup ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/salary-topups/{salaryTopup}/confirm": {
+            "post": {
+                "operationId": "salary-topups.confirm",
+                "description": "Wajib header `Idempotency-Key`. Mengkredit saldo setiap baris valid (`topup_salary`); baris bermasalah tidak\ndiproses. Pengulangan dengan key dan dana sama mengembalikan batch yang sama (200, `Idempotent-Replayed: true`).\nError: `RECONCILIATION_MISMATCH` (422, dana diterima < total kredit), `PERIOD_ALREADY_CONFIRMED` (409),\n`IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409), `IMPORT_STALE` (409, data anggota berubah sejak unggah),\n`IMPORT_EMPTY` (422).",
+                "summary": "Konfirmasi batch top-up",
+                "tags": [
+                    "SalaryTopup"
+                ],
+                "parameters": [
+                    {
+                        "name": "salaryTopup",
+                        "in": "path",
+                        "required": true,
+                        "description": "The salary topup ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConfirmSalaryTopupRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SalaryTopupBatchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SalaryTopupBatchResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "created_by",
+                                                        "confirmed_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/salary-topups/{salaryTopup}/cancel": {
+            "post": {
+                "operationId": "salary-topups.cancel",
+                "description": "Hanya batch `draft`. Batch yang sudah dikonfirmasi tidak dapat dibatalkan; koreksi lewat penyesuaian saldo.",
+                "summary": "Batalkan batch top-up",
+                "tags": [
+                    "SalaryTopup"
+                ],
+                "parameters": [
+                    {
+                        "name": "salaryTopup",
+                        "in": "path",
+                        "required": true,
+                        "description": "The salary topup ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SalaryTopupBatchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SalaryTopupBatchResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "created_by",
+                                                        "confirmed_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/sales/preview": {
             "post": {
                 "operationId": "sales.preview",
@@ -9563,6 +10327,21 @@
                 ],
                 "title": "CompleteOrderRequest"
             },
+            "ConfirmSalaryTopupRequest": {
+                "type": "object",
+                "properties": {
+                    "funds_received": {
+                        "type": "integer",
+                        "description": "Dana yang diterima koperasi dari instansi untuk batch ini (rupiah). Harus \u2265 `total_credit`.",
+                        "minimum": 0,
+                        "maximum": 100000000000
+                    }
+                },
+                "required": [
+                    "funds_received"
+                ],
+                "title": "ConfirmSalaryTopupRequest"
+            },
             "CountStocktakeRequest": {
                 "type": "object",
                 "properties": {
@@ -10888,6 +11667,213 @@
                 ],
                 "title": "ReverseSaleRequest"
             },
+            "SalaryTopupBatchResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "period": {
+                        "type": "string",
+                        "description": "Periode `YYYY-MM`."
+                    },
+                    "period_name": {
+                        "type": "string",
+                        "description": "Nama periode, mis. `Desember 2026`."
+                    },
+                    "label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Kosong untuk batch utama; terisi untuk batch susulan."
+                    },
+                    "status": {
+                        "description": "`draft` \u2192 `confirmed`, atau `cancelled`.",
+                        "$ref": "#/components/schemas/SalaryTopupStatus"
+                    },
+                    "original_filename": {
+                        "type": "string"
+                    },
+                    "reconciliation": {
+                        "type": "object",
+                        "properties": {
+                            "total_rows": {
+                                "type": "integer"
+                            },
+                            "valid_rows": {
+                                "type": "integer"
+                            },
+                            "invalid_rows": {
+                                "type": "integer"
+                            },
+                            "total_credit": {
+                                "type": "integer",
+                                "description": "Total saldo yang akan/telah dikredit (baris valid)."
+                            },
+                            "total_invalid_amount": {
+                                "type": "integer",
+                                "description": "Total nominal baris bermasalah (yang terbaca sebagai angka)."
+                            },
+                            "funds_received": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Dana diterima dari instansi; diisi saat konfirmasi."
+                            },
+                            "surplus": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Kelebihan dana = dana diterima \u2212 total kredit."
+                            }
+                        },
+                        "required": [
+                            "total_rows",
+                            "valid_rows",
+                            "invalid_rows",
+                            "total_credit",
+                            "total_invalid_amount",
+                            "funds_received",
+                            "surplus"
+                        ]
+                    },
+                    "created_by": {
+                        "$ref": "#/components/schemas/ActorResource"
+                    },
+                    "confirmed_by": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ActorResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "confirmed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cancelled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "period",
+                    "period_name",
+                    "label",
+                    "status",
+                    "original_filename",
+                    "reconciliation",
+                    "confirmed_at",
+                    "cancelled_at",
+                    "created_at"
+                ],
+                "title": "SalaryTopupBatchResource"
+            },
+            "SalaryTopupItemResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "row_number": {
+                        "type": "integer",
+                        "description": "Nomor baris di berkas (baris judul = 1)."
+                    },
+                    "raw": {
+                        "type": "object",
+                        "description": "Nilai asli per kolom. @var array<string, string>",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "member": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "member_number",
+                            "name"
+                        ]
+                    },
+                    "amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "is_valid": {
+                        "type": "boolean"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "description": "Alasan baris bermasalah; baris ini tidak dikredit.",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "warnings": {
+                        "type": "array",
+                        "description": "Perbedaan yang tidak menghalangi kredit (nama, unit kerja, nominal bulanan).",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "wallet_transaction_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Mutasi saldo yang dibuat saat konfirmasi."
+                    }
+                },
+                "required": [
+                    "id",
+                    "row_number",
+                    "raw",
+                    "amount",
+                    "is_valid",
+                    "errors",
+                    "warnings",
+                    "wallet_transaction_id"
+                ],
+                "title": "SalaryTopupItemResource"
+            },
+            "SalaryTopupStatus": {
+                "type": "string",
+                "enum": [
+                    "draft",
+                    "confirmed",
+                    "cancelled"
+                ],
+                "title": "SalaryTopupStatus"
+            },
             "SalePreviewResource": {
                 "type": "object",
                 "properties": {
@@ -11728,6 +12714,41 @@
                     "amount"
                 ],
                 "title": "StoreQrisPaymentRequest"
+            },
+            "StoreSalaryTopupRequest": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string",
+                        "description": "Periode `YYYY-MM`: 2 bulan lalu s.d. bulan depan (lihat `GET /salary-topups/periods`).",
+                        "enum": [
+                            "2026-10",
+                            "2026-11",
+                            "2026-12",
+                            "2027-01"
+                        ]
+                    },
+                    "label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Kosong untuk batch utama. Wajib untuk batch susulan (setelah batch utama periode itu dikonfirmasi), mis. `Susulan Unit Logistik`.",
+                        "minLength": 3,
+                        "maxLength": 100
+                    },
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "CSV dari bagian keuangan: `periode, no_anggota, nama, unit_kerja, nominal_potong` (koma atau titik koma, UTF-8), maksimal 2 MB dan 5.000 baris."
+                    }
+                },
+                "required": [
+                    "period",
+                    "file"
+                ],
+                "title": "StoreSalaryTopupRequest"
             },
             "StoreSaleRequest": {
                 "type": "object",

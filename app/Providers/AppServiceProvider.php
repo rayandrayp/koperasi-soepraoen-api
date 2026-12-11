@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\ImportBatch;
 use App\Models\Order;
 use App\Models\Purchase;
+use App\Models\SalaryTopupBatch;
 use App\Models\Sale;
 use App\Models\SaleReversal;
 use App\Models\StockAdjustment;
@@ -63,7 +64,7 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($model, MasterDataPolicy::class);
         }
 
-        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class] as $model) {
+        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class] as $model) {
             Gate::policy($model, AdminOnlyPolicy::class);
         }
 
@@ -72,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
             'import_batch' => ImportBatch::class,
             'order' => Order::class,
             'purchase' => Purchase::class,
+            'salary_topup_batch' => SalaryTopupBatch::class,
             'sale' => Sale::class,
             'sale_reversal' => SaleReversal::class,
             'stock_adjustment' => StockAdjustment::class,
