@@ -186,12 +186,16 @@ class ReportController extends Controller
      * Laporan stok
      *
      * Stok fisik, stok tersedia (dikurangi pesanan online), dan nilai persediaan (harga beli × stok fisik).
-     * `totals` dihitung dari seluruh hasil filter.
+     * `totals` dihitung dari seluruh hasil filter. `valuation` menjelaskan dasar nilai: stok fisik dan harga beli
+     * yang tercatat pada `valuation.as_of`, bukan posisi atau harga pada tanggal lampau. CSV memuat keterangan yang
+     * sama di kolom `dasar_nilai`.
      */
     public function stock(StockReportRequest $request): JsonResponse|StreamedResponse
     {
         $this->authorizeAdmin();
         $search = $request->string('q')->trim()->value();
+        $asOf = now((string) config('koperasi.timezone'));
+        $valuationNote = 'stok fisik × harga beli saat laporan dibuat ('.$asOf->format('Y-m-d H:i').' WIB)';
 
         $query = Product::query()
             ->with(['category', 'unit'])
@@ -215,10 +219,11 @@ class ReportController extends Controller
             'harga_beli' => fn (Product $p) => $p->purchase_price,
             'nilai_persediaan' => fn (Product $p) => (int) $p->getAttribute('stock_value'),
             'menipis' => fn (Product $p) => $p->min_stock > 0 && $p->stock_on_hand <= $p->min_stock,
+            'dasar_nilai' => fn () => $valuationNote,
         ];
 
         if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery($query, 'stok-'.now((string) config('koperasi.timezone'))->format('Y-m-d').'.csv', $columns);
+            return CsvExport::fromQuery($query, 'stok-'.$asOf->format('Y-m-d').'.csv', $columns);
         }
 
         $page = $query->paginate(ListQuery::perPage($request));
@@ -241,6 +246,11 @@ class ReportController extends Controller
                 'products' => (int) ($totals->products ?? 0),
                 'stock_on_hand' => (int) ($totals->stock ?? 0),
                 'stock_value' => (int) ($totals->value ?? 0),
+            ],
+            'valuation' => [
+                'method' => 'current_purchase_price',
+                'description' => 'Nilai persediaan = '.$valuationNote.'.',
+                'as_of' => $asOf->toIso8601String(),
             ],
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
         ]);

@@ -129,7 +129,12 @@ it('menghitung nilai persediaan dari harga beli dan stok fisik', function () {
         ->assertJsonPath('totals', ['products' => 2, 'stock_on_hand' => 42, 'stock_value' => 18 * 10000 + 24 * 2000])
         ->assertJsonPath('data.0.sku', 'GULA-1')
         ->assertJsonPath('data.0.stock_value', 180000)
-        ->assertJsonPath('data.0.is_low_stock', false);
+        ->assertJsonPath('data.0.is_low_stock', false)
+        ->assertJsonPath('valuation', [
+            'method' => 'current_purchase_price',
+            'description' => 'Nilai persediaan = stok fisik × harga beli saat laporan dibuat (2026-12-11 12:00 WIB).',
+            'as_of' => '2026-12-11T12:00:00+07:00',
+        ]);
 
     $this->gula->update(['min_stock' => 18]);
     getReport('stock?low_stock=1')->assertOk()->assertJsonPath('totals.products', 1)->assertJsonPath('data.0.is_low_stock', true);

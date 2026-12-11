@@ -7133,7 +7133,7 @@
         "/reports/stock": {
             "get": {
                 "operationId": "reports.stock",
-                "description": "Stok fisik, stok tersedia (dikurangi pesanan online), dan nilai persediaan (harga beli \u00d7 stok fisik).\n`totals` dihitung dari seluruh hasil filter.",
+                "description": "Stok fisik, stok tersedia (dikurangi pesanan online), dan nilai persediaan (harga beli \u00d7 stok fisik).\n`totals` dihitung dari seluruh hasil filter. `valuation` menjelaskan dasar nilai: stok fisik dan harga beli\nyang tercatat pada `valuation.as_of`, bukan posisi atau harga pada tanggal lampau. CSV memuat keterangan yang\nsama di kolom `dasar_nilai`.",
                 "summary": "Laporan stok",
                 "tags": [
                     "Report"
@@ -7249,6 +7249,26 @@
                                                 "stock_value"
                                             ]
                                         },
+                                        "valuation": {
+                                            "type": "object",
+                                            "properties": {
+                                                "method": {
+                                                    "type": "string",
+                                                    "const": "current_purchase_price"
+                                                },
+                                                "description": {
+                                                    "type": "string"
+                                                },
+                                                "as_of": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "method",
+                                                "description",
+                                                "as_of"
+                                            ]
+                                        },
                                         "meta": {
                                             "type": "object",
                                             "properties": {
@@ -7276,6 +7296,7 @@
                                     "required": [
                                         "data",
                                         "totals",
+                                        "valuation",
                                         "meta"
                                     ]
                                 }

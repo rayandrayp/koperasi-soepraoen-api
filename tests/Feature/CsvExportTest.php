@@ -51,6 +51,13 @@ it('menetralkan sel yang bisa dibaca sebagai rumus spreadsheet', function () {
         ->and(CsvExport::cell(null))->toBe('');
 });
 
+it('menyertakan dasar nilai persediaan di setiap baris CSV laporan stok', function () {
+    $rows = csvRows($this->actingAs($this->admin)->get('/api/v1/reports/stock?format=csv')->assertOk());
+
+    expect(end($rows[0]))->toBe('dasar_nilai')
+        ->and(end($rows[1]))->toBe('stok fisik × harga beli saat laporan dibuat (2026-12-10 23:30 WIB)');
+});
+
 it('mengekspor laporan penjualan, produk, transaksi, dan saldo', function () {
     openShiftFor($this->kasir);
     $this->actingAs($this->kasir);
