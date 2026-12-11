@@ -20,6 +20,7 @@ use App\Http\Controllers\ProductPhotoController;
 use App\Http\Controllers\ProductStockController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\QrisPaymentController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalaryTopupController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StocktakeController;
@@ -138,6 +139,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/members/{member}/wallet/transactions', [WalletController::class, 'transactions'])->name('members.wallet.transactions');
         Route::post('/members/{member}/wallet/adjustments', [WalletController::class, 'adjust'])->name('members.wallet.adjustments');
         Route::post('/members/{member}/wallet/reset-pin', [WalletController::class, 'resetPin'])->name('members.wallet.reset-pin');
+
+        // Laporan dan dashboard (admin).
+        Route::middleware('throttle:reports')->prefix('reports')->name('reports.')->group(function () {
+            Route::get('/dashboard', [ReportController::class, 'dashboard'])->name('dashboard');
+            Route::get('/sales', [ReportController::class, 'sales'])->name('sales');
+            Route::get('/sales/products', [ReportController::class, 'products'])->name('sales.products');
+            Route::get('/sales/transactions', [ReportController::class, 'transactions'])->name('sales.transactions');
+            Route::get('/stock', [ReportController::class, 'stock'])->name('stock');
+            Route::get('/wallets', [ReportController::class, 'wallets'])->name('wallets');
+        });
 
         // Top-up saldo potong gaji (admin).
         Route::get('/salary-topups/periods', [SalaryTopupController::class, 'periods'])->name('salary-topups.periods');

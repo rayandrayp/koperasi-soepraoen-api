@@ -81,4 +81,23 @@ return [
         'password' => env('ADMIN_PASSWORD'),
     ],
 
+    // Batas baris satu unduhan CSV; lebih dari ini diminta mempersempit filter.
+    'export_max_rows' => (int) env('EXPORT_MAX_ROWS', 50000),
+
+    // Password semua akun DemoSeeder (lokal/staging saja; seeder ditolak di production).
+    'demo_password' => env('DEMO_PASSWORD', 'demo12345'),
+
+    /*
+    | Backup database harian (mysqldump + gzip). Server butuh klien mysqldump/mysql. Verifikasi
+    | memulihkan backup ke database sementara (butuh hak CREATE/DROP DATABASE).
+    */
+    'backup' => [
+        'path' => env('BACKUP_PATH') ?: storage_path('app/backups'),
+        'keep_days' => (int) env('BACKUP_KEEP_DAYS', 14),
+        'mysqldump' => env('BACKUP_MYSQLDUMP_PATH', 'mysqldump'),
+        'mysql' => env('BACKUP_MYSQL_PATH', 'mysql'),
+        'verify_database' => env('BACKUP_VERIFY_DATABASE', 'koperasi_restore_check'),
+        // Health check menandai backup `stale` bila backup terakhir lebih tua dari ini.
+        'max_age_hours' => (int) env('BACKUP_MAX_AGE_HOURS', 26),
+    ],
 ];

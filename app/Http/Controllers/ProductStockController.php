@@ -6,6 +6,7 @@ use App\Enums\StockAdjustmentReason;
 use App\Http\Requests\Stock\ListStockMovementsRequest;
 use App\Http\Requests\Stock\StoreStockAdjustmentRequest;
 use App\Http\Resources\StockMovementResource;
+use App\Http\Support\CsvExport;
 use App\Http\Support\ListQuery;
 use App\Http\Support\LocalDate;
 use App\Models\Product;
@@ -15,6 +16,7 @@ use App\Services\StockAdjustmentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProductStockController extends Controller
 {
@@ -25,7 +27,7 @@ class ProductStockController extends Controller
      *
      * Semua mutasi stok produk, terbaru di atas. `stock_after` = stok setelah mutasi.
      */
-    public function movements(ListStockMovementsRequest $request, Product $product): AnonymousResourceCollection
+    public function movements(ListStockMovementsRequest $request, Product $product): AnonymousResourceCollection|StreamedResponse
     {
         Gate::authorize('manageStock', $product);
 
@@ -36,7 +38,21 @@ class ProductStockController extends Controller
             ->when($request->filled('from'), fn ($q) => $q->where('created_at', '>=', LocalDate::startOfDayUtc($request->string('from')->value())))
             ->when($request->filled('to'), fn ($q) => $q->where('created_at', '<=', LocalDate::endOfDayUtc($request->string('to')->value())));
 
-        return StockMovementResource::collection(ListQuery::sort($query, $request, '-created_at')->paginate(ListQuery::perPage($request)));
+        $query = ListQuery::sort($query, $request, '-created_at');
+
+        if (CsvExport::requested($request)) {
+            return CsvExport::fromQuery($query, "kartu-stok-{$product->sku}.csv", [
+                'waktu' => fn (StockMovement $m) => $m->created_at,
+                'tipe' => fn (StockMovement $m) => $m->type,
+                'jumlah' => fn (StockMovement $m) => $m->quantity,
+                'stok_setelah' => fn (StockMovement $m) => $m->stock_after,
+                'referensi' => fn (StockMovement $m) => $m->reference_type === null ? null : "{$m->reference_type}#{$m->reference_id}",
+                'alasan' => fn (StockMovement $m) => $m->reason,
+                'oleh' => fn (StockMovement $m) => $m->user?->name,
+            ]);
+        }
+
+        return StockMovementResource::collection($query->paginate(ListQuery::perPage($request)));
     }
 
     /**

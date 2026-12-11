@@ -253,6 +253,50 @@ Keputusan tambahan saat implementasi:
 - **Periode yang bisa dipilih** dihitung dari bulan berjalan di zona waktu toko: 2 bulan lalu s.d. bulan depan.
 - **Test "tidak ada jalur top-up lain"** kini mengecualikan route `/salary-topups` dan memeriksa bahwa `topup_salary` hanya ditulis oleh `SalaryTopupService`.
 
+## Milestone 8 — laporan, ekspor, backup, hardening (disetujui pemilik proyek, 2026-12-11)
+
+- **Ekspor hanya CSV**, tanpa xlsx dan tanpa dependensi baru:
+  - UTF-8 dengan BOM agar terbaca rapi di Excel, pemisah koma, waktu WIB `Y-m-d H:i:s`.
+  - Berisi seluruh hasil filter (tanpa paginasi), maksimal `EXPORT_MAX_ROWS` (default 50.000) baris.
+  - Teks yang diawali `=`, `+`, `-`, `@`, tab, atau CR diberi awalan `'` untuk mencegah injeksi rumus spreadsheet. Angka negatif tetap angka.
+- **Penjualan bersih** = transaksi `completed` pada tanggal `completed_at`-nya (WIB).
+  - Transaksi yang di-void/diretur dikeluarkan dari tanggal aslinya dan ditampilkan terpisah (`voided`, `returned`).
+  - Retur bersifat seluruh transaksi, sehingga tidak ada retur parsial yang perlu dikurangkan.
+- **Laba kotor** = total item (setelah diskon) − `unit_cost` snapshot × qty. Harga beli yang berubah kemudian tidak mengubah laba transaksi lama.
+- **Laporan dan dashboard khusus admin** (gate `viewReports`). Ekspor daftar yang sudah ada mengikuti hak akses daftarnya; mis. kasir tetap hanya melihat shift miliknya.
+- **Rentang laporan:** `today`, `7d`, `30d`, `month` (bulan berjalan s.d. hari ini), atau `custom` maksimal 366 hari. Pengelompokan per tanggal memakai offset tetap zona toko (WIB tanpa DST).
+- **Kanal penjualan:** per kasir untuk sumber `kasir`; semua pesanan online yang selesai digabung sebagai kanal `online`.
+- **Per metode bayar:** jumlah dari `sale_payments`. Transaksi campuran dihitung di setiap metode yang dipakainya, sehingga jumlah transaksi per metode bisa melebihi total transaksi.
+- **Nilai persediaan** = harga beli saat ini × stok fisik. Stok tersedia (dikurangi reservasi pesanan online) ditampilkan terpisah.
+- **Laporan saldo:** saldo saat ini dan total masuk/keluar mutasi dalam rentang, per anggota.
+- **Rekonsiliasi saldo** tetap lewat endpoint M4 (`/wallets/reconciliation`), tidak diduplikasi di `/reports`.
+- **Batas laju laporan:** 30 permintaan/menit per pengguna untuk semua endpoint `/reports`.
+- **Backup** memakai perintah sendiri (`backup:database`), tidak memakai spatie/laravel-backup:
+  - `mysqldump --single-transaction` lalu gzip ke `BACKUP_PATH` (default `storage/app/backups`).
+  - Retensi `BACKUP_KEEP_DAYS` (default 14); backup terbaru tidak pernah dihapus.
+  - Dijadwalkan setiap hari pukul 01.00 WIB. Kata sandi database dikirim lewat `MYSQL_PWD`, bukan argumen.
+  - Gagal → kode keluar ≠ 0 dan log `error`.
+- **Verifikasi restore** (`backup:verify`, terjadwal Minggu 02.00 WIB):
+  - memulihkan backup ke database sementara `BACKUP_VERIFY_DATABASE`, yang tidak boleh sama dengan database aplikasi;
+  - memeriksa tabel inti ada, stok produk = jumlah mutasi stok, saldo dompet = jumlah mutasi saldo, dan jumlah migrasi;
+  - database sementara selalu dihapus setelahnya;
+  - butuh user database dengan hak `CREATE`/`DROP` pada database sementara itu.
+- **Salinan off-site belum dibuat.** `docs/DEPLOYMENT.md` menyarankan rclone/rsync dari `BACKUP_PATH` ke penyimpanan lain.
+- **Health check** menambahkan `backup`: `ok`, `stale` (lebih tua dari `BACKUP_MAX_AGE_HOURS`, default 26), atau `missing`. Status tetap `ok` selama database hidup, agar load balancer tidak mematikan aplikasi hanya karena backup.
+- **Hardening:**
+  - Aplikasi menolak boot di production bila `APP_DEBUG=true`, `APP_KEY` kosong, `PAYMENT_GATEWAY=fake`, atau `APP_URL` bukan `https://`.
+  - Header keamanan dipasang pada semua respons API; HSTS hanya di production lewat HTTPS.
+  - `X-Request-Id` (dari proxy bila formatnya `[A-Za-z0-9._-]{8,64}`, selain itu UUID baru) dikembalikan di respons dan ikut di setiap baris log.
+  - Kanal log `json` (`LOG_STACK=json`) untuk production.
+- **Indeks baru:** `sales (status, completed_at)` untuk laporan per rentang.
+- **`DemoSeeder`:**
+  - membuat 12 produk berstok awal (satu menipis, satu habis), kasir `kasir.demo`, dan 10 anggota bersaldo awal;
+  - semua lewat ledger, sehingga konsisten dengan buku mutasi;
+  - password akun demo dari `DEMO_PASSWORD`;
+  - ditolak di production dan dilewati bila data demo sudah ada;
+  - belum membuat transaksi penjualan contoh.
+- **Batas memori test** dinaikkan ke 512 MB di `phpunit.xml`, karena pembuatan OpenAPI (Scramble) di akhir suite melewati batas bawaan 128 MB.
+
 ## Belum diputuskan / diketahui terbuka
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.
 - **Sesi anggota nonaktif** hanya dicabut bila `SESSION_DRIVER=database`. Pilihan driver sesi produksi perlu diputuskan.
