@@ -76,7 +76,7 @@ class MemberOrderController extends Controller
     {
         $member = $this->member($request);
 
-        return OrderResource::collection(OrderQuery::paginate(Order::query()->where('member_id', $member->id), $request, search: false));
+        return OrderResource::collection(OrderQuery::paginate(Order::query()->with('items')->where('member_id', $member->id), $request, search: false));
     }
 
     /**

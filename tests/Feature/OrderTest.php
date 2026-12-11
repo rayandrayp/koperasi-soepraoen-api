@@ -480,3 +480,54 @@ it('tidak menulis mutasi stok untuk reservasi', function () {
     expect(StockMovement::query()->where('type', '!=', 'opening_stock')->count())->toBe(0);
     expect(User::query()->count())->toBeGreaterThan(0);
 });
+
+describe('detail katalog dan daftar pesanan', function () {
+    it('menampilkan detail produk katalog dengan penanda stok menipis', function () {
+        $hidden = productWithStock(5, ['is_online' => false]);
+        $inactive = productWithStock(5, ['is_online' => true, 'is_active' => false]);
+        $this->actingAs($this->member->user);
+
+        // min_stock bawaan 5: gula (5) menipis, teh (10) aman.
+        $this->getJson("/api/v1/catalog/products/{$this->gula->id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $this->gula->id)
+            ->assertJsonPath('data.stock_available', 5)
+            ->assertJsonPath('data.is_low_stock', true)
+            ->assertJsonMissingPath('data.purchase_price');
+        $this->getJson("/api/v1/catalog/products/{$this->teh->id}")->assertJsonPath('data.is_low_stock', false);
+
+        checkout([[$this->gula, 5]], 'pay_at_store')->assertCreated();
+        $this->getJson("/api/v1/catalog/products/{$this->gula->id}")
+            ->assertJsonPath('data.in_stock', false)
+            ->assertJsonPath('data.is_low_stock', false);
+
+        $this->getJson("/api/v1/catalog/products/{$hidden->id}")->assertNotFound()->assertJsonPath('code', 'NOT_FOUND');
+        $this->getJson("/api/v1/catalog/products/{$inactive->id}")->assertNotFound();
+    });
+
+    it('memuat barang di daftar pesanan dan memisahkan pesanan berjalan dari yang selesai', function () {
+        $other = memberWithBalance(100000);
+
+        $this->actingAs($this->member->user);
+        $paid = checkout([[$this->gula, 1]], 'wallet')->assertCreated()->json('data.id');
+        $expired = checkout([[$this->teh, 2]], 'pay_at_store')->assertCreated()->json('data.id');
+        $this->actingAs($other->user);
+        checkout([[$this->teh, 1]], 'wallet')->assertCreated();
+
+        $this->travel(121)->minutes();
+
+        $this->actingAs($this->member->user);
+        $mine = collect($this->getJson('/api/v1/me/orders')->assertJsonCount(2, 'data')->json('data'))->keyBy('id');
+        expect($mine[$expired]['items'])->toHaveCount(1)->and($mine[$expired]['items'][0]['quantity'])->toBe(2);
+        $this->getJson('/api/v1/me/orders?active=1')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $paid);
+        $this->getJson('/api/v1/me/orders?active=0')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $expired)->assertJsonPath('data.0.status', 'expired');
+        // Anggota tidak bisa melihat pesanan anggota lain lewat member_id.
+        $this->getJson("/api/v1/me/orders?member_id={$other->id}")->assertJsonCount(2, 'data');
+
+        $this->actingAs($this->admin);
+        expect(collect($this->getJson('/api/v1/orders')->assertJsonPath('meta.total', 3)->json('data'))->every(fn (array $o) => count($o['items']) === 1))->toBeTrue();
+        $this->getJson("/api/v1/orders?member_id={$this->member->id}")->assertJsonPath('meta.total', 2);
+        $this->getJson("/api/v1/orders?member_id={$this->member->id}&active=1")->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v1/orders?active=1')->assertJsonPath('meta.total', 2);
+    });
+});

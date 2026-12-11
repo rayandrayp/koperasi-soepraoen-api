@@ -22,6 +22,10 @@ class ListOrdersRequest extends FormRequest
             /** Status tersimpan; `pending_payment` yang lewat batas tampil sebagai `expired`. */
             'status' => ['sometimes', Rule::enum(OrderStatus::class)],
             'payment_method' => ['sometimes', Rule::enum(OrderPaymentMethod::class)],
+            /** `true`: pesanan yang masih berjalan (`pending_payment` belum lewat batas, `paid`, `preparing`, `ready_for_pickup`); `false`: `completed`, `cancelled`, `expired`. */
+            'active' => ['sometimes', 'boolean'],
+            /** Pesanan milik satu anggota. Hanya untuk staf. */
+            'member_id' => ['sometimes', 'integer'],
             /** Tanggal pesanan mulai (Y-m-d, zona waktu toko). */
             'from' => ['sometimes', 'date_format:Y-m-d'],
             /** Tanggal pesanan sampai (Y-m-d, zona waktu toko). */

@@ -108,6 +108,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Belanja online (aplikasi anggota).
         Route::get('/catalog/products', [CatalogController::class, 'products'])->name('catalog.products');
+        Route::get('/catalog/products/{product}', [CatalogController::class, 'product'])->whereNumber('product')->name('catalog.products.show');
         Route::get('/catalog/categories', [CatalogController::class, 'categories'])->name('catalog.categories');
         Route::get('/store', [CatalogController::class, 'store'])->name('store');
         Route::post('/me/orders/preview', [MemberOrderController::class, 'preview'])->name('me.orders.preview');

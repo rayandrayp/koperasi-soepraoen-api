@@ -32,6 +32,8 @@ class CatalogProductResource extends JsonResource
             /** Stok yang masih bisa dipesan = stok fisik − yang sudah dipesan online. */
             'stock_available' => $available,
             'in_stock' => $available > 0,
+            /** Masih ada, tetapi sudah di bawah atau sama dengan batas stok minimum produk. */
+            'is_low_stock' => $available > 0 && $this->min_stock > 0 && $available <= $this->min_stock,
             'photo_url' => $this->photo_path === null ? null : Storage::disk('public')->url($this->photo_path),
         ];
     }

@@ -177,3 +177,11 @@ it('membatasi akses data anggota sesuai peran', function () {
     $this->getJson('/api/v1/members')->assertForbidden();
     $this->getJson("/api/v1/members/{$own->id}")->assertForbidden();
 });
+
+it('menampilkan saldo anggota di daftar dan detail', function () {
+    $this->actingAs(userWithRole(Role::Admin));
+    $member = memberWithBalance(25000);
+
+    $this->getJson('/api/v1/members')->assertOk()->assertJsonPath('data.0.balance', 25000);
+    $this->getJson("/api/v1/members/{$member->id}")->assertOk()->assertJsonPath('data.balance', 25000);
+});

@@ -40,7 +40,7 @@ class SaleController extends Controller
         $search = $request->string('q')->trim()->value();
 
         $query = Sale::query()
-            ->with(['cashier', 'discountAuthorizer'])
+            ->with(['cashier', 'discountAuthorizer', 'member', 'items', 'payments'])
             ->when($search !== '', fn ($q) => $q->where('number', 'like', "{$search}%"))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->value()))
             ->when($request->filled('cashier_id'), fn ($q) => $q->where('cashier_id', $request->integer('cashier_id')))

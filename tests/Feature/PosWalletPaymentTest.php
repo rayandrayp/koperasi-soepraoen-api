@@ -294,5 +294,8 @@ it('memfilter daftar penjualan per anggota: hanya penjualan atas nama anggota it
     $this->getJson("/api/v1/sales?member_id={$this->member->id}")
         ->assertOk()
         ->assertJsonPath('meta.total', 1)
-        ->assertJsonPath('data.0.total', 16000);
+        ->assertJsonPath('data.0.total', 16000)
+        ->assertJsonPath('data.0.member.id', $this->member->id)
+        ->assertJsonPath('data.0.payments.0.method', 'wallet')
+        ->assertJsonPath('data.0.items.0.product_id', $this->gula->id);
 });

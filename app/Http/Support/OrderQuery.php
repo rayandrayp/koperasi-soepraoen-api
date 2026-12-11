@@ -36,6 +36,8 @@ final class OrderQuery
                 ->orWhereHas('member', fn (Builder $m) => $m->where('member_number', $term)->orWhere('name', 'like', '%'.addcslashes($term, '%_\\').'%'))))
             ->when($request->filled('status'), fn (Builder $q) => self::whereStatus($q, OrderStatus::from($request->string('status')->value())))
             ->when($request->filled('payment_method'), fn (Builder $q) => $q->where('payment_method', $request->string('payment_method')->value()))
+            ->when($request->has('active'), fn (Builder $q) => self::whereActive($q, $request->boolean('active')))
+            ->when($search && $request->filled('member_id'), fn (Builder $q) => $q->where('member_id', $request->integer('member_id')))
             ->when($request->filled('from'), fn (Builder $q) => $q->where('created_at', '>=', LocalDate::startOfDayUtc($request->string('from')->value())))
             ->when($request->filled('to'), fn (Builder $q) => $q->where('created_at', '<=', LocalDate::endOfDayUtc($request->string('to')->value())));
 
@@ -61,5 +63,23 @@ final class OrderQuery
                 ->orWhere(fn (Builder $q) => $q->where('status', OrderStatus::PendingPayment->value)->where('reservation_expires_at', '<=', now()))),
             default => $query->where('status', $status->value),
         };
+    }
+
+    /**
+     * Berjalan = belum final; `pending_payment` yang lewat batas dihitung final (`expired`).
+     *
+     * @param  Builder<Order>  $query
+     */
+    private static function whereActive(Builder $query, bool $active): void
+    {
+        $running = [OrderStatus::Paid->value, OrderStatus::Preparing->value, OrderStatus::ReadyForPickup->value];
+
+        $query->where(function (Builder $q) use ($active, $running) {
+            if ($active) {
+                $q->whereIn('status', $running)->orWhere(fn (Builder $q) => self::whereStatus($q, OrderStatus::PendingPayment));
+            } else {
+                $q->whereIn('status', [OrderStatus::Completed->value, OrderStatus::Cancelled->value])->orWhere(fn (Builder $q) => self::whereStatus($q, OrderStatus::Expired));
+            }
+        });
     }
 }

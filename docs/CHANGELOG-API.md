@@ -2,6 +2,19 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.10.0 — 2026-12-11 (kebutuhan layar prototype)
+
+Ditambahkan (tidak memutus kontrak):
+- `GET /catalog/products/{product}`: detail produk katalog, bentuk sama dengan item daftar. 404 `NOT_FOUND` bila produk tidak aktif atau tidak dijual online.
+- Produk katalog (daftar dan detail) mendapat `is_low_stock`: `true` bila `stock_available` > 0 dan ≤ stok minimum produk. Stok fisik dan stok minimum tetap tidak ditampilkan.
+- `GET /sales`: setiap baris memuat `member` (atau null), `items`, dan `payments`, dengan bentuk sama seperti `GET /sales/{sale}`.
+- `GET /orders` dan `GET /me/orders`:
+  - setiap baris memuat `items`;
+  - filter `active`: `true` = `pending_payment` yang belum lewat batas, `paid`, `preparing`, `ready_for_pickup`; `false` = `completed`, `cancelled`, `expired` (termasuk `pending_payment` yang sudah lewat batas);
+  - filter `member_id` khusus `GET /orders` (staf); diabaikan di `GET /me/orders`.
+- `GET/POST/PUT /members…` (semua respons anggota) memuat `balance`, saldo belanja saat ini.
+- `GET /reports/dashboard`: setiap baris `recent_sales` memuat `member` (`{id, member_number, name}` atau null) dan `payment_methods` (daftar unik `cash`/`qris`/`wallet`).
+
 ## 0.9.0 — 2026-12-11 (kontrak frontend)
 
 Ditambahkan (tidak memutus kontrak):

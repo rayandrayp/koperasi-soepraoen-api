@@ -1251,6 +1251,60 @@
                 }
             }
         },
+        "/catalog/products/{product}": {
+            "get": {
+                "operationId": "catalog.products.show",
+                "description": "Bentuk sama dengan item katalog. 404 `NOT_FOUND` bila produk tidak aktif atau tidak dijual online.",
+                "summary": "Detail produk katalog",
+                "tags": [
+                    "Catalog"
+                ],
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CatalogProductResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CatalogProductResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "category",
+                                                        "unit"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/catalog/categories": {
             "get": {
                 "operationId": "catalog.categories",
@@ -3292,6 +3346,22 @@
                         }
                     },
                     {
+                        "name": "active",
+                        "in": "query",
+                        "description": "`true`: pesanan yang masih berjalan (`pending_payment` belum lewat batas, `paid`, `preparing`, `ready_for_pickup`); `false`: `completed`, `cancelled`, `expired`.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "member_id",
+                        "in": "query",
+                        "description": "Pesanan milik satu anggota. Hanya untuk staf.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "from",
                         "in": "query",
                         "description": "Tanggal pesanan mulai (Y-m-d, zona waktu toko).",
@@ -4255,6 +4325,22 @@
                         "in": "query",
                         "schema": {
                             "$ref": "#/components/schemas/OrderPaymentMethod"
+                        }
+                    },
+                    {
+                        "name": "active",
+                        "in": "query",
+                        "description": "`true`: pesanan yang masih berjalan (`pending_payment` belum lewat batas, `paid`, `preparing`, `ready_for_pickup`); `false`: `completed`, `cancelled`, `expired`.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "member_id",
+                        "in": "query",
+                        "description": "Pesanan milik satu anggota. Hanya untuk staf.",
+                        "schema": {
+                            "type": "integer"
                         }
                     },
                     {
@@ -12439,6 +12525,10 @@
                     "in_stock": {
                         "type": "boolean"
                     },
+                    "is_low_stock": {
+                        "type": "boolean",
+                        "description": "Masih ada, tetapi sudah di bawah atau sama dengan batas stok minimum produk."
+                    },
                     "photo_url": {
                         "type": "null"
                     }
@@ -12449,6 +12539,7 @@
                     "price",
                     "stock_available",
                     "in_stock",
+                    "is_low_stock",
                     "photo_url"
                 ],
                 "title": "CatalogProductResource"
@@ -13066,6 +13157,10 @@
                     "salary_deduction_amount": {
                         "type": "integer"
                     },
+                    "balance": {
+                        "type": "integer",
+                        "description": "Saldo belanja saat ini (rupiah)."
+                    },
                     "account": {
                         "type": "object",
                         "properties": {
@@ -13102,6 +13197,7 @@
                     "status",
                     "joined_at",
                     "salary_deduction_amount",
+                    "balance",
                     "account",
                     "created_at"
                 ],

@@ -316,6 +316,12 @@ Keputusan tambahan saat implementasi:
   - `credited` bila ada baris potong gaji yang sudah dikredit untuk periode itu; selain itu `pending`, termasuk bila anggota tidak ikut potong gaji (`expected_amount` 0).
   - Frontend menentukan teksnya.
 
+## Kontrak frontend 0.10.0 (disetujui pemilik proyek, 2026-12-11)
+- **Sumbernya pencocokan layar prototype dengan API.** Semua tambahan hanya data baca; tidak ada alur uang yang berubah.
+- **`is_low_stock` di katalog** dihitung dari stok yang masih bisa dipesan (sudah dikurangi reservasi pesanan), bukan stok fisik, agar konsisten dengan `stock_available`. Produk tanpa stok minimum (0) tidak pernah ditandai menipis; produk habis ditandai lewat `in_stock`, bukan `is_low_stock`.
+- **Filter `active` pada pesanan** memakai status efektif: `pending_payment` yang lewat batas dihitung selesai (`expired`) walau belum ditandai penjadwal, sama dengan filter `status`.
+- **Daftar penjualan dan pesanan memuat barang** per baris. Paginasi tetap berlaku (maksimal 100 per halaman), sehingga beban kueri terbatas.
+
 ## Belum diputuskan / diketahui terbuka
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.
 - **Sesi anggota nonaktif** hanya dicabut bila `SESSION_DRIVER=database`. Pilihan driver sesi produksi perlu diputuskan.

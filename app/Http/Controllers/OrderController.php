@@ -50,7 +50,7 @@ class OrderController extends Controller
             ]);
         }
 
-        return OrderResource::collection(OrderQuery::paginate(Order::query()->with('member'), $request, search: true));
+        return OrderResource::collection(OrderQuery::paginate(Order::query()->with(['member', 'items']), $request, search: true));
     }
 
     /**
