@@ -9,6 +9,7 @@ use App\Exceptions\BusinessException;
 use App\Imports\CsvReader;
 use App\Imports\Importer;
 use App\Imports\MemberImporter;
+use App\Imports\OpeningBalanceImporter;
 use App\Imports\ProductImporter;
 use App\Models\ImportBatch;
 use App\Models\ImportRow;
@@ -53,6 +54,9 @@ class ImportService
                 'total_rows' => count($results),
                 'valid_rows' => $validCount,
                 'invalid_rows' => count($results) - $validCount,
+                'total_amount' => $type === ImportType::OpeningBalances
+                    ? array_sum(array_map(fn (array $result) => (int) ($result['data']['saldo'] ?? 0), $results))
+                    : null,
                 'created_by' => $user->id,
             ]);
 
@@ -76,9 +80,12 @@ class ImportService
         });
     }
 
-    public function commit(ImportBatch $batch, User $user): ImportBatch
+    /**
+     * @param  int|null  $controlTotal  wajib untuk impor saldo awal: total saldo menurut sistem lama
+     */
+    public function commit(ImportBatch $batch, User $user, ?int $controlTotal = null): ImportBatch
     {
-        return DB::transaction(function () use ($batch, $user) {
+        return DB::transaction(function () use ($batch, $user, $controlTotal) {
             /** @var ImportBatch $locked */
             $locked = ImportBatch::query()->whereKey($batch->id)->lockForUpdate()->firstOrFail();
             $this->ensureDraft($locked);
@@ -104,10 +111,16 @@ class ImportService
                 throw new BusinessException(ErrorCode::ImportEmpty, 'Tidak ada baris valid untuk diproses.');
             }
 
+            if ($locked->type === ImportType::OpeningBalances) {
+                $this->reconcileOpeningBalances($locked, $validRows, $controlTotal);
+                usort($validRows, fn (ImportRow $a, ImportRow $b) => ($a->data['member_id'] ?? 0) <=> ($b->data['member_id'] ?? 0));
+            }
+
             $importer->commit($validRows, $locked);
 
             $locked->update([
                 'status' => ImportStatus::Committed,
+                'control_total' => $controlTotal,
                 'committed_by' => $user->id,
                 'committed_at' => now(),
             ]);
@@ -166,6 +179,30 @@ class ImportService
         return $csv;
     }
 
+    /**
+     * Saldo awal menyangkut uang: semua baris harus valid dan totalnya sama dengan total kontrol.
+     *
+     * @param  list<ImportRow>  $validRows
+     */
+    private function reconcileOpeningBalances(ImportBatch $batch, array $validRows, ?int $controlTotal): void
+    {
+        if ($controlTotal === null) {
+            throw new BusinessException(ErrorCode::ValidationFailed, 'Total kontrol wajib diisi untuk impor saldo awal.', 422, [
+                'control_total' => ['Total kontrol wajib diisi untuk impor saldo awal.'],
+            ]);
+        }
+
+        if ($batch->invalid_rows > 0) {
+            throw new BusinessException(ErrorCode::ReconciliationMismatch, "Masih ada {$batch->invalid_rows} baris bermasalah. Perbaiki berkas lalu unggah ulang; saldo awal tidak boleh diproses sebagian.", 422);
+        }
+
+        $total = array_sum(array_map(fn (ImportRow $row) => (int) ($row->data['saldo'] ?? 0), $validRows));
+
+        if ($total !== $controlTotal) {
+            throw new BusinessException(ErrorCode::ReconciliationMismatch, sprintf('Total saldo di berkas (Rp %s) tidak sama dengan total kontrol (Rp %s).', number_format($total, 0, ',', '.'), number_format($controlTotal, 0, ',', '.')), 422);
+        }
+    }
+
     private function ensureDraft(ImportBatch $batch): void
     {
         match ($batch->status) {
@@ -180,6 +217,7 @@ class ImportService
         return $this->container->make(match ($type) {
             ImportType::Products => ProductImporter::class,
             ImportType::Members => MemberImporter::class,
+            ImportType::OpeningBalances => OpeningBalanceImporter::class,
         });
     }
 }

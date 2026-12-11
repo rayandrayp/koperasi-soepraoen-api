@@ -3,9 +3,11 @@
 namespace App\Http\Resources;
 
 use App\Enums\PaymentMethod;
+use App\Enums\WalletTransactionType;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
+use App\Models\WalletTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -35,8 +37,11 @@ class SaleReceiptResource extends JsonResource
             /** Waktu transaksi (UTC); tampilkan dalam zona waktu toko. */
             'completed_at' => $this->completed_at->toIso8601String(),
             'cashier_name' => $this->cashier->name,
-            /** Anggota (terisi mulai M4 saat bayar dengan saldo/kode bayar). */
-            'member' => null,
+            /** Anggota yang membayar dengan saldo. */
+            'member' => $this->member === null ? null : [
+                'member_number' => $this->member->member_number,
+                'name' => $this->member->name,
+            ],
             'items' => $this->items->map(fn (SaleItem $item) => [
                 'name' => $item->name,
                 'unit_name' => $item->unit_name,
@@ -55,8 +60,12 @@ class SaleReceiptResource extends JsonResource
             ])->all(),
             'cash_received' => $cash?->cash_received,
             'change_amount' => $cash?->change_amount,
-            /** Sisa saldo anggota setelah transaksi (terisi mulai M4). */
-            'wallet_balance_after' => null,
+            /** Sisa saldo anggota setelah transaksi (bila bayar dengan saldo). */
+            'wallet_balance_after' => WalletTransaction::query()
+                ->where('type', WalletTransactionType::Purchase->value)
+                ->where('reference_type', $this->resource->getMorphClass())
+                ->where('reference_id', $this->id)
+                ->value('balance_after'),
         ];
     }
 }

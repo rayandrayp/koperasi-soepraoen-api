@@ -27,6 +27,12 @@ class SaleResource extends JsonResource
             'source' => $this->source,
             'cash_shift_id' => $this->cash_shift_id,
             'cashier' => new ActorResource($this->whenLoaded('cashier')),
+            /** Anggota yang membayar dengan saldo (terisi dari kode bayar / QR tagihan). */
+            'member' => $this->whenLoaded('member', fn () => $this->member === null ? null : [
+                'id' => $this->member->id,
+                'member_number' => $this->member->member_number,
+                'name' => $this->member->name,
+            ]),
             'subtotal' => $this->subtotal,
             'discount' => [
                 'type' => $this->discount_type,
@@ -53,12 +59,15 @@ class SaleResource extends JsonResource
                 'amount' => $payment->amount,
                 'cash_received' => $payment->cash_received,
                 'change_amount' => $payment->change_amount,
+                'pay_token_id' => $payment->wallet_pay_token_id,
+                'pos_bill_id' => $payment->pos_bill_id,
             ])->all()),
             'reversal' => $this->whenLoaded('reversal', fn () => $this->reversal === null ? null : [
                 /** `void` atau `return`. */
                 'type' => $this->reversal->type,
                 'reason' => $this->reversal->reason,
                 'cash_refunded' => $this->reversal->cash_refunded,
+                'wallet_refunded' => $this->reversal->wallet_refunded,
                 'cash_shift_id' => $this->reversal->cash_shift_id,
                 'requested_by' => new ActorResource($this->reversal->requester),
                 'authorized_by' => new ActorResource($this->reversal->authorizer),

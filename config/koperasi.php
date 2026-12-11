@@ -29,6 +29,19 @@ return [
     ],
 
     /*
+    | Saldo anggota. PIN dikunci sementara setelah sekian kali salah. Kode bayar dan
+    | QR tagihan berlaku singkat; tebusan kode / persetujuan tagihan harus difinalisasi
+    | kasir dalam claim_ttl_seconds.
+    */
+    'wallet' => [
+        'pin_max_attempts' => 5,
+        'pin_lock_minutes' => (int) env('WALLET_PIN_LOCK_MINUTES', 15),
+        'pay_token_ttl_seconds' => (int) env('WALLET_PAY_TOKEN_TTL_SECONDS', 60),
+        'pos_bill_ttl_seconds' => (int) env('WALLET_POS_BILL_TTL_SECONDS', 300),
+        'claim_ttl_seconds' => (int) env('WALLET_CLAIM_TTL_SECONDS', 300),
+    ],
+
+    /*
     | Akun admin pertama yang dibuat oleh AdminAwalSeeder. Password wajib
     | diisi lewat .env; seeder menolak berjalan bila kosong.
     */

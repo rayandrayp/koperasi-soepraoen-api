@@ -2,6 +2,35 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.4.0 — 2026-12-11 (Milestone 4)
+
+Ditambahkan:
+- Saldo anggota (aplikasi anggota):
+  - `GET /me/wallet` — saldo dan status PIN (`is_set`, `is_locked`, `locked_until`).
+  - `GET /me/wallet/transactions` (filter `type`, `from`, `to`; urut `created_at`).
+  - `PUT /me/wallet/pin` — `{ current_pin?, pin, pin_confirmation }`.
+  - `POST /me/pay-tokens` (201) — `{ pin }` → kode bayar 12 digit, berlaku 60 detik.
+  - `GET /me/pay-tokens/{id}` — status `active`/`claimed`/`used`/`cancelled`/`expired`; bila `used`: nomor struk, total, saldo terpakai, sisa saldo.
+  - `GET /me/pos-bills/{code}`, `POST /me/pos-bills/{code}/authorize` — `{ pin }`.
+- Pembayaran saldo di kasir:
+  - `POST /pay-tokens/claim` — `{ code, amount_due }` → `id`, anggota, `wallet_amount`, `claim_expires_at`.
+  - `POST /pay-tokens/{id}/cancel`.
+  - `POST /pos-bills` (201) — `{ amount }`; `GET /pos-bills/{id}`; `POST /pos-bills/{id}/cancel`.
+- Saldo anggota (admin):
+  - `GET /members/{id}/wallet`, `GET /members/{id}/wallet/transactions`.
+  - `POST /members/{id}/wallet/adjustments` (201; 200 bila pengulangan) — header `Idempotency-Key`; `{ amount, reason }`.
+  - `POST /members/{id}/wallet/reset-pin`.
+  - `GET /wallets/reconciliation` (`date?`).
+- Impor saldo awal: `POST /imports/opening-balances` (kolom `no_anggota, saldo, tanggal_cutoff`).
+- Tipe mutasi saldo: `opening_balance`, `topup_salary`, `purchase`, `refund`, `adjustment`.
+- Kode error mulai dipakai: `WALLET_INSUFFICIENT` (409), `WALLET_EMPTY` (422), `PIN_INVALID` (422), `PIN_LOCKED` (423), `PIN_NOT_SET` (422), `PAY_CODE_INVALID` (422), `PAY_CODE_EXPIRED` (422), `PAY_CODE_USED` (409), `POS_BILL_EXPIRED` (422), `POS_BILL_CLOSED` (409), `MEMBER_INACTIVE` (403), `RECONCILIATION_MISMATCH` (422).
+
+Diubah:
+- `POST /sales`: `payments[].method` kini menerima `wallet` dengan `pay_token_id` atau `pos_bill_id` (maksimal satu pembayaran saldo).
+- `Sale` memuat `member` dan `payments[].pay_token_id`/`pos_bill_id`; `reversal` memuat `wallet_refunded`.
+- Struk: `member` dan `wallet_balance_after` kini terisi bila bayar dengan saldo.
+- `ImportBatch` memuat `total_amount` dan `control_total`. `POST /imports/{id}/commit` menerima `{ control_total? }` (wajib untuk impor saldo awal).
+
 ## 0.3.0 — 2026-12-11 (Milestone 3)
 
 Ditambahkan:

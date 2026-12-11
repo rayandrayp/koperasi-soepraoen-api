@@ -17,6 +17,8 @@ use Illuminate\Support\Carbon;
  * @property int $total_rows
  * @property int $valid_rows
  * @property int $invalid_rows
+ * @property int|null $total_amount Impor saldo awal: total saldo baris valid.
+ * @property int|null $control_total Impor saldo awal: total kontrol dari sistem lama, diisi saat commit.
  * @property int $created_by
  * @property int|null $committed_by
  * @property Carbon|null $committed_at
@@ -35,6 +37,8 @@ class ImportBatch extends Model
         return [
             'type' => ImportType::class,
             'status' => ImportStatus::class,
+            'total_amount' => 'integer',
+            'control_total' => 'integer',
             'committed_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];

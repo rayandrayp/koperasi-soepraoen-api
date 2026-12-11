@@ -7,6 +7,9 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HeldCartController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\MemberWalletController;
+use App\Http\Controllers\PayTokenController;
+use App\Http\Controllers\PosBillController;
 use App\Http\Controllers\ProductBarcodeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductPhotoController;
@@ -16,6 +19,7 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StocktakeController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
+use App\Http\Controllers\WalletController;
 use App\Http\Controllers\WorkUnitController;
 use Illuminate\Support\Facades\Route;
 
@@ -79,9 +83,33 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->middleware('throttle:sales')->name('sales.void');
         Route::post('/sales/{sale}/return', [SaleController::class, 'return'])->middleware('throttle:sales')->name('sales.return');
 
+        // Saldo anggota (aplikasi anggota).
+        Route::get('/me/wallet', [MemberWalletController::class, 'show'])->name('me.wallet');
+        Route::get('/me/wallet/transactions', [MemberWalletController::class, 'transactions'])->name('me.wallet.transactions');
+        Route::put('/me/wallet/pin', [MemberWalletController::class, 'changePin'])->middleware('throttle:pin')->name('me.wallet.pin');
+        Route::post('/me/pay-tokens', [MemberWalletController::class, 'issueToken'])->middleware('throttle:pin')->name('me.pay-tokens.store');
+        Route::get('/me/pay-tokens/{payToken}', [MemberWalletController::class, 'showToken'])->name('me.pay-tokens.show');
+        Route::get('/me/pos-bills/{code}', [MemberWalletController::class, 'showBill'])->name('me.pos-bills.show');
+        Route::post('/me/pos-bills/{code}/authorize', [MemberWalletController::class, 'authorizeBill'])->middleware('throttle:pin')->name('me.pos-bills.authorize');
+
+        // Pembayaran saldo di kasir.
+        Route::post('/pay-tokens/claim', [PayTokenController::class, 'claim'])->middleware('throttle:wallet-pos')->name('pay-tokens.claim');
+        Route::post('/pay-tokens/{payToken}/cancel', [PayTokenController::class, 'cancel'])->name('pay-tokens.cancel');
+        Route::post('/pos-bills', [PosBillController::class, 'store'])->middleware('throttle:wallet-pos')->name('pos-bills.store');
+        Route::get('/pos-bills/{posBill}', [PosBillController::class, 'show'])->name('pos-bills.show');
+        Route::post('/pos-bills/{posBill}/cancel', [PosBillController::class, 'cancel'])->name('pos-bills.cancel');
+
+        // Saldo anggota (admin).
+        Route::get('/wallets/reconciliation', [WalletController::class, 'reconciliation'])->name('wallets.reconciliation');
+        Route::get('/members/{member}/wallet', [WalletController::class, 'show'])->name('members.wallet');
+        Route::get('/members/{member}/wallet/transactions', [WalletController::class, 'transactions'])->name('members.wallet.transactions');
+        Route::post('/members/{member}/wallet/adjustments', [WalletController::class, 'adjust'])->name('members.wallet.adjustments');
+        Route::post('/members/{member}/wallet/reset-pin', [WalletController::class, 'resetPin'])->name('members.wallet.reset-pin');
+
         Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
         Route::post('/imports/products', [ImportController::class, 'storeProducts'])->name('imports.products.store');
         Route::post('/imports/members', [ImportController::class, 'storeMembers'])->name('imports.members.store');
+        Route::post('/imports/opening-balances', [ImportController::class, 'storeOpeningBalances'])->name('imports.opening-balances.store');
         Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
         Route::get('/imports/{import}/rows', [ImportController::class, 'rows'])->name('imports.rows');
         Route::get('/imports/{import}/invalid-rows.csv', [ImportController::class, 'invalidRows'])->name('imports.invalid-rows');

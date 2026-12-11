@@ -5,19 +5,28 @@ namespace App\Services;
 use App\Enums\DiscountType;
 use App\Enums\ErrorCode;
 use App\Enums\PaymentMethod;
+use App\Enums\PayTokenStatus;
+use App\Enums\PosBillStatus;
 use App\Enums\SaleSource;
 use App\Enums\SaleStatus;
 use App\Enums\StockMovementType;
+use App\Enums\WalletTransactionType;
 use App\Exceptions\BusinessException;
+use App\Models\CashShift;
+use App\Models\Member;
+use App\Models\PosBill;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
+use App\Models\Wallet;
+use App\Models\WalletPayToken;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * @phpstan-type SaleItemInput array{product_id: int, quantity: int}
- * @phpstan-type PaymentInput array{method: PaymentMethod, amount: int, cash_received: int|null}
+ * @phpstan-type PaymentInput array{method: PaymentMethod, amount: int, cash_received: int|null, pay_token_id: int|null, pos_bill_id: int|null}
+ * @phpstan-type WalletPayment array{member: Member, wallet: Wallet, amount: int, token: WalletPayToken|null, bill: PosBill|null}
  */
 class SaleService
 {
@@ -26,6 +35,7 @@ class SaleService
         private readonly CashShiftService $shifts,
         private readonly SupervisorAuthorizer $supervisor,
         private readonly StockLedger $ledger,
+        private readonly WalletLedger $wallets,
         private readonly NumberSequence $numbers,
         private readonly AuditLogger $audit,
     ) {}
@@ -81,6 +91,9 @@ class SaleService
                 return [$existing, true];
             }
 
+            // Urutan kunci: shift → kode bayar/QR tagihan → dompet → produk.
+            $walletPayment = $this->lockWalletPayment($payments, $cashier, $shift);
+
             // Kunci produk berurutan id sebelum insert yang ber-foreign key ke produk (mencegah deadlock).
             $calculation = $this->calculator->calculate($this->products($items, lock: true), $items, $discountType, $discountValue);
 
@@ -94,6 +107,7 @@ class SaleService
                 'number' => $this->numbers->nextDaily($sequence),
                 'cash_shift_id' => $shift->id,
                 'cashier_id' => $cashier->id,
+                'member_id' => $walletPayment['member']->id ?? null,
                 'source' => SaleSource::Kasir,
                 'status' => SaleStatus::Completed,
                 'subtotal' => $calculation->subtotal,
@@ -132,7 +146,13 @@ class SaleService
                     'amount' => $payment['amount'],
                     'cash_received' => $payment['cash_received'],
                     'change_amount' => $payment['method'] === PaymentMethod::Cash ? (int) $payment['cash_received'] - $payment['amount'] : null,
+                    'wallet_pay_token_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pay_token_id'] : null,
+                    'pos_bill_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pos_bill_id'] : null,
                 ]);
+            }
+
+            if ($walletPayment !== null) {
+                $this->chargeWallet($walletPayment, $sale);
             }
 
             if ($sale->discount_authorized_by !== null) {
@@ -147,6 +167,93 @@ class SaleService
 
             return [$sale, false];
         }, attempts: 3);
+    }
+
+    /**
+     * Memvalidasi dan mengunci kode bayar / QR tagihan serta dompet anggota untuk pembayaran saldo.
+     * Jumlah saldo harus sama dengan nominal yang ditebus/disetujui; saldo diperiksa ulang saat dipotong.
+     *
+     * @param  list<PaymentInput>  $payments
+     * @return WalletPayment|null
+     */
+    private function lockWalletPayment(array $payments, User $cashier, CashShift $shift): ?array
+    {
+        $index = array_search(PaymentMethod::Wallet, array_column($payments, 'method'), true);
+
+        if ($index === false) {
+            return null;
+        }
+
+        $payment = $payments[$index];
+        $token = null;
+        $bill = null;
+
+        if (($payment['pay_token_id'] === null) === ($payment['pos_bill_id'] === null)) {
+            throw new BusinessException(ErrorCode::ValidationFailed, 'Pembayaran saldo butuh tepat satu kode bayar atau QR tagihan.', 422, [
+                "payments.{$index}.pay_token_id" => ['Isi salah satu: pay_token_id atau pos_bill_id.'],
+            ]);
+        }
+
+        if ($payment['pay_token_id'] !== null) {
+            $token = WalletPayToken::query()->whereKey($payment['pay_token_id'])->lockForUpdate()->first();
+
+            if ($token === null || $token->claimed_by !== $cashier->id || $token->cash_shift_id !== $shift->id) {
+                throw new BusinessException(ErrorCode::PayCodeInvalid, 'Kode bayar belum ditebus oleh kasir ini.', 422);
+            }
+
+            match ($token->effectiveStatus()) {
+                PayTokenStatus::Claimed => null,
+                PayTokenStatus::Used => throw new BusinessException(ErrorCode::PayCodeUsed, 'Kode bayar sudah dipakai.', 409),
+                default => throw new BusinessException(ErrorCode::PayCodeExpired, 'Tebusan kode bayar sudah tidak berlaku. Minta anggota membuat kode baru.', 422),
+            };
+
+            $member = $token->member;
+            $amount = (int) $token->claimed_amount;
+        } else {
+            $bill = PosBill::query()->whereKey($payment['pos_bill_id'])->lockForUpdate()->first();
+
+            if ($bill === null || $bill->cashier_id !== $cashier->id || $bill->cash_shift_id !== $shift->id) {
+                throw new BusinessException(ErrorCode::PosBillClosed, 'Tagihan tidak ditemukan untuk kasir ini.', 422);
+            }
+
+            match ($bill->effectiveStatus()) {
+                PosBillStatus::Authorized => null,
+                PosBillStatus::Expired => throw new BusinessException(ErrorCode::PosBillExpired, 'Tagihan sudah kedaluwarsa.', 422),
+                default => throw new BusinessException(ErrorCode::PosBillClosed, 'Tagihan belum disetujui anggota atau sudah ditutup.', 409),
+            };
+
+            /** @var Member $member */
+            $member = $bill->member;
+            $amount = (int) $bill->wallet_amount;
+        }
+
+        PayTokenService::assertActive($member);
+
+        if ($payment['amount'] !== $amount) {
+            throw new BusinessException(ErrorCode::ValidationFailed, 'Jumlah saldo tidak sama dengan nominal yang disetujui.', 422, [
+                "payments.{$index}.amount" => ['Jumlah saldo harus Rp '.$this->rupiah($amount).'.'],
+            ]);
+        }
+
+        /** @var Wallet $wallet */
+        $wallet = Wallet::query()->where('member_id', $member->id)->lockForUpdate()->firstOrFail();
+
+        if ($wallet->balance < $amount) {
+            throw new BusinessException(ErrorCode::WalletInsufficient, 'Saldo anggota berubah dan kini tidak cukup. Tebus ulang kode atau buat QR tagihan baru.', 409);
+        }
+
+        return ['member' => $member, 'wallet' => $wallet, 'amount' => $amount, 'token' => $token, 'bill' => $bill];
+    }
+
+    /**
+     * @param  WalletPayment  $payment
+     */
+    private function chargeWallet(array $payment, Sale $sale): void
+    {
+        $this->wallets->record($payment['wallet'], WalletTransactionType::Purchase, -$payment['amount'], $sale, "Belanja {$sale->number}");
+
+        $payment['token']?->update(['status' => PayTokenStatus::Used, 'sale_id' => $sale->id, 'used_at' => now()]);
+        $payment['bill']?->update(['status' => PosBillStatus::Completed, 'sale_id' => $sale->id, 'completed_at' => now()]);
     }
 
     private function findReplay(User $cashier, string $idempotencyKey, string $requestHash): ?Sale

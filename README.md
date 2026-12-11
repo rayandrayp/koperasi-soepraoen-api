@@ -134,6 +134,40 @@ Diskon di atas batas, void, dan retur butuh otorisasi admin: kasir mengirim `sup
 
 Nomor struk `TRX-YYYYMMDD-0001` berurutan per hari (WIB) dan aman terhadap beberapa kasir sekaligus.
 
+## Saldo anggota
+
+Saldo hanya untuk belanja: tidak ada top-up tunai/online dan tidak ada penarikan. Saldo adalah jumlah baris `wallet_transactions`; `wallets.balance` hanya cache. Mutasi hanya ditulis oleh `WalletLedger` dan tidak pernah diubah atau dihapus.
+
+Anggota membuat PIN 6 digit di aplikasi (`PUT /api/v1/me/wallet/pin`). Kasir tidak pernah memasukkan PIN anggota. Ada dua cara bayar:
+
+- **Kode bayar:** anggota memasukkan PIN (`POST /api/v1/me/pay-tokens`) dan menunjukkan kode 12 digit. Kasir menebusnya (`POST /api/v1/pay-tokens/claim` dengan `amount_due`), lalu membuat penjualan dengan pembayaran `{ method: "wallet", amount: wallet_amount, pay_token_id }` ditambah tunai untuk sisanya.
+- **QR tagihan:** kasir membuat tagihan (`POST /api/v1/pos-bills`), anggota memindai dan menyetujui dengan PIN, kasir memantau `GET /api/v1/pos-bills/{id}` sampai `authorized`, lalu membuat penjualan dengan `pos_bill_id`.
+
+Saldo baru dipotong saat penjualan dibuat. Void/retur mengembalikan saldo otomatis.
+
+Saldo awal dari sistem lama diimpor lewat `POST /api/v1/imports/opening-balances`:
+
+| Kolom | Wajib | Keterangan |
+|---|---|---|
+| `no_anggota` | ya | Anggota harus sudah ada dan belum punya saldo awal |
+| `saldo` | ya | Rupiah bulat, 0–1.000.000.000; 0 dilewati |
+| `tanggal_cutoff` | ya | Tanggal saldo di sistem lama; tidak boleh di masa depan |
+
+Commit wajib `{ "control_total": <total saldo menurut sistem lama> }` dan ditolak bila ada baris bermasalah atau total berbeda.
+
+Pemeriksaan cache saldo terhadap ledger (keluar dengan kode gagal bila ada selisih):
+
+```bash
+php artisan wallet:check
+```
+
+| Variabel | Default | Arti |
+|---|---|---|
+| `WALLET_PIN_LOCK_MINUTES` | 15 | Lama kunci setelah 5 kali PIN salah |
+| `WALLET_PAY_TOKEN_TTL_SECONDS` | 60 | Masa berlaku kode bayar |
+| `WALLET_POS_BILL_TTL_SECONDS` | 300 | Masa berlaku QR tagihan |
+| `WALLET_CLAIM_TTL_SECONDS` | 300 | Batas waktu menyelesaikan penjualan setelah kode ditebus / tagihan disetujui |
+
 ## Autentikasi (SPA)
 
 Frontend dan API berjalan di domain yang sama, dan autentikasi memakai cookie sesi.

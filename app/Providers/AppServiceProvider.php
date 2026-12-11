@@ -12,6 +12,7 @@ use App\Models\StockAdjustment;
 use App\Models\Stocktake;
 use App\Models\Supplier;
 use App\Models\Unit;
+use App\Models\Wallet;
 use App\Models\WorkUnit;
 use App\Policies\AdminOnlyPolicy;
 use App\Policies\MasterDataPolicy;
@@ -38,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($model, MasterDataPolicy::class);
         }
 
-        foreach ([Supplier::class, Purchase::class, Stocktake::class] as $model) {
+        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class] as $model) {
             Gate::policy($model, AdminOnlyPolicy::class);
         }
 
@@ -60,6 +61,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Penjualan, void, dan retur per pengguna: cukup longgar untuk kasir sibuk, menahan skrip liar.
         RateLimiter::for('sales', fn (Request $request) => Limit::perMinute(60)->by((string) $request->user()?->getAuthIdentifier()));
+
+        // Pemakaian PIN saldo (selain penguncian per dompet) dan operasi saldo di kasir.
+        RateLimiter::for('pin', fn (Request $request) => Limit::perMinute(10)->by((string) $request->user()?->getAuthIdentifier()));
+        RateLimiter::for('wallet-pos', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
 
         Scramble::configure()->withDocumentTransformers(function (OpenApi $openApi) {
             $this->useApiErrorSchemaForErrors($openApi);

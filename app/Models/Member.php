@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -24,12 +25,21 @@ use Illuminate\Support\Carbon;
  * @property Carbon $updated_at
  * @property-read User $user
  * @property-read WorkUnit $workUnit
+ * @property-read Wallet $wallet
  */
 #[Fillable(['member_number', 'user_id', 'name', 'work_unit_id', 'phone', 'status', 'joined_at', 'salary_deduction_amount'])]
 class Member extends Model
 {
     /** @use HasFactory<MemberFactory> */
     use HasFactory;
+
+    /**
+     * Setiap anggota punya tepat satu dompet sejak dibuat.
+     */
+    protected static function booted(): void
+    {
+        static::created(fn (Member $member) => Wallet::create(['member_id' => $member->id]));
+    }
 
     /**
      * @return array<string, string>
@@ -57,5 +67,13 @@ class Member extends Model
     public function workUnit(): BelongsTo
     {
         return $this->belongsTo(WorkUnit::class);
+    }
+
+    /**
+     * @return HasOne<Wallet, $this>
+     */
+    public function wallet(): HasOne
+    {
+        return $this->hasOne(Wallet::class);
     }
 }
