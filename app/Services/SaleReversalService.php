@@ -18,9 +18,10 @@ use App\Models\Wallet;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Void dan retur seluruh transaksi: stok dikembalikan (`sale_return_in`) dan tunai dicatat keluar
- * dari kas shift pemroses. Void hanya selama shift penjualan masih terbuka (uang keluar dari
- * laci yang sama); retur memakai shift terbuka milik pemroses dan dibatasi sekian hari.
+ * Void dan retur seluruh transaksi: stok dikembalikan (`sale_return_in`), tunai dan porsi QRIS
+ * dicatat keluar tunai dari kas shift pemroses, dan saldo dikembalikan lewat refund. Void hanya
+ * selama shift penjualan masih terbuka (uang keluar dari laci yang sama); retur memakai shift
+ * terbuka milik pemroses dan dibatasi sekian hari.
  */
 class SaleReversalService
 {
@@ -75,6 +76,8 @@ class SaleReversalService
 
             $cashRefunded = (int) $locked->payments()->where('method', PaymentMethod::Cash->value)->sum('amount');
             $walletRefunded = (int) $locked->payments()->where('method', PaymentMethod::Wallet->value)->sum('amount');
+            // QRIS dikembalikan tunai dari kas shift pemroses (refund lewat gateway di luar cakupan).
+            $qrisRefundedCash = (int) $locked->payments()->where('method', PaymentMethod::Qris->value)->sum('amount');
 
             $reversal = SaleReversal::create([
                 'sale_id' => $locked->id,
@@ -83,6 +86,7 @@ class SaleReversalService
                 'cash_shift_id' => $shift->id,
                 'cash_refunded' => $cashRefunded,
                 'wallet_refunded' => $walletRefunded,
+                'qris_refunded_cash' => $qrisRefundedCash,
                 'requested_by' => $requester->id,
                 'authorized_by' => $authorizer->id,
                 'idempotency_key' => $idempotencyKey,
@@ -117,6 +121,7 @@ class SaleReversalService
                 'cash_refunded' => $cashRefunded,
                 'cash_shift_id' => $shift->id,
                 'wallet_refunded' => $walletRefunded,
+                'qris_refunded_cash' => $qrisRefundedCash,
                 'reason' => $reason,
                 'authorized_by' => $authorizer->id,
             ]);

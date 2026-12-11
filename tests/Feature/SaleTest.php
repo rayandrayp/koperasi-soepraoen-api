@@ -142,7 +142,7 @@ it('memvalidasi penjualan', function (Closure $payload, string $field) {
     'produk nonaktif' => [fn ($nonaktif) => cashSalePayload([[$nonaktif, 1]], 1000), 'items.0.product_id'],
     'produk ganda' => [fn () => cashSalePayload([[test()->gula, 1], [test()->gula, 1]], 32000), 'items.1.product_id'],
     'jumlah nol' => [fn () => cashSalePayload([[test()->gula, 0]], 1000), 'items.0.quantity'],
-    'metode belum didukung' => [fn () => [...cashSalePayload([[test()->gula, 1]], 16000), 'payments' => [['method' => 'qris', 'amount' => 16000]]], 'payments.0.method'],
+    'metode tidak dikenal' => [fn () => [...cashSalePayload([[test()->gula, 1]], 16000), 'payments' => [['method' => 'transfer', 'amount' => 16000]]], 'payments.0.method'],
     'persen di atas 100' => [fn () => cashSalePayload([[test()->gula, 1]], 16000, null, ['discount' => ['type' => 'percent', 'value' => 101]]), 'discount.value'],
     'tanpa pembayaran' => [fn () => ['items' => [['product_id' => test()->gula->id, 'quantity' => 1]]], 'payments'],
 ]);

@@ -49,9 +49,10 @@ class CashShiftResource extends JsonResource
             'closing_note' => $this->closing_note,
             /**
              * Ringkasan shift (hanya pada detail, shift aktif, dan tutup shift). `payments` berisi total per metode
-             * dari penjualan yang tidak di-void; `cash_out` = tunai keluar untuk void/retur yang diproses di shift ini.
+             * dari penjualan yang tidak di-void; `cash_out` = tunai keluar untuk void/retur yang diproses di shift ini
+             * (termasuk porsi QRIS yang dikembalikan tunai); `qris_unallocated` = QRIS lunas yang belum dipakai penjualan.
              *
-             * @var array{sales_count: int, sales_total: int, voided_count: int, voided_total: int, returns_count: int, returns_cash_refunded: int, payments: array{cash: int, wallet: int, qris: int}, cash_in: int, cash_out: int, expected_cash: int}|null
+             * @var array{sales_count: int, sales_total: int, voided_count: int, voided_total: int, returns_count: int, returns_cash_refunded: int, payments: array{cash: int, wallet: int, qris: int}, qris_unallocated: array{count: int, amount: int}, cash_in: int, cash_out: int, expected_cash: int}|null
              */
             'summary' => $this->when($this->summary !== null, fn () => $this->summary),
         ];

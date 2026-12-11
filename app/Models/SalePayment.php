@@ -17,6 +17,7 @@ use LogicException;
  * @property string|null $reference
  * @property int|null $wallet_pay_token_id
  * @property int|null $pos_bill_id
+ * @property int|null $payment_id Pembayaran QRIS lewat gateway.
  * @property Carbon $created_at
  */
 class SalePayment extends Model

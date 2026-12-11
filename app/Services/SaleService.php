@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\DiscountType;
 use App\Enums\ErrorCode;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Enums\PayTokenStatus;
 use App\Enums\PosBillStatus;
 use App\Enums\SaleSource;
@@ -14,6 +15,7 @@ use App\Enums\WalletTransactionType;
 use App\Exceptions\BusinessException;
 use App\Models\CashShift;
 use App\Models\Member;
+use App\Models\Payment;
 use App\Models\PosBill;
 use App\Models\Product;
 use App\Models\Sale;
@@ -25,7 +27,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * @phpstan-type SaleItemInput array{product_id: int, quantity: int}
- * @phpstan-type PaymentInput array{method: PaymentMethod, amount: int, cash_received: int|null, pay_token_id: int|null, pos_bill_id: int|null}
+ * @phpstan-type PaymentInput array{method: PaymentMethod, amount: int, cash_received: int|null, pay_token_id: int|null, pos_bill_id: int|null, qris_payment_id: int|null}
  * @phpstan-type WalletPayment array{member: Member, wallet: Wallet, amount: int, token: WalletPayToken|null, bill: PosBill|null}
  */
 class SaleService
@@ -91,8 +93,9 @@ class SaleService
                 return [$existing, true];
             }
 
-            // Urutan kunci: shift → kode bayar/QR tagihan → dompet → produk.
+            // Urutan kunci: shift → kode bayar/QR tagihan → dompet → pembayaran QRIS → produk.
             $walletPayment = $this->lockWalletPayment($payments, $cashier, $shift);
+            $qrisPayment = $this->lockQrisPayment($payments, $cashier, $shift);
 
             // Kunci produk berurutan id sebelum insert yang ber-foreign key ke produk (mencegah deadlock).
             $calculation = $this->calculator->calculate($this->products($items, lock: true), $items, $discountType, $discountValue);
@@ -148,12 +151,15 @@ class SaleService
                     'change_amount' => $payment['method'] === PaymentMethod::Cash ? (int) $payment['cash_received'] - $payment['amount'] : null,
                     'wallet_pay_token_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pay_token_id'] : null,
                     'pos_bill_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pos_bill_id'] : null,
+                    'payment_id' => $payment['method'] === PaymentMethod::Qris ? $qrisPayment?->id : null,
                 ]);
             }
 
             if ($walletPayment !== null) {
                 $this->chargeWallet($walletPayment, $sale);
             }
+
+            $qrisPayment?->update(['sale_id' => $sale->id]);
 
             if ($sale->discount_authorized_by !== null) {
                 $this->audit->record('sale.discount_authorized', $sale, null, [
@@ -243,6 +249,47 @@ class SaleService
         }
 
         return ['member' => $member, 'wallet' => $wallet, 'amount' => $amount, 'token' => $token, 'bill' => $bill];
+    }
+
+    /**
+     * Mengunci pembayaran QRIS yang sudah lunas milik kasir dan shift ini. Satu pembayaran QRIS
+     * hanya untuk satu penjualan, dengan nominal yang sama persis.
+     *
+     * @param  list<PaymentInput>  $payments
+     */
+    private function lockQrisPayment(array $payments, User $cashier, CashShift $shift): ?Payment
+    {
+        $index = array_search(PaymentMethod::Qris, array_column($payments, 'method'), true);
+
+        if ($index === false) {
+            return null;
+        }
+
+        $input = $payments[$index];
+        $payment = Payment::query()->whereKey($input['qris_payment_id'])->lockForUpdate()->first();
+
+        if ($payment === null || $payment->user_id !== $cashier->id
+            || $payment->payable_type !== $shift->getMorphClass() || $payment->payable_id !== $shift->id) {
+            throw new BusinessException(ErrorCode::QrisPaymentInvalid, 'Pembayaran QRIS tidak ditemukan untuk kasir dan shift ini.', 422);
+        }
+
+        if ($payment->sale_id !== null) {
+            throw new BusinessException(ErrorCode::QrisPaymentUsed, 'Pembayaran QRIS ini sudah dipakai untuk penjualan lain.', 409);
+        }
+
+        match ($payment->status) {
+            PaymentStatus::Paid => null,
+            PaymentStatus::Pending => throw new BusinessException(ErrorCode::QrisPaymentNotPaid, 'QRIS belum dibayar pelanggan.', 409),
+            default => throw new BusinessException(ErrorCode::QrisPaymentInvalid, 'QRIS sudah tidak berlaku. Buat QRIS baru.', 422),
+        };
+
+        if ($input['amount'] !== $payment->amount) {
+            throw new BusinessException(ErrorCode::ValidationFailed, 'Jumlah QRIS tidak sama dengan nominal yang dibayar pelanggan.', 422, [
+                "payments.{$index}.amount" => ['Jumlah QRIS harus Rp '.$this->rupiah($payment->amount).'.'],
+            ]);
+        }
+
+        return $payment;
     }
 
     /**

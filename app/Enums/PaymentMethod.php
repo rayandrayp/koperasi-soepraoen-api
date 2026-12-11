@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Metode pembayaran. M3 hanya menerima `cash`; `wallet` (M4) dan `qris` (M5) menyusul.
+ * Metode pembayaran penjualan. `qris` merujuk ke pembayaran gateway yang sudah lunas (`payments`).
  */
 enum PaymentMethod: string
 {

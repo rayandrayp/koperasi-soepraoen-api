@@ -14,6 +14,9 @@ use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\Wallet;
 use App\Models\WorkUnit;
+use App\Payments\FakeGateway;
+use App\Payments\MidtransGateway;
+use App\Payments\PaymentGateway;
 use App\Policies\AdminOnlyPolicy;
 use App\Policies\MasterDataPolicy;
 use Dedoc\Scramble\Scramble;
@@ -24,15 +27,35 @@ use Dedoc\Scramble\Support\Generator\Types\ArrayType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use LogicException;
 
 class AppServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->singleton(PaymentGateway::class, function (Application $app) {
+            return match (config('koperasi.payments.gateway')) {
+                'midtrans' => new MidtransGateway(
+                    (string) config('koperasi.payments.midtrans.server_key'),
+                    (bool) config('koperasi.payments.midtrans.is_production'),
+                    (string) config('koperasi.payments.midtrans.qris_acquirer'),
+                ),
+                'fake' => $app->isProduction()
+                    ? throw new LogicException('Gateway tiruan tidak boleh dipakai di production; atur PAYMENT_GATEWAY.')
+                    : new FakeGateway($app->make(Repository::class)),
+                default => throw new LogicException('PAYMENT_GATEWAY tidak dikenal.'),
+            };
+        });
+    }
+
     public function boot(): void
     {
         foreach ([WorkUnit::class, Category::class, Unit::class] as $model) {
@@ -65,6 +88,10 @@ class AppServiceProvider extends ServiceProvider
         // Pemakaian PIN saldo (selain penguncian per dompet) dan operasi saldo di kasir.
         RateLimiter::for('pin', fn (Request $request) => Limit::perMinute(10)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('wallet-pos', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
+
+        // QRIS kasir dan notifikasi gateway (per IP; gateway mengirim ulang bila ditolak).
+        RateLimiter::for('qris', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
+        RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by((string) $request->ip()));
 
         Scramble::configure()->withDocumentTransformers(function (OpenApi $openApi) {
             $this->useApiErrorSchemaForErrors($openApi);

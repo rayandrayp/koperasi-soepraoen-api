@@ -8,6 +8,7 @@ use App\Http\Controllers\HeldCartController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberWalletController;
+use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\PayTokenController;
 use App\Http\Controllers\PosBillController;
 use App\Http\Controllers\ProductBarcodeController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductPhotoController;
 use App\Http\Controllers\ProductStockController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\QrisPaymentController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StocktakeController;
 use App\Http\Controllers\SupplierController;
@@ -28,6 +30,11 @@ Route::get('/health', HealthController::class)->name('health');
 Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('auth.login');
+
+// Notifikasi payment gateway: tanpa sesi/CSRF, keaslian diperiksa lewat signature.
+Route::post('/webhooks/midtrans', [PaymentWebhookController::class, 'midtrans'])
+    ->middleware('throttle:webhooks')
+    ->name('webhooks.midtrans');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
@@ -98,6 +105,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/pos-bills', [PosBillController::class, 'store'])->middleware('throttle:wallet-pos')->name('pos-bills.store');
         Route::get('/pos-bills/{posBill}', [PosBillController::class, 'show'])->name('pos-bills.show');
         Route::post('/pos-bills/{posBill}/cancel', [PosBillController::class, 'cancel'])->name('pos-bills.cancel');
+
+        // QRIS di kasir (payment gateway).
+        Route::post('/qris-payments', [QrisPaymentController::class, 'store'])->middleware('throttle:qris')->name('qris-payments.store');
+        Route::get('/qris-payments/{payment}', [QrisPaymentController::class, 'show'])->name('qris-payments.show');
+        Route::post('/qris-payments/{payment}/cancel', [QrisPaymentController::class, 'cancel'])->middleware('throttle:qris')->name('qris-payments.cancel');
 
         // Saldo anggota (admin).
         Route::get('/wallets/reconciliation', [WalletController::class, 'reconciliation'])->name('wallets.reconciliation');
