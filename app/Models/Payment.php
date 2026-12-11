@@ -33,7 +33,7 @@ use LogicException;
  * @property array<string, mixed>|null $raw_response
  * @property Carbon $created_at
  * @property Carbon $updated_at
- * @property-read CashShift $payable
+ * @property-read CashShift|Order $payable
  * @property-read User $user
  * @property-read Sale|null $sale
  */

@@ -2,6 +2,32 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.6.0 — 2026-12-11 (Milestone 6)
+
+Ditambahkan:
+- Katalog anggota:
+  - `GET /catalog/products` (filter `q`, `category_id`, `in_stock`; urut `name`, `selling_price`) — `price`, `stock_available`, `in_stock`, `photo_url`; tanpa harga beli dan stok fisik.
+  - `GET /catalog/categories`, `GET /store` (jam buka, batas reservasi).
+- Pesanan online (aplikasi anggota):
+  - `POST /me/orders/preview` — `{ items[] }` → item dengan harga saat ini dan `total`.
+  - `POST /me/orders` (201; 200 bila pengulangan) — header `Idempotency-Key`; `{ items[], payment_method: wallet|qris|pay_at_store, pin? }`.
+  - `GET /me/orders`, `GET /me/orders/{id}` (polling QRIS), `POST /me/orders/{id}/cancel` — `{ reason? }`.
+- Pesanan online (staf):
+  - `GET /orders` (filter `q`, `status`, `payment_method`, `from`, `to`), `GET /orders/{id}`.
+  - `POST /orders/{id}/status` — `{ status: preparing|ready_for_pickup }`.
+  - `POST /orders/{id}/complete` — `{ pickup_code }` untuk pesanan saldo/QRIS.
+  - `POST /orders/{id}/cancel` (admin) — `{ reason }`.
+- `Order`: `number`, `status` (`pending_payment`, `paid`, `preparing`, `ready_for_pickup`, `completed`, `cancelled`, `expired`), `payment_method`, `total`, `pickup_code` (hanya untuk pemesan), `reservation_expires_at`, `items`, `qris`, `sale_number`, `history`, info refund.
+- Kode error baru: `ORDER_NOT_PAYABLE` (409), `ORDER_INVALID_TRANSITION` (409), `ORDER_EXPIRED` (409), `PICKUP_CODE_INVALID` (422). Kini dipakai: `ORDER_NOT_CANCELLABLE` (409), `PAY_CODE_NOT_OWNER` (422).
+
+Diubah:
+- `POST /sales`: menerima `order_id` + `pickup_code` (tanpa `items`, `discount`, `supervisor`) untuk pesanan bayar di toko. `items` kini wajib hanya bila `order_id` kosong.
+- `POST /sales` menolak stok yang sedang dipesan online (`STOCK_INSUFFICIENT`).
+- `POST /pay-tokens/claim` dan `POST /pos-bills` menerima `order_id` opsional; kode/tagihan harus milik anggota pemesan (`PAY_CODE_NOT_OWNER`).
+- `Product.stock_available` kini dikurangi reservasi pesanan online.
+- `Sale`: menambah `order { id, number }`; `cash_shift_id` bisa kosong untuk pesanan yang dibayar online. Penjualan tanpa shift tidak bisa di-void (`VOID_NOT_ALLOWED`).
+- Ringkasan shift: menambah `order_refunds_cash`; `cash_out` dan `expected_cash` memasukkan pengembalian tunai pesanan QRIS yang dibatalkan admin.
+
 ## 0.5.0 — 2026-12-11 (Milestone 5)
 
 Ditambahkan:

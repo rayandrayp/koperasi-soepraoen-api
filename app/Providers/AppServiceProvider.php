@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Enums\ErrorCode;
 use App\Models\Category;
 use App\Models\ImportBatch;
+use App\Models\Order;
 use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\SaleReversal;
@@ -66,9 +67,10 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($model, AdminOnlyPolicy::class);
         }
 
-        // Nama pendek untuk referensi mutasi stok yang tampil di API (kartu stok).
+        // Nama pendek untuk referensi mutasi stok dan saldo yang tampil di API (kartu stok).
         Relation::morphMap([
             'import_batch' => ImportBatch::class,
+            'order' => Order::class,
             'purchase' => Purchase::class,
             'sale' => Sale::class,
             'sale_reversal' => SaleReversal::class,
@@ -90,6 +92,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('wallet-pos', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
 
         // QRIS kasir dan notifikasi gateway (per IP; gateway mengirim ulang bila ditolak).
+        RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(20)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('qris', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by((string) $request->ip()));
 

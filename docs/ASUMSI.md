@@ -185,6 +185,46 @@ Keputusan tambahan saat implementasi:
 - **Kombinasi saldo + QRIS:** tebusan kode bayar hanya berlaku 5 menit, sedangkan QRIS bisa lebih lama dibayar. Karena itu frontend sebaiknya meminta kode bayar/QR tagihan **setelah** QRIS lunas.
 - **Sidik `Idempotency-Key` penjualan** menyertakan `qris_payment_id` hanya bila terisi, agar sidik penjualan tunai/saldo lama tidak berubah.
 
+## Milestone 6 — pesanan online (disetujui pemilik proyek, 2026-12-11)
+
+- **Reservasi bukan mutasi stok (menyimpang dari spec §7.3).** Tipe mutasi `online_reservation` dan `reservation_release` tidak dipakai.
+  - `stock_on_hand` tetap stok fisik.
+  - Stok tersedia = stok fisik − jumlah `order_items` pada pesanan yang menahan stok: `paid`, `preparing`, `ready_for_pickup`, atau `pending_payment` yang `reservation_expires_at`-nya belum lewat.
+  - Akibatnya reservasi yang lewat batas langsung lepas tanpa menunggu cron, dan stok fisik di buku mutasi hanya berubah saat barang benar-benar keluar (`sale_out` saat serah terima).
+- **Batas reservasi:** QRIS 30 menit, bayar di toko 120 menit (`ORDER_QRIS_RESERVATION_MINUTES`, `ORDER_PAY_AT_STORE_RESERVATION_MINUTES`). Pesanan yang lewat batas menjadi `expired` tanpa sanksi. Pesanan yang sudah dibayar tidak pernah kedaluwarsa otomatis; admin membatalkannya dengan refund.
+- **Bayar di toko:** kasir memanggil `POST /sales` dengan `order_id` dan `pickup_code`, tanpa `items`/`discount`.
+  - Pembayaran bisa tunai, QRIS kasir, atau saldo. Kode bayar/QR tagihan saldo harus milik anggota pemesan (`PAY_CODE_NOT_OWNER`).
+  - Pesanan langsung `paid` lalu `completed`; keduanya tercatat di riwayat.
+  - Penjualannya bersumber `online` dan masuk shift kasir.
+- **Pesanan prabayar (saldo/QRIS)** dicatat sebagai penjualan sumber `online` saat serah terima, dengan `cash_shift_id` kosong karena uangnya diterima saat checkout, bukan di laci kasir. Penjualan ini tidak bisa di-void (`VOID_NOT_ALLOWED`); koreksinya lewat retur.
+- **Pembatalan:**
+  - Anggota boleh membatalkan sebelum pesanan disiapkan, kecuali pesanan QRIS yang sudah dibayar.
+  - Admin boleh membatalkan dengan alasan kapan pun sebelum selesai.
+  - Saldo dikembalikan lewat transaksi `refund`.
+  - QRIS yang sudah dibayar dikembalikan tunai dari shift terbuka admin (`orders.qris_refunded_cash`, `refund_cash_shift_id`); jumlahnya masuk `cash_out` shift (`summary.order_refunds_cash`).
+  - Setiap pembatalan dicatat di audit `order.cancelled`.
+- **Keranjang di sisi klien.** Saldo harus menutup seluruh total pesanan. Jam buka hanya tampilan. Pesanan online tanpa diskon.
+
+Keputusan tambahan saat implementasi:
+- **Transaksi yang memeriksa reservasi memakai READ COMMITTED** (checkout, penjualan kasir, bayar di toko, pelunasan QRIS pesanan). Setiap penambahan reservasi terjadi sambil memegang kunci produk. Setelah produk dikunci, hitungan reservasi harus membaca data yang sudah di-commit terbaru, bukan snapshot REPEATABLE READ yang diambil sebelum kunci didapat. Test konkurensi checkout vs. penjualan kasir menangkap oversell sebelum perubahan ini. Transaksi lain tetap REPEATABLE READ.
+- **Nomor pesanan** `ORD-YYMMDDNNN` dari urutan harian, sesuai contoh di spec.
+- **Kode ambil** 4 digit acak. Kode hanya tampil untuk anggota pemesan selama pesanan belum selesai/batal; staf harus memintanya saat serah terima.
+- **Pesanan saldo** langsung `paid`; riwayatnya tidak memuat `pending_payment`.
+- **QRIS pesanan** memakai tabel `payments` dengan `payable` = pesanan.
+  - Berlaku sampai batas reservasi.
+  - Tidak bisa dipakai sebagai QRIS kasir.
+  - Bila gagal dibuat di gateway, pesanan langsung dibatalkan agar stok tidak tertahan.
+- **Pelunasan QRIS yang terlambat:**
+  - Bila pesanan baru lewat batas dan belum ditandai `expired`, pelunasan tetap diterima selama stoknya masih tersedia.
+  - Selain itu, pesanan tidak berubah dan pelunasan dicatat di audit `order.late_payment` untuk ditindaklanjuti admin (dana sudah diterima).
+- **`orders:expire` dijadwalkan tiap menit.** Perintah ini menyinkronkan QRIS lebih dulu (pembayaran di detik terakhir tetap diterima), lalu menandai `expired` dan membatalkan QRIS di gateway. Kebenaran stok tidak bergantung pada perintah ini.
+- **Status `pending_payment` yang lewat batas** ditampilkan dan difilter sebagai `expired` walau belum ditandai cron.
+- **Pembatalan pesanan QRIS yang belum dibayar** membatalkan QRIS di gateway lebih dulu. Bila ternyata sudah lunas, pesanan menjadi `paid` dan pembatalan anggota ditolak `ORDER_NOT_CANCELLABLE`.
+- **Penguncian:** shift → pesanan → kode bayar / QR tagihan → dompet → pembayaran QRIS → produk. Pelunasan QRIS: pembayaran → pesanan → produk.
+- **Rate limit checkout** 20 per menit per pengguna. Satu pesanan maksimal 50 baris dan 999 per item.
+- **Mutasi saldo pesanan** merujuk ke pesanan (`reference_type = order`). Struk penjualan pesanan menampilkan sisa saldo dari mutasi tersebut.
+- **Kategori katalog** hanya kategori aktif yang punya produk online aktif. Katalog tidak menampilkan harga beli dan stok fisik.
+
 ## Belum diputuskan / diketahui terbuka
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.
 - **Sesi anggota nonaktif** hanya dicabut bila `SESSION_DRIVER=database`. Pilihan driver sesi produksi perlu diputuskan.

@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Http\Requests\Order;
+
+use App\Enums\OrderPaymentMethod;
+use App\Enums\OrderStatus;
+use App\Http\Support\ListQuery;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class ListOrdersRequest extends FormRequest
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            /** Cari nomor pesanan (awalan), nomor anggota (tepat), atau nama anggota. Hanya untuk staf. */
+            'q' => ['sometimes', 'string', 'max:50'],
+            /** Status tersimpan; `pending_payment` yang lewat batas tampil sebagai `expired`. */
+            'status' => ['sometimes', Rule::enum(OrderStatus::class)],
+            'payment_method' => ['sometimes', Rule::enum(OrderPaymentMethod::class)],
+            /** Tanggal pesanan mulai (Y-m-d, zona waktu toko). */
+            'from' => ['sometimes', 'date_format:Y-m-d'],
+            /** Tanggal pesanan sampai (Y-m-d, zona waktu toko). */
+            'to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:from'],
+            ...ListQuery::rules(['created_at', 'total', 'number']),
+        ];
+    }
+}

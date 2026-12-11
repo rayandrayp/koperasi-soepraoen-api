@@ -42,6 +42,12 @@ enum ErrorCode: string
     case VoidNotAllowed = 'VOID_NOT_ALLOWED';
     case ReturnPeriodExpired = 'RETURN_PERIOD_EXPIRED';
 
+    // Pesanan online
+    case OrderNotPayable = 'ORDER_NOT_PAYABLE';
+    case OrderInvalidTransition = 'ORDER_INVALID_TRANSITION';
+    case OrderExpired = 'ORDER_EXPIRED';
+    case PickupCodeInvalid = 'PICKUP_CODE_INVALID';
+
     // Pembayaran gateway (QRIS)
     case QrisPaymentInvalid = 'QRIS_PAYMENT_INVALID';
     case QrisPaymentNotPaid = 'QRIS_PAYMENT_NOT_PAID';

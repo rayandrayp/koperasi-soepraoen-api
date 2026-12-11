@@ -7,6 +7,7 @@ use App\Enums\MemberStatus;
 use App\Enums\PayTokenStatus;
 use App\Exceptions\BusinessException;
 use App\Models\Member;
+use App\Models\Order;
 use App\Models\User;
 use App\Models\WalletPayToken;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -57,11 +58,12 @@ class PayTokenService
 
     /**
      * Kasir menebus kode untuk penjualan yang sedang dibayar. Nominal saldo = min(saldo, sisa tagihan).
-     * Kode dikunci sehingga dua kasir yang menebus bersamaan hanya satu yang berhasil.
+     * Kode dikunci sehingga dua kasir yang menebus bersamaan hanya satu yang berhasil. Untuk pesanan
+     * bayar di toko, kode harus milik anggota pemesan.
      */
-    public function claim(string $code, int $amountDue, User $cashier): WalletPayToken
+    public function claim(string $code, int $amountDue, User $cashier, ?Order $order = null): WalletPayToken
     {
-        return DB::transaction(function () use ($code, $amountDue, $cashier) {
+        return DB::transaction(function () use ($code, $amountDue, $cashier, $order) {
             $shift = $this->shifts->lockOpenShift($cashier);
 
             $token = WalletPayToken::query()->where('code', $code)->lockForUpdate()->first();
@@ -75,6 +77,10 @@ class PayTokenService
                 PayTokenStatus::Claimed, PayTokenStatus::Used => throw new BusinessException(ErrorCode::PayCodeUsed, 'Kode bayar sudah dipakai.', 409),
                 PayTokenStatus::Expired, PayTokenStatus::Cancelled => throw new BusinessException(ErrorCode::PayCodeExpired, 'Kode bayar sudah tidak berlaku. Minta anggota membuat kode baru.', 422),
             };
+
+            if ($order !== null && $token->member_id !== $order->member_id) {
+                throw new BusinessException(ErrorCode::PayCodeNotOwner, 'Kode bayar bukan milik anggota pemesan.', 422);
+            }
 
             $member = $token->member;
             self::assertActive($member);

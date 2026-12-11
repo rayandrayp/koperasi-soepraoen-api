@@ -12,6 +12,7 @@ use App\Http\Resources\SaleReceiptResource;
 use App\Http\Resources\SaleResource;
 use App\Http\Support\ListQuery;
 use App\Http\Support\LocalDate;
+use App\Models\Order;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\SaleReversalService;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Gate;
 
 class SaleController extends Controller
 {
-    private const RELATIONS = ['cashier', 'member', 'discountAuthorizer', 'items', 'payments', 'reversal.requester', 'reversal.authorizer'];
+    private const RELATIONS = ['cashier', 'member', 'order', 'discountAuthorizer', 'items', 'payments', 'reversal.requester', 'reversal.authorizer'];
 
     public function __construct(
         private readonly SaleService $sales,
@@ -76,6 +77,10 @@ class SaleController extends Controller
      *
      * Pembayaran `qris` memakai `qris_payment_id` yang sudah `paid` milik kasir dan shift ini:
      * `QRIS_PAYMENT_NOT_PAID` (409), `QRIS_PAYMENT_USED` (409), `QRIS_PAYMENT_INVALID` (422).
+     *
+     * Pesanan online "bayar di toko": kirim `order_id` dan `pickup_code` tanpa `items`. Pesanan langsung selesai.
+     * Error: `PICKUP_CODE_INVALID` (422), `ORDER_NOT_PAYABLE` (409), `ORDER_EXPIRED` (409),
+     * `PAY_CODE_NOT_OWNER` (422) bila saldo bukan milik pemesan.
      */
     public function store(StoreSaleRequest $request): JsonResponse
     {
@@ -84,16 +89,25 @@ class SaleController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        [$sale, $replayed] = $this->sales->create(
-            $user,
-            $request->cartItems(),
-            $request->discountType(),
-            $request->discountValue(),
-            $request->payments(),
-            $request->supervisor(),
-            $request->idempotencyKey(),
-            $request->fingerprint(),
-        );
+        [$sale, $replayed] = $request->filled('order_id')
+            ? $this->sales->createForOrder(
+                $user,
+                Order::query()->findOrFail($request->integer('order_id')),
+                $request->string('pickup_code')->value(),
+                $request->payments(),
+                $request->idempotencyKey(),
+                $request->fingerprint(),
+            )
+            : $this->sales->create(
+                $user,
+                $request->cartItems(),
+                $request->discountType(),
+                $request->discountValue(),
+                $request->payments(),
+                $request->supervisor(),
+                $request->idempotencyKey(),
+                $request->fingerprint(),
+            );
 
         return (new SaleResource($sale->load(self::RELATIONS)))
             ->response()

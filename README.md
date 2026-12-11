@@ -194,6 +194,38 @@ php artisan payments:simulate <id atau order_id> paid   # atau expired, cancelle
 | `MIDTRANS_IS_PRODUCTION` | `false` | `true` untuk API produksi Midtrans |
 | `MIDTRANS_QRIS_ACQUIRER` | `gopay` | Acquirer QRIS Midtrans |
 
+## Pesanan online
+
+Anggota berbelanja dari katalog (`GET /api/v1/catalog/products`). Keranjang disimpan di aplikasi; server menghitung ulang harga saat checkout (`POST /api/v1/me/orders` dengan header `Idempotency-Key`).
+
+Stok tersedia = stok fisik − item pesanan yang masih menahan stok. Reservasi bukan mutasi stok, sehingga stok fisik baru berkurang saat barang diserahkan. Reservasi yang lewat batas langsung lepas tanpa menunggu cron.
+
+| Metode | Saat checkout | Serah terima |
+|---|---|---|
+| `wallet` | PIN wajib, saldo langsung dipotong, pesanan `paid` | `POST /api/v1/orders/{id}/complete` dengan `pickup_code` |
+| `qris` | QR ditampilkan, bayar sebelum batas (30 menit) | sama dengan `wallet` |
+| `pay_at_store` | belum dibayar, ambil sebelum batas (120 menit) | `POST /api/v1/sales` dengan `order_id` + `pickup_code` (tanpa `items`) |
+
+Staf memajukan status lewat `POST /api/v1/orders/{id}/status` (`preparing`, `ready_for_pickup`). Kode ambil hanya terlihat di aplikasi anggota.
+
+Pembatalan:
+- Anggota boleh membatalkan sebelum pesanan disiapkan, kecuali pesanan QRIS yang sudah dibayar.
+- Admin boleh membatalkan dengan alasan.
+- Saldo dikembalikan otomatis. QRIS yang sudah dibayar dikembalikan tunai dari shift admin.
+
+Scheduler menandai pesanan yang lewat batas dan membatalkan QRIS-nya di gateway. Jalankan scheduler di server:
+
+```bash
+php artisan schedule:work   # atau cron: * * * * * php artisan schedule:run
+php artisan orders:expire   # manual
+```
+
+| Variabel | Default | Arti |
+|---|---|---|
+| `ORDER_QRIS_RESERVATION_MINUTES` | 30 | Batas bayar pesanan QRIS |
+| `ORDER_PAY_AT_STORE_RESERVATION_MINUTES` | 120 | Batas ambil pesanan bayar di toko |
+| `STORE_OPEN_AT`, `STORE_CLOSE_AT` | 07:00, 20:00 | Jam buka (hanya tampilan) |
+
 ## Autentikasi (SPA)
 
 Frontend dan API berjalan di domain yang sama, dan autentikasi memakai cookie sesi.

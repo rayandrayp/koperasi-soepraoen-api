@@ -42,6 +42,20 @@ return [
     ],
 
     /*
+    | Pesanan online (ambil di toko). Pesanan menunggu pembayaran menahan stok selama sekian menit
+    | (QRIS dan bayar di toko berbeda). Jam toko hanya ditampilkan di aplikasi.
+    */
+    'orders' => [
+        'qris_reservation_minutes' => (int) env('ORDER_QRIS_RESERVATION_MINUTES', 30),
+        'pay_at_store_reservation_minutes' => (int) env('ORDER_PAY_AT_STORE_RESERVATION_MINUTES', 120),
+        'max_lines' => 50,
+        'store_hours' => [
+            'open' => env('STORE_OPEN_AT', '07:00'),
+            'close' => env('STORE_CLOSE_AT', '20:00'),
+        ],
+    ],
+
+    /*
     | Payment gateway untuk QRIS. Driver `fake` hanya untuk pengembangan lokal dan test
     | (ditolak di production). QRIS berlaku qris_ttl_seconds; status ditanyakan ulang ke
     | gateway paling sering sekali per sync_interval_seconds saat kasir memantau.

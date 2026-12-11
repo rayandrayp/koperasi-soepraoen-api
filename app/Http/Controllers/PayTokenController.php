@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\Role;
 use App\Http\Requests\Wallet\ClaimPayTokenRequest;
 use App\Http\Resources\ClaimedPayTokenResource;
+use App\Models\Order;
 use App\Models\Sale;
 use App\Models\User;
 use App\Models\WalletPayToken;
@@ -24,7 +25,8 @@ class PayTokenController extends Controller
      *
      * Butuh shift terbuka. Mengembalikan anggota dan saldo yang akan dipakai = min(saldo, `amount_due`).
      * Selesaikan dengan `POST /sales` (pembayaran `wallet` + `pay_token_id`) sebelum `claim_expires_at`.
-     * Error: `PAY_CODE_INVALID`, `PAY_CODE_EXPIRED` (422), `PAY_CODE_USED` (409), `WALLET_EMPTY`, `MEMBER_INACTIVE`, `SHIFT_NOT_OPEN`.
+     * Error: `PAY_CODE_INVALID`, `PAY_CODE_EXPIRED` (422), `PAY_CODE_USED` (409), `WALLET_EMPTY`, `MEMBER_INACTIVE`, `SHIFT_NOT_OPEN`,
+     * `PAY_CODE_NOT_OWNER` (422, bila `order_id` diisi dan kode bukan milik pemesan).
      */
     public function claim(ClaimPayTokenRequest $request): ClaimedPayTokenResource
     {
@@ -32,7 +34,8 @@ class PayTokenController extends Controller
 
         /** @var User $user */
         $user = $request->user();
-        $token = $this->tokens->claim($request->string('code')->value(), $request->integer('amount_due'), $user);
+        $order = $request->filled('order_id') ? Order::query()->find($request->integer('order_id')) : null;
+        $token = $this->tokens->claim($request->string('code')->value(), $request->integer('amount_due'), $user, $order);
 
         return new ClaimedPayTokenResource($token->load('member'));
     }

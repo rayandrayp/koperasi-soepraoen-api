@@ -2,12 +2,15 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CashShiftController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HeldCartController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\MemberOrderController;
 use App\Http\Controllers\MemberWalletController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\PayTokenController;
 use App\Http\Controllers\PosBillController;
@@ -98,6 +101,23 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me/pay-tokens/{payToken}', [MemberWalletController::class, 'showToken'])->name('me.pay-tokens.show');
         Route::get('/me/pos-bills/{code}', [MemberWalletController::class, 'showBill'])->name('me.pos-bills.show');
         Route::post('/me/pos-bills/{code}/authorize', [MemberWalletController::class, 'authorizeBill'])->middleware('throttle:pin')->name('me.pos-bills.authorize');
+
+        // Belanja online (aplikasi anggota).
+        Route::get('/catalog/products', [CatalogController::class, 'products'])->name('catalog.products');
+        Route::get('/catalog/categories', [CatalogController::class, 'categories'])->name('catalog.categories');
+        Route::get('/store', [CatalogController::class, 'store'])->name('store');
+        Route::post('/me/orders/preview', [MemberOrderController::class, 'preview'])->name('me.orders.preview');
+        Route::get('/me/orders', [MemberOrderController::class, 'index'])->name('me.orders.index');
+        Route::post('/me/orders', [MemberOrderController::class, 'store'])->middleware('throttle:orders')->name('me.orders.store');
+        Route::get('/me/orders/{order}', [MemberOrderController::class, 'show'])->name('me.orders.show');
+        Route::post('/me/orders/{order}/cancel', [MemberOrderController::class, 'cancel'])->name('me.orders.cancel');
+
+        // Pesanan online (staf).
+        Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        Route::post('/orders/{order}/status', [OrderController::class, 'status'])->name('orders.status');
+        Route::post('/orders/{order}/complete', [OrderController::class, 'complete'])->middleware('throttle:sales')->name('orders.complete');
+        Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
         // Pembayaran saldo di kasir.
         Route::post('/pay-tokens/claim', [PayTokenController::class, 'claim'])->middleware('throttle:wallet-pos')->name('pay-tokens.claim');

@@ -63,8 +63,11 @@ class SaleReceiptResource extends JsonResource
             /** Sisa saldo anggota setelah transaksi (bila bayar dengan saldo). */
             'wallet_balance_after' => WalletTransaction::query()
                 ->where('type', WalletTransactionType::Purchase->value)
-                ->where('reference_type', $this->resource->getMorphClass())
-                ->where('reference_id', $this->id)
+                // Pesanan online yang dibayar saldo saat checkout: mutasinya merujuk ke pesanan.
+                ->where(fn ($q) => $this->order_id === null
+                    ? $q->where('reference_type', $this->resource->getMorphClass())->where('reference_id', $this->id)
+                    : $q->where(fn ($q) => $q->where('reference_type', $this->resource->getMorphClass())->where('reference_id', $this->id))
+                        ->orWhere(fn ($q) => $q->where('reference_type', 'order')->where('reference_id', $this->order_id)))
                 ->value('balance_after'),
         ];
     }

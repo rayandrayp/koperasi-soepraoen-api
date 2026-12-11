@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\StockReservations;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,12 +32,43 @@ use Illuminate\Support\Carbon;
  * @property-read Category $category
  * @property-read Unit $unit
  * @property-read Collection<int, ProductBarcode> $barcodes
+ * @property-read int|string|null $reserved_quantity Diisi oleh scope withReservedQuantity.
  */
 #[Fillable(['sku', 'name', 'category_id', 'unit_id', 'purchase_price', 'selling_price', 'min_stock', 'is_active', 'is_online', 'is_favorite'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
     use HasFactory;
+
+    /**
+     * Menambah kolom `reserved_quantity`: jumlah reservasi pesanan online yang masih aktif.
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeWithReservedQuantity(Builder $query): void
+    {
+        if ($query->getQuery()->columns === null) {
+            $query->select('products.*');
+        }
+
+        $query->selectSub(
+            OrderItem::query()
+                ->whereColumn('order_items.product_id', 'products.id')
+                ->whereIn('order_items.order_id', Order::query()->reserving()->select('orders.id'))
+                ->selectRaw('COALESCE(SUM(order_items.quantity), 0)'),
+            'reserved_quantity',
+        );
+    }
+
+    /**
+     * Stok yang dapat dijual: stok fisik − reservasi aktif (tidak kurang dari 0).
+     */
+    public function stockAvailable(): int
+    {
+        $reserved = $this->reserved_quantity ?? (app(StockReservations::class)->reservedFor([$this->id])[$this->id] ?? 0);
+
+        return max(0, $this->stock_on_hand - (int) $reserved);
+    }
 
     /**
      * @return array<string, string>
