@@ -132,6 +132,10 @@ class SaleReversalService
 
     private function lockSaleShiftForVoid(Sale $sale): CashShift
     {
+        if ($sale->cash_shift_id === null) {
+            throw new BusinessException(ErrorCode::VoidNotAllowed, 'Penjualan pesanan online yang dibayar sebelum diserahkan tidak punya shift. Gunakan retur.', 409);
+        }
+
         /** @var CashShift $shift */
         $shift = CashShift::query()->whereKey($sale->cash_shift_id)->lockForUpdate()->firstOrFail();
 

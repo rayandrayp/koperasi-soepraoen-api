@@ -11,6 +11,7 @@ use App\Enums\SaleStatus;
 use App\Exceptions\BusinessException;
 use App\Models\CashShift;
 use App\Models\HeldCart;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Sale;
 use App\Models\SalePayment;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  *     voided_total: int,
  *     returns_count: int,
  *     returns_cash_refunded: int,
+ *     order_refunds_cash: int,
  *     payments: array{cash: int, wallet: int, qris: int},
  *     qris_unallocated: array{count: int, amount: int},
  *     cash_in: int,
@@ -120,7 +122,7 @@ class CashShiftService
     /**
      * Ringkasan shift. Kas seharusnya = kas awal + tunai masuk dari penjualan shift ini
      * − tunai keluar untuk void/retur yang diproses di shift ini (termasuk porsi QRIS
-     * yang dikembalikan tunai).
+     * yang dikembalikan tunai) − pengembalian tunai pesanan QRIS yang dibatalkan di shift ini.
      *
      * @return ShiftSummary
      */
@@ -159,6 +161,9 @@ class CashShiftService
 
         $returns = $reversals->get(SaleReversalType::Return->value);
         $cashOut = (int) $reversals->sum(fn (SaleReversal $reversal) => (int) $reversal->getAttribute('aggregate_cash'));
+        // Pesanan QRIS yang dibatalkan admin: uangnya dikembalikan tunai dari shift ini.
+        $orderRefunds = (int) Order::query()->where('refund_cash_shift_id', $shift->id)->sum('qris_refunded_cash');
+        $cashOut += $orderRefunds;
 
         // QRIS yang sudah dibayar pelanggan tetapi belum dipakai untuk penjualan: perlu ditindaklanjuti kasir.
         $unallocated = Payment::query()
@@ -176,6 +181,7 @@ class CashShiftService
             'voided_total' => $total(SaleStatus::Voided),
             'returns_count' => (int) $returns?->getAttribute('aggregate_count'),
             'returns_cash_refunded' => (int) $returns?->getAttribute('aggregate_cash'),
+            'order_refunds_cash' => $orderRefunds,
             'payments' => [
                 'cash' => (int) ($payments[PaymentMethod::Cash->value] ?? 0),
                 'wallet' => (int) ($payments[PaymentMethod::Wallet->value] ?? 0),

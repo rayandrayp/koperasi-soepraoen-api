@@ -682,6 +682,326 @@
                 }
             }
         },
+        "/catalog/products": {
+            "get": {
+                "operationId": "catalog.products",
+                "description": "Hanya produk aktif yang dijual online. `stock_available` sudah dikurangi pesanan online yang masih\nmenahan stok.",
+                "summary": "Katalog produk",
+                "tags": [
+                    "Catalog"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nama produk.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "category_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "in_stock",
+                        "in": "query",
+                        "description": "Hanya produk yang stoknya tersedia.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "name",
+                                "selling_price",
+                                "-name",
+                                "-selling_price"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `CatalogProductResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CatalogProductResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/catalog/categories": {
+            "get": {
+                "operationId": "catalog.categories",
+                "description": "Kategori aktif yang punya produk online.",
+                "summary": "Kategori katalog",
+                "tags": [
+                    "Catalog"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "name"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/store": {
+            "get": {
+                "operationId": "store",
+                "description": "Jam buka untuk ditampilkan di aplikasi; pemesanan tetap bisa di luar jam buka.",
+                "summary": "Info toko",
+                "tags": [
+                    "Catalog"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "open_at": {
+                                                    "type": "string",
+                                                    "description": "Jam buka (HH:MM, zona waktu toko)."
+                                                },
+                                                "close_at": {
+                                                    "type": "string"
+                                                },
+                                                "timezone": {
+                                                    "type": "string"
+                                                },
+                                                "qris_reservation_minutes": {
+                                                    "type": "integer",
+                                                    "description": "Batas bayar QRIS dan batas ambil pesanan bayar di toko (menit)."
+                                                },
+                                                "pay_at_store_reservation_minutes": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "open_at",
+                                                "close_at",
+                                                "timezone",
+                                                "qris_reservation_minutes",
+                                                "pay_at_store_reservation_minutes"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/categories": {
             "get": {
                 "operationId": "categories.index",
@@ -2527,6 +2847,464 @@
                 }
             }
         },
+        "/me/orders/preview": {
+            "post": {
+                "operationId": "me.orders.preview",
+                "description": "Menghitung harga dan total dari harga saat ini serta memeriksa stok tersedia, tanpa menyimpan apa pun.\nError: `STOCK_INSUFFICIENT` (409).",
+                "summary": "Pratinjau checkout",
+                "tags": [
+                    "MemberOrder"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PreviewOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`OrderPreviewResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrderPreviewResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/me/orders": {
+            "get": {
+                "operationId": "me.orders.index",
+                "summary": "Pesanan saya",
+                "tags": [
+                    "MemberOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nomor pesanan (awalan), nomor anggota (tepat), atau nama anggota. Hanya untuk staf.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 50
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Status tersimpan; `pending_payment` yang lewat batas tampil sebagai `expired`.",
+                        "schema": {
+                            "$ref": "#/components/schemas/OrderStatus"
+                        }
+                    },
+                    {
+                        "name": "payment_method",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/OrderPaymentMethod"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Tanggal pesanan mulai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Tanggal pesanan sampai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "total",
+                                "number",
+                                "-created_at",
+                                "-total",
+                                "-number"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `OrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/OrderResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "me.orders.store",
+                "description": "Wajib header `Idempotency-Key`. Stok direservasi saat pesanan dibuat; harga dan total dihitung server.\n- `wallet`: PIN wajib, saldo harus menutup seluruh total dan langsung dipotong; pesanan `paid`.\n- `qris`: pesanan `pending_payment` dengan QR di `qris`; bayar sebelum `reservation_expires_at`.\n- `pay_at_store`: pesanan `pending_payment`; bayar dan ambil di kasir sebelum `reservation_expires_at`.\n\nPengulangan dengan key dan isi sama mengembalikan pesanan yang sama (200, header `Idempotent-Replayed: true`).\nError: `STOCK_INSUFFICIENT` (409), `WALLET_INSUFFICIENT` (409), `PIN_INVALID`, `PIN_LOCKED`, `PIN_NOT_SET`,\n`MEMBER_INACTIVE`, `PAYMENT_GATEWAY_ERROR` (502, pesanan QRIS dibatalkan), `IDEMPOTENCY_KEY_REUSED` (422).",
+                "summary": "Checkout",
+                "tags": [
+                    "MemberOrder"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CheckoutRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/me/orders/{order}": {
+            "get": {
+                "operationId": "me.orders.show",
+                "description": "Untuk pesanan QRIS yang belum dibayar, server menanyakan status ke gateway (polling).",
+                "summary": "Detail pesanan saya",
+                "tags": [
+                    "MemberOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "description": "The order ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`OrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/OrderResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "member",
+                                                        "items",
+                                                        "qris",
+                                                        "sale_number",
+                                                        "history"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/me/orders/{order}/cancel": {
+            "post": {
+                "operationId": "me.orders.cancel",
+                "description": "Bisa selama belum disiapkan, kecuali pesanan QRIS yang sudah dibayar (hubungi pengurus). Saldo\ndikembalikan otomatis. Error: `ORDER_NOT_CANCELLABLE` (409).",
+                "summary": "Batalkan pesanan saya",
+                "tags": [
+                    "MemberOrder"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "description": "The order ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CancelOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`OrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/OrderResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "member",
+                                                        "items",
+                                                        "qris",
+                                                        "sale_number",
+                                                        "history"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/me/wallet": {
             "get": {
                 "operationId": "me.wallet",
@@ -3041,10 +3819,549 @@
                 }
             }
         },
+        "/orders": {
+            "get": {
+                "operationId": "orders.index",
+                "summary": "Daftar pesanan",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nomor pesanan (awalan), nomor anggota (tepat), atau nama anggota. Hanya untuk staf.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 50
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Status tersimpan; `pending_payment` yang lewat batas tampil sebagai `expired`.",
+                        "schema": {
+                            "$ref": "#/components/schemas/OrderStatus"
+                        }
+                    },
+                    {
+                        "name": "payment_method",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/OrderPaymentMethod"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Tanggal pesanan mulai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Tanggal pesanan sampai (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "total",
+                                "number",
+                                "-created_at",
+                                "-total",
+                                "-number"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `OrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/OrderResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/orders/{order}": {
+            "get": {
+                "operationId": "orders.show",
+                "description": "Kode ambil tidak ditampilkan ke staf; minta anggota menunjukkannya saat serah terima.",
+                "summary": "Detail pesanan",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "description": "The order ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`OrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/OrderResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "member",
+                                                        "items",
+                                                        "qris",
+                                                        "sale_number",
+                                                        "history"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/orders/{order}/status": {
+            "post": {
+                "operationId": "orders.status",
+                "description": "`preparing` (dari `paid`) atau `ready_for_pickup` (dari `paid`/`preparing`). Error: `ORDER_INVALID_TRANSITION` (409).",
+                "summary": "Ubah status pesanan",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "description": "The order ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AdvanceOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`OrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/OrderResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "member",
+                                                        "items",
+                                                        "qris",
+                                                        "sale_number",
+                                                        "history"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/orders/{order}/complete": {
+            "post": {
+                "operationId": "orders.complete",
+                "description": "Untuk pesanan yang sudah dibayar online (`wallet`/`qris`). Kode ambil harus cocok; stok berkurang dan\npesanan dicatat sebagai penjualan sumber `online`. Pesanan `pay_at_store` diselesaikan lewat `POST /sales`\ndengan `order_id`. Error: `PICKUP_CODE_INVALID` (422), `ORDER_NOT_PAYABLE` (409), `ORDER_INVALID_TRANSITION` (409).",
+                "summary": "Serahkan pesanan",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "description": "The order ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CompleteOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`OrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/OrderResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "member",
+                                                        "items",
+                                                        "qris",
+                                                        "sale_number",
+                                                        "history"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/orders/{order}/cancel": {
+            "post": {
+                "operationId": "orders.cancel",
+                "description": "Alasan wajib; bisa sebelum pesanan selesai. Saldo dikembalikan otomatis. Pesanan QRIS yang sudah dibayar\ndikembalikan tunai dari shift terbuka admin (masuk `cash_out` shift). Error: `ORDER_NOT_CANCELLABLE` (409),\n`SHIFT_NOT_OPEN` (409).",
+                "summary": "Batalkan pesanan (admin)",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "description": "The order ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CancelOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`OrderResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/OrderResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "member",
+                                                        "items",
+                                                        "qris",
+                                                        "sale_number",
+                                                        "history"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/pay-tokens/claim": {
             "post": {
                 "operationId": "pay-tokens.claim",
-                "description": "Butuh shift terbuka. Mengembalikan anggota dan saldo yang akan dipakai = min(saldo, `amount_due`).\nSelesaikan dengan `POST /sales` (pembayaran `wallet` + `pay_token_id`) sebelum `claim_expires_at`.\nError: `PAY_CODE_INVALID`, `PAY_CODE_EXPIRED` (422), `PAY_CODE_USED` (409), `WALLET_EMPTY`, `MEMBER_INACTIVE`, `SHIFT_NOT_OPEN`.",
+                "description": "Butuh shift terbuka. Mengembalikan anggota dan saldo yang akan dipakai = min(saldo, `amount_due`).\nSelesaikan dengan `POST /sales` (pembayaran `wallet` + `pay_token_id`) sebelum `claim_expires_at`.\nError: `PAY_CODE_INVALID`, `PAY_CODE_EXPIRED` (422), `PAY_CODE_USED` (409), `WALLET_EMPTY`, `MEMBER_INACTIVE`, `SHIFT_NOT_OPEN`,\n`PAY_CODE_NOT_OWNER` (422, bila `order_id` diisi dan kode bukan milik pemesan).",
                 "summary": "Tebus kode bayar",
                 "tags": [
                     "PayToken"
@@ -5211,7 +6528,7 @@
             },
             "post": {
                 "operationId": "sales.store",
-                "description": "Wajib header `Idempotency-Key` (mis. UUID per transaksi). Mengirim ulang dengan key dan isi yang sama\nmengembalikan penjualan yang sama (200, header `Idempotent-Replayed: true`); key sama dengan isi berbeda\nditolak `IDEMPOTENCY_KEY_REUSED` (422).\n\nHarga dan total dihitung server; jumlah `payments[].amount` harus sama dengan total\n(`PAYMENT_TOTAL_MISMATCH`, 422). Diskon di atas batas butuh `supervisor` (`SUPERVISOR_AUTH_FAILED`, 403).\nError lain: `SHIFT_NOT_OPEN` (409), `STOCK_INSUFFICIENT` (409).\n\nPembayaran `qris` memakai `qris_payment_id` yang sudah `paid` milik kasir dan shift ini:\n`QRIS_PAYMENT_NOT_PAID` (409), `QRIS_PAYMENT_USED` (409), `QRIS_PAYMENT_INVALID` (422).",
+                "description": "Wajib header `Idempotency-Key` (mis. UUID per transaksi). Mengirim ulang dengan key dan isi yang sama\nmengembalikan penjualan yang sama (200, header `Idempotent-Replayed: true`); key sama dengan isi berbeda\nditolak `IDEMPOTENCY_KEY_REUSED` (422).\n\nHarga dan total dihitung server; jumlah `payments[].amount` harus sama dengan total\n(`PAYMENT_TOTAL_MISMATCH`, 422). Diskon di atas batas butuh `supervisor` (`SUPERVISOR_AUTH_FAILED`, 403).\nError lain: `SHIFT_NOT_OPEN` (409), `STOCK_INSUFFICIENT` (409).\n\nPembayaran `qris` memakai `qris_payment_id` yang sudah `paid` milik kasir dan shift ini:\n`QRIS_PAYMENT_NOT_PAID` (409), `QRIS_PAYMENT_USED` (409), `QRIS_PAYMENT_INVALID` (422).\n\nPesanan online \"bayar di toko\": kirim `order_id` dan `pickup_code` tanpa `items`. Pesanan langsung selesai.\nError: `PICKUP_CODE_INVALID` (422), `ORDER_NOT_PAYABLE` (409), `ORDER_EXPIRED` (409),\n`PAY_CODE_NOT_OWNER` (422) bila saldo bukan milik pemesan.",
                 "summary": "Buat penjualan",
                 "tags": [
                     "Sale"
@@ -5249,6 +6566,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -5293,6 +6613,7 @@
                                                 {
                                                     "type": "object",
                                                     "required": [
+                                                        "order",
                                                         "cashier",
                                                         "member",
                                                         "discount",
@@ -5417,6 +6738,7 @@
                                                 {
                                                     "type": "object",
                                                     "required": [
+                                                        "order",
                                                         "cashier",
                                                         "member",
                                                         "discount",
@@ -5505,6 +6827,7 @@
                                                 {
                                                     "type": "object",
                                                     "required": [
+                                                        "order",
                                                         "cashier",
                                                         "member",
                                                         "discount",
@@ -7672,6 +8995,23 @@
                 ],
                 "title": "ActorResource"
             },
+            "AdvanceOrderRequest": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "description": "`preparing` (dari `paid`) atau `ready_for_pickup` (dari `paid`/`preparing`).",
+                        "enum": [
+                            "preparing",
+                            "ready_for_pickup"
+                        ]
+                    }
+                },
+                "required": [
+                    "status"
+                ],
+                "title": "AdvanceOrderRequest"
+            },
             "ApiError": {
                 "type": "object",
                 "properties": {
@@ -7707,6 +9047,10 @@
                             "SALE_ALREADY_REVERSED",
                             "VOID_NOT_ALLOWED",
                             "RETURN_PERIOD_EXPIRED",
+                            "ORDER_NOT_PAYABLE",
+                            "ORDER_INVALID_TRANSITION",
+                            "ORDER_EXPIRED",
+                            "PICKUP_CODE_INVALID",
                             "QRIS_PAYMENT_INVALID",
                             "QRIS_PAYMENT_NOT_PAID",
                             "QRIS_PAYMENT_USED",
@@ -7752,6 +9096,21 @@
                     "code"
                 ],
                 "title": "ApiError"
+            },
+            "CancelOrderRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Alasan pembatalan; wajib untuk admin.",
+                        "minLength": 5,
+                        "maxLength": 255
+                    }
+                },
+                "title": "CancelOrderRequest"
             },
             "CashShiftResource": {
                 "type": "object",
@@ -7819,7 +9178,7 @@
                             "object",
                             "null"
                         ],
-                        "description": "Ringkasan shift (hanya pada detail, shift aktif, dan tutup shift). `payments` berisi total per metode\ndari penjualan yang tidak di-void; `cash_out` = tunai keluar untuk void/retur yang diproses di shift ini\n(termasuk porsi QRIS yang dikembalikan tunai); `qris_unallocated` = QRIS lunas yang belum dipakai penjualan.",
+                        "description": "Ringkasan shift (hanya pada detail, shift aktif, dan tutup shift). `payments` berisi total per metode\ndari penjualan yang tidak di-void; `cash_out` = tunai keluar untuk void/retur yang diproses di shift ini\n(termasuk porsi QRIS dan pembatalan pesanan QRIS yang dikembalikan tunai, `order_refunds_cash`); `qris_unallocated` = QRIS lunas yang belum dipakai penjualan.",
                         "properties": {
                             "sales_count": {
                                 "type": "integer"
@@ -7837,6 +9196,9 @@
                                 "type": "integer"
                             },
                             "returns_cash_refunded": {
+                                "type": "integer"
+                            },
+                            "order_refunds_cash": {
                                 "type": "integer"
                             },
                             "payments": {
@@ -7890,6 +9252,7 @@
                             "voided_total",
                             "returns_count",
                             "returns_cash_refunded",
+                            "order_refunds_cash",
                             "payments",
                             "qris_unallocated",
                             "cash_in",
@@ -7918,6 +9281,59 @@
                     "closed"
                 ],
                 "title": "CashShiftStatus"
+            },
+            "CatalogProductResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "category": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "unit": {
+                        "type": "string",
+                        "description": "Satuan jual, mis. `pcs`."
+                    },
+                    "price": {
+                        "type": "integer",
+                        "description": "Harga saat ini (rupiah). Harga final dihitung ulang saat checkout."
+                    },
+                    "stock_available": {
+                        "type": "integer",
+                        "description": "Stok yang masih bisa dipesan = stok fisik \u2212 yang sudah dipesan online."
+                    },
+                    "in_stock": {
+                        "type": "boolean"
+                    },
+                    "photo_url": {
+                        "type": "null"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "price",
+                    "stock_available",
+                    "in_stock",
+                    "photo_url"
+                ],
+                "title": "CatalogProductResource"
             },
             "CategoryRequest": {
                 "type": "object",
@@ -7979,6 +9395,48 @@
                 ],
                 "title": "ChangePinRequest"
             },
+            "CheckoutRequest": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "description": "Isi keranjang. Harga dan total dihitung server dari harga saat ini.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "quantity"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "uniqueItems": true
+                    },
+                    "payment_method": {
+                        "description": "`wallet` (saldo menutup seluruh total, PIN wajib), `qris`, atau `pay_at_store`.",
+                        "$ref": "#/components/schemas/OrderPaymentMethod"
+                    },
+                    "pin": {
+                        "type": "string",
+                        "description": "PIN saldo 6 digit, hanya untuk `wallet`."
+                    }
+                },
+                "required": [
+                    "items",
+                    "payment_method"
+                ],
+                "title": "CheckoutRequest"
+            },
             "ClaimPayTokenRequest": {
                 "type": "object",
                 "properties": {
@@ -7991,6 +9449,13 @@
                         "description": "Sisa tagihan penjualan yang sedang dibayar (rupiah). Saldo yang dipakai = min(saldo, sisa tagihan).",
                         "minimum": 1,
                         "maximum": 1000000000
+                    },
+                    "order_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Pesanan bayar di toko yang sedang dibayar: kode harus milik anggota pemesan (`PAY_CODE_NOT_OWNER`)."
                     }
                 },
                 "required": [
@@ -8084,6 +9549,19 @@
                     }
                 },
                 "title": "CommitImportRequest"
+            },
+            "CompleteOrderRequest": {
+                "type": "object",
+                "properties": {
+                    "pickup_code": {
+                        "type": "string",
+                        "description": "Kode ambil 4 digit yang ditunjukkan anggota."
+                    }
+                },
+                "required": [
+                    "pickup_code"
+                ],
+                "title": "CompleteOrderRequest"
             },
             "CountStocktakeRequest": {
                 "type": "object",
@@ -8519,6 +9997,265 @@
                 ],
                 "title": "OpenShiftRequest"
             },
+            "OrderPaymentMethod": {
+                "type": "string",
+                "description": "Cara bayar pesanan online. Saldo menutup seluruh total; bayar di toko dibayar di kasir.\n",
+                "enum": [
+                    "wallet",
+                    "qris",
+                    "pay_at_store"
+                ],
+                "title": "OrderPaymentMethod"
+            },
+            "OrderPreviewResource": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "total": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "items",
+                    "total"
+                ],
+                "title": "OrderPreviewResource"
+            },
+            "OrderResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string",
+                        "description": "Nomor pesanan, mis. `ORD-261211001`."
+                    },
+                    "status": {
+                        "description": "`pending_payment` \u2192 `paid` \u2192 `preparing` \u2192 `ready_for_pickup` \u2192 `completed`; cabang `cancelled`, `expired`.",
+                        "$ref": "#/components/schemas/OrderStatus"
+                    },
+                    "payment_method": {
+                        "description": "`wallet`, `qris`, atau `pay_at_store`.",
+                        "$ref": "#/components/schemas/OrderPaymentMethod"
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "pickup_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Kode ambil 4 digit; hanya untuk anggota pemesan dan selama pesanan belum selesai/batal."
+                    },
+                    "reservation_expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Batas bayar/ambil untuk pesanan yang belum dibayar."
+                    },
+                    "member": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "member_number",
+                            "name"
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "sku": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "unit_name": {
+                                    "type": "string"
+                                },
+                                "unit_price": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "total": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "sku",
+                                "name",
+                                "unit_name",
+                                "unit_price",
+                                "quantity",
+                                "total"
+                            ]
+                        }
+                    },
+                    "qris": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "QRIS untuk dibayar (pesanan `qris` yang masih menunggu pembayaran).",
+                        "properties": {
+                            "status": {
+                                "$ref": "#/components/schemas/PaymentStatus"
+                            },
+                            "qr_string": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "qr_url": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "expires_at": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "status",
+                            "qr_string",
+                            "qr_url",
+                            "expires_at"
+                        ]
+                    },
+                    "sale_number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Nomor struk setelah diserahkan."
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "$ref": "#/components/schemas/OrderStatus"
+                                },
+                                "note": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "by": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "status",
+                                "note",
+                                "by",
+                                "at"
+                            ]
+                        }
+                    },
+                    "cancel_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "wallet_refunded": {
+                        "type": "integer",
+                        "description": "Saldo yang dikembalikan saat batal."
+                    },
+                    "qris_refunded_cash": {
+                        "type": "integer",
+                        "description": "QRIS yang dikembalikan tunai saat batal."
+                    },
+                    "paid_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "completed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cancelled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "payment_method",
+                    "total",
+                    "pickup_code",
+                    "reservation_expires_at",
+                    "cancel_reason",
+                    "wallet_refunded",
+                    "qris_refunded_cash",
+                    "paid_at",
+                    "completed_at",
+                    "cancelled_at",
+                    "created_at"
+                ],
+                "title": "OrderResource"
+            },
+            "OrderStatus": {
+                "type": "string",
+                "description": "Status pesanan online: `pending_payment` \u2192 `paid` \u2192 `preparing` \u2192 `ready_for_pickup` \u2192 `completed`; cabang `cancelled` dan `expired`. Reservasi stok aktif selama status belum final (untuk `pending_payment`, hanya sampai batas waktunya).\n",
+                "enum": [
+                    "pending_payment",
+                    "paid",
+                    "preparing",
+                    "ready_for_pickup",
+                    "completed",
+                    "cancelled",
+                    "expired"
+                ],
+                "title": "OrderStatus"
+            },
             "PayTokenResource": {
                 "type": "object",
                 "properties": {
@@ -8770,6 +10507,39 @@
                 ],
                 "title": "PosBillStatus"
             },
+            "PreviewOrderRequest": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "description": "Isi keranjang. Harga dan total dihitung server dari harga saat ini.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "quantity"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "items"
+                ],
+                "title": "PreviewOrderRequest"
+            },
             "PreviewSaleRequest": {
                 "type": "object",
                 "properties": {
@@ -8858,7 +10628,7 @@
                     },
                     "stock_available": {
                         "type": "integer",
-                        "description": "Stok yang dapat dijual: stok fisik \u2212 reservasi pesanan online aktif (reservasi mulai M6)."
+                        "description": "Stok yang dapat dijual: stok fisik \u2212 reservasi pesanan online aktif (minimal 0)."
                     },
                     "is_low_stock": {
                         "type": "boolean",
@@ -9309,8 +11079,31 @@
                     "source": {
                         "$ref": "#/components/schemas/SaleSource"
                     },
+                    "order": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Pesanan online asal penjualan (sumber `online`).",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "number": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "number"
+                        ]
+                    },
                     "cash_shift_id": {
-                        "type": "integer"
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Kosong untuk pesanan online yang dibayar sebelum diserahkan."
                     },
                     "cashier": {
                         "$ref": "#/components/schemas/ActorResource"
@@ -9767,6 +11560,13 @@
                         "description": "Sisa tagihan penjualan yang sedang dibayar (rupiah).",
                         "minimum": 1,
                         "maximum": 1000000000
+                    },
+                    "order_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Pesanan bayar di toko yang sedang dibayar: hanya anggota pemesan yang bisa menyetujui (`PAY_CODE_NOT_OWNER`)."
                     }
                 },
                 "required": [
@@ -9970,6 +11770,20 @@
                             }
                         }
                     },
+                    "order_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Pesanan online \"bayar di toko\" yang dibayar di kasir. Item, harga, dan total diambil dari pesanan; jangan kirim `items`, `discount`, atau `supervisor`."
+                    },
+                    "pickup_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Kode ambil 4 digit dari aplikasi anggota (wajib bila `order_id` diisi)."
+                    },
                     "payments": {
                         "type": "array",
                         "description": "Pembayaran. Jumlah `amount` harus sama persis dengan total hitungan server. Kosong bila total 0.",
@@ -10035,7 +11849,6 @@
                     }
                 },
                 "required": [
-                    "items",
                     "payments"
                 ],
                 "title": "StoreSaleRequest"

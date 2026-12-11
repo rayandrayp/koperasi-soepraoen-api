@@ -25,6 +25,9 @@ class SaleResource extends JsonResource
             /** `completed`, `voided`, atau `returned`. */
             'status' => $this->status,
             'source' => $this->source,
+            /** Pesanan online asal penjualan (sumber `online`). */
+            'order' => $this->whenLoaded('order', fn () => $this->order === null ? null : ['id' => $this->order->id, 'number' => $this->order->number]),
+            /** Kosong untuk pesanan online yang dibayar sebelum diserahkan. */
             'cash_shift_id' => $this->cash_shift_id,
             'cashier' => new ActorResource($this->whenLoaded('cashier')),
             /** Anggota yang membayar dengan saldo (terisi dari kode bayar / QR tagihan). */

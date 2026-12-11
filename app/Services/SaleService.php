@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Enums\DiscountType;
 use App\Enums\ErrorCode;
+use App\Enums\OrderPaymentMethod;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\PayTokenStatus;
@@ -15,6 +17,8 @@ use App\Enums\WalletTransactionType;
 use App\Exceptions\BusinessException;
 use App\Models\CashShift;
 use App\Models\Member;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\PosBill;
 use App\Models\Product;
@@ -23,7 +27,6 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletPayToken;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * @phpstan-type SaleItemInput array{product_id: int, quantity: int}
@@ -40,6 +43,8 @@ class SaleService
         private readonly WalletLedger $wallets,
         private readonly NumberSequence $numbers,
         private readonly AuditLogger $audit,
+        private readonly StockReservations $reservations,
+        private readonly OrderService $orders,
     ) {}
 
     /**
@@ -84,7 +89,7 @@ class SaleService
 
         $sequence = $this->numbers->daily('TRX');
 
-        return DB::transaction(function () use ($cashier, $items, $discountType, $discountValue, $payments, $authorizer, $idempotencyKey, $requestHash, $sequence) {
+        return StockReservations::transaction(function () use ($cashier, $items, $discountType, $discountValue, $payments, $authorizer, $idempotencyKey, $requestHash, $sequence) {
             // Kunci shift lebih dulu: menyerialkan transaksi satu kasir dan mencegah penjualan masuk ke shift yang sedang ditutup.
             $shift = $this->shifts->lockOpenShift($cashier);
 
@@ -98,7 +103,10 @@ class SaleService
             $qrisPayment = $this->lockQrisPayment($payments, $cashier, $shift);
 
             // Kunci produk berurutan id sebelum insert yang ber-foreign key ke produk (mencegah deadlock).
-            $calculation = $this->calculator->calculate($this->products($items, lock: true), $items, $discountType, $discountValue);
+            $products = $this->products($items, lock: true);
+            $calculation = $this->calculator->calculate($products, $items, $discountType, $discountValue);
+            // Barang yang dicadangkan untuk pesanan online tidak boleh terjual di kasir.
+            $this->reservations->assertAvailable($products, array_column($items, 'quantity', 'product_id'));
 
             if ($calculation->requiresAuthorization() && $authorizer === null) {
                 throw new BusinessException(ErrorCode::SupervisorAuthFailed, 'Harga berubah dan diskon kini melebihi batas; butuh otorisasi admin.', 403);
@@ -143,17 +151,7 @@ class SaleService
                 $this->ledger->record($product, StockMovementType::SaleOut, -$line['quantity'], $sale);
             }
 
-            foreach ($payments as $payment) {
-                $sale->payments()->create([
-                    'method' => $payment['method'],
-                    'amount' => $payment['amount'],
-                    'cash_received' => $payment['cash_received'],
-                    'change_amount' => $payment['method'] === PaymentMethod::Cash ? (int) $payment['cash_received'] - $payment['amount'] : null,
-                    'wallet_pay_token_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pay_token_id'] : null,
-                    'pos_bill_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pos_bill_id'] : null,
-                    'payment_id' => $payment['method'] === PaymentMethod::Qris ? $qrisPayment?->id : null,
-                ]);
-            }
+            $this->recordPayments($sale, $payments, $qrisPayment);
 
             if ($walletPayment !== null) {
                 $this->chargeWallet($walletPayment, $sale);
@@ -173,6 +171,115 @@ class SaleService
 
             return [$sale, false];
         }, attempts: 3);
+    }
+
+    /**
+     * Pembayaran pesanan online "bayar di toko" di kasir. Item dan harga diambil dari pesanan (tidak dapat
+     * diubah, tanpa diskon); kode ambil harus cocok, dan pembayaran saldo harus milik anggota pemesan.
+     * Pesanan langsung `paid` lalu `completed`; penjualan bersumber `online` di shift kasir ini.
+     *
+     * @param  list<PaymentInput>  $payments
+     * @return array{0: Sale, 1: bool} penjualan dan apakah ini hasil pengulangan
+     */
+    public function createForOrder(
+        User $cashier,
+        Order $order,
+        string $pickupCode,
+        array $payments,
+        string $idempotencyKey,
+        string $requestHash,
+    ): array {
+        $existing = $this->findReplay($cashier, $idempotencyKey, $requestHash);
+        if ($existing !== null) {
+            return [$existing, true];
+        }
+
+        $sequence = $this->numbers->daily('TRX');
+
+        return StockReservations::transaction(function () use ($cashier, $order, $pickupCode, $payments, $idempotencyKey, $requestHash, $sequence) {
+            // Urutan kunci: shift → pesanan → kode bayar/QR tagihan → dompet → pembayaran QRIS → produk.
+            $shift = $this->shifts->lockOpenShift($cashier);
+
+            $existing = $this->findReplay($cashier, $idempotencyKey, $requestHash);
+            if ($existing !== null) {
+                return [$existing, true];
+            }
+
+            /** @var Order $locked */
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->payment_method !== OrderPaymentMethod::PayAtStore) {
+                throw new BusinessException(ErrorCode::OrderNotPayable, 'Pesanan ini dibayar online; serahkan lewat penyelesaian pesanan.', 409);
+            }
+
+            match ($locked->effectiveStatus()) {
+                OrderStatus::PendingPayment => null,
+                OrderStatus::Expired => throw new BusinessException(ErrorCode::OrderExpired, 'Batas waktu pesanan sudah lewat. Minta anggota memesan ulang.', 409),
+                default => throw new BusinessException(ErrorCode::OrderNotPayable, 'Pesanan sudah dibayar atau dibatalkan.', 409),
+            };
+
+            OrderService::assertPickupCode($locked, $pickupCode);
+
+            $walletPayment = $this->lockWalletPayment($payments, $cashier, $shift);
+            if ($walletPayment !== null && $walletPayment['member']->id !== $locked->member_id) {
+                throw new BusinessException(ErrorCode::PayCodeNotOwner, 'Kode bayar atau QR tagihan bukan milik anggota pemesan.', 422);
+            }
+            $qrisPayment = $this->lockQrisPayment($payments, $cashier, $shift);
+
+            $items = $locked->items()->reorder('product_id')->get();
+            $products = $this->products(array_values(array_map(fn (OrderItem $item) => ['product_id' => $item->product_id, 'quantity' => $item->quantity], $items->all())), lock: true);
+            $this->reservations->assertAvailable($products, $items->pluck('quantity', 'product_id')->all(), $locked->id);
+
+            $this->assertPayments($payments, $locked->total);
+
+            $sale = Sale::create([
+                'number' => $this->numbers->nextDaily($sequence),
+                'cash_shift_id' => $shift->id,
+                'cashier_id' => $cashier->id,
+                'member_id' => $locked->member_id,
+                'order_id' => $locked->id,
+                'source' => SaleSource::Online,
+                'status' => SaleStatus::Completed,
+                'subtotal' => $locked->total,
+                'discount_amount' => 0,
+                'total' => $locked->total,
+                'idempotency_key' => $idempotencyKey,
+                'request_hash' => $requestHash,
+                'completed_at' => now(),
+            ]);
+
+            $this->orders->recordSaleLines($sale, $items);
+            $this->recordPayments($sale, $payments, $qrisPayment);
+
+            if ($walletPayment !== null) {
+                $this->chargeWallet($walletPayment, $sale);
+            }
+
+            $qrisPayment?->update(['sale_id' => $sale->id]);
+
+            $locked->transitionTo(OrderStatus::Paid, 'Dibayar di kasir.', $cashier->id, ['paid_at' => now(), 'reservation_expires_at' => null]);
+            $locked->transitionTo(OrderStatus::Completed, "Diserahkan, struk {$sale->number}.", $cashier->id, ['completed_at' => now()]);
+
+            return [$sale, false];
+        }, attempts: 3);
+    }
+
+    /**
+     * @param  list<PaymentInput>  $payments
+     */
+    private function recordPayments(Sale $sale, array $payments, ?Payment $qrisPayment): void
+    {
+        foreach ($payments as $payment) {
+            $sale->payments()->create([
+                'method' => $payment['method'],
+                'amount' => $payment['amount'],
+                'cash_received' => $payment['cash_received'],
+                'change_amount' => $payment['method'] === PaymentMethod::Cash ? (int) $payment['cash_received'] - $payment['amount'] : null,
+                'wallet_pay_token_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pay_token_id'] : null,
+                'pos_bill_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pos_bill_id'] : null,
+                'payment_id' => $payment['method'] === PaymentMethod::Qris ? $qrisPayment?->id : null,
+            ]);
+        }
     }
 
     /**

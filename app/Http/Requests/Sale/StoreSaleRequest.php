@@ -19,7 +19,11 @@ class StoreSaleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            ...SaleRules::cart($this->string('discount.type')->value()),
+            ...SaleRules::cart($this->string('discount.type')->value(), orderAllowed: true),
+            /** Pesanan online "bayar di toko" yang dibayar di kasir. Item, harga, dan total diambil dari pesanan; jangan kirim `items`, `discount`, atau `supervisor`. */
+            'order_id' => ['nullable', 'integer', 'exists:orders,id', 'prohibits:items,discount,supervisor'],
+            /** Kode ambil 4 digit dari aplikasi anggota (wajib bila `order_id` diisi). */
+            'pickup_code' => ['required_with:order_id', 'nullable', 'string', 'digits:4'],
             /** Pembayaran. Jumlah `amount` harus sama persis dengan total hitungan server. Kosong bila total 0. */
             'payments' => ['present', 'array', 'max:3'],
             /** `cash`, `wallet`, atau `qris` (paling banyak satu per metode). */
@@ -62,7 +66,7 @@ class StoreSaleRequest extends FormRequest
     public function fingerprint(): string
     {
         return hash('sha256', (string) json_encode([
-            'items' => $this->cartItems(),
+            'items' => $this->filled('order_id') ? ['order' => $this->integer('order_id')] : $this->cartItems(),
             'discount' => [$this->discountType()?->value, $this->discountValue()],
             // qris_payment_id hanya ikut bila terisi, agar sidik penjualan lama tetap sama.
             'payments' => array_map(fn (array $payment) => [

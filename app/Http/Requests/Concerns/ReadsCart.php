@@ -15,7 +15,7 @@ trait ReadsCart
     public function cartItems(): array
     {
         /** @var list<array{product_id: int|string, quantity: int|string}> $items */
-        $items = $this->validated('items');
+        $items = $this->validated('items') ?? [];
 
         return array_map(fn (array $item) => [
             'product_id' => (int) $item['product_id'],

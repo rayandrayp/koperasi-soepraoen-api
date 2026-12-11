@@ -19,9 +19,10 @@ use LogicException;
  *
  * @property int $id
  * @property string $number
- * @property int $cash_shift_id
+ * @property int|null $cash_shift_id Kosong hanya untuk pesanan online yang dibayar sebelum diserahkan.
  * @property int $cashier_id
  * @property int|null $member_id
+ * @property int|null $order_id
  * @property SaleSource $source
  * @property SaleStatus $status
  * @property int $subtotal
@@ -35,13 +36,14 @@ use LogicException;
  * @property Carbon $completed_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
- * @property-read CashShift $shift
+ * @property-read CashShift|null $shift
  * @property-read User $cashier
  * @property-read Member|null $member
  * @property-read User|null $discountAuthorizer
  * @property-read Collection<int, SaleItem> $items
  * @property-read Collection<int, SalePayment> $payments
  * @property-read SaleReversal|null $reversal
+ * @property-read Order|null $order
  */
 class Sale extends Model
 {
@@ -130,5 +132,13 @@ class Sale extends Model
     public function reversal(): HasOne
     {
         return $this->hasOne(SaleReversal::class);
+    }
+
+    /**
+     * @return BelongsTo<Order, $this>
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
     }
 }

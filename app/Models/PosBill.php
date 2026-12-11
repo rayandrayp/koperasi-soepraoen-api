@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property int $cashier_id
  * @property int $cash_shift_id
  * @property int $amount
+ * @property int|null $order_id
  * @property Carbon $expires_at
  * @property PosBillStatus $status
  * @property int|null $member_id
@@ -29,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property-read User $cashier
  * @property-read Member|null $member
  * @property-read Sale|null $sale
+ * @property-read Order|null $order
  */
 class PosBill extends Model
 {
@@ -85,5 +87,13 @@ class PosBill extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    /**
+     * @return BelongsTo<Order, $this>
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
     }
 }

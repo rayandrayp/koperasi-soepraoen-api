@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\Role;
 use App\Http\Requests\Wallet\StorePosBillRequest;
 use App\Http\Resources\PosBillResource;
+use App\Models\Order;
 use App\Models\PosBill;
 use App\Models\Sale;
 use App\Models\User;
@@ -34,7 +35,9 @@ class PosBillController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        return (new PosBillResource($this->bills->create($user, $request->integer('amount'))))->response()->setStatusCode(201);
+        $order = $request->filled('order_id') ? Order::query()->find($request->integer('order_id')) : null;
+
+        return (new PosBillResource($this->bills->create($user, $request->integer('amount'), $order)))->response()->setStatusCode(201);
     }
 
     /**

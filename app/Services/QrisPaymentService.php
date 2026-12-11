@@ -3,10 +3,13 @@
 namespace App\Services;
 
 use App\Enums\ErrorCode;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Exceptions\BusinessException;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentNotification;
+use App\Models\Product;
 use App\Models\User;
 use App\Payments\GatewayTransaction;
 use App\Payments\PaymentGateway;
@@ -17,8 +20,9 @@ use Illuminate\Support\Str;
 
 /**
  * Pembayaran QRIS lewat gateway. Kasir membuat QRIS untuk sisa tagihan, memantau sampai `paid`,
- * lalu memakainya di `POST /sales`. Status `paid` hanya ditetapkan dari status yang dibaca langsung
- * dari gateway (webhook yang lolos signature selalu dikonfirmasi ulang), tidak pernah dari klien.
+ * lalu memakainya di `POST /sales`; QRIS pesanan online membuat pesanan `paid` saat lunas. Status `paid`
+ * hanya ditetapkan dari status yang dibaca langsung dari gateway (webhook yang lolos signature selalu
+ * dikonfirmasi ulang), tidak pernah dari klien.
  */
 class QrisPaymentService
 {
@@ -26,6 +30,7 @@ class QrisPaymentService
         private readonly PaymentGateway $gateway,
         private readonly CashShiftService $shifts,
         private readonly AuditLogger $audit,
+        private readonly StockReservations $reservations,
     ) {}
 
     /**
@@ -62,8 +67,33 @@ class QrisPaymentService
             return [$replay, true];
         }
 
+        return [$this->requestQris($payment), false];
+    }
+
+    /**
+     * QRIS untuk pesanan online, berlaku sampai batas reservasi pesanan.
+     */
+    public function createForOrder(Order $order, User $member): Payment
+    {
+        $payment = Payment::create([
+            'order_id' => 'QRS-'.Str::upper((string) Str::ulid()),
+            'provider' => $this->gateway->name(),
+            'payable_type' => $order->getMorphClass(),
+            'payable_id' => $order->id,
+            'user_id' => $member->id,
+            'amount' => $order->total,
+            'status' => PaymentStatus::Pending,
+            'expires_at' => $order->reservation_expires_at ?? now()->addMinutes((int) config('koperasi.orders.qris_reservation_minutes')),
+            'idempotency_key' => "order-{$order->id}",
+        ]);
+
+        return $this->requestQris($payment);
+    }
+
+    private function requestQris(Payment $payment): Payment
+    {
         try {
-            $transaction = $this->gateway->createQris($payment->order_id, $amount, $payment->expires_at);
+            $transaction = $this->gateway->createQris($payment->order_id, $payment->amount, $payment->expires_at);
         } catch (BusinessException $e) {
             $payment->update(['status' => PaymentStatus::Failed, 'closed_at' => now()]);
 
@@ -79,7 +109,7 @@ class QrisPaymentService
             'last_synced_at' => now(),
         ]);
 
-        return [$payment, false];
+        return $payment;
     }
 
     /**
@@ -177,7 +207,7 @@ class QrisPaymentService
      */
     private function apply(Payment $payment, GatewayTransaction $transaction, bool $expiring = false): array
     {
-        return DB::transaction(function () use ($payment, $transaction, $expiring) {
+        return StockReservations::transaction(function () use ($payment, $transaction, $expiring) {
             /** @var Payment $locked */
             $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
             $current = $locked->status;
@@ -203,8 +233,53 @@ class QrisPaymentService
 
             $locked->update($changes);
 
+            if ($locked->status === PaymentStatus::Paid && $current !== PaymentStatus::Paid && $locked->payable_type === (new Order)->getMorphClass()) {
+                $this->markOrderPaid($locked);
+            }
+
             return [$locked, $locked->status !== $current];
         });
+    }
+
+    /**
+     * Pesanan yang masih menunggu pembayaran menjadi `paid`. Bila batas reservasi baru saja lewat (belum
+     * ditandai `expired`), pesanan tetap diterima selama stoknya masih tersedia. Pelunasan untuk pesanan
+     * yang sudah kedaluwarsa/dibatalkan dicatat di audit untuk ditindaklanjuti admin (dana sudah diterima).
+     */
+    private function markOrderPaid(Payment $payment): void
+    {
+        /** @var Order $order */
+        $order = Order::query()->whereKey($payment->payable_id)->lockForUpdate()->firstOrFail();
+
+        if ($order->status === OrderStatus::PendingPayment && $this->stillAvailable($order)) {
+            $order->transitionTo(OrderStatus::Paid, 'Dibayar dengan QRIS.', null, ['paid_at' => now(), 'reservation_expires_at' => null]);
+
+            return;
+        }
+
+        $this->audit->record('order.late_payment', $order, ['status' => $order->status->value], [
+            'number' => $order->number,
+            'payment_id' => $payment->id,
+            'amount' => $payment->amount,
+        ]);
+    }
+
+    private function stillAvailable(Order $order): bool
+    {
+        if ($order->effectiveStatus() === OrderStatus::PendingPayment) {
+            return true;
+        }
+
+        $items = $order->items()->get();
+        $products = Product::query()->whereIn('id', $items->pluck('product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id')->toBase();
+
+        try {
+            $this->reservations->assertAvailable($products, $items->pluck('quantity', 'product_id')->all(), $order->id);
+        } catch (BusinessException) {
+            return false;
+        }
+
+        return true;
     }
 
     private function findReplay(User $cashier, string $idempotencyKey, int $amount): ?Payment

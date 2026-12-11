@@ -17,10 +17,10 @@ final class SaleRules
     /**
      * @return array<string, mixed>
      */
-    public static function cart(?string $discountType): array
+    public static function cart(?string $discountType, bool $orderAllowed = false): array
     {
         return [
-            'items' => ['required', 'array', 'min:1', 'max:'.self::MAX_ITEMS],
+            'items' => [$orderAllowed ? 'required_without:order_id' : 'required', 'array', 'min:1', 'max:'.self::MAX_ITEMS],
             'items.*.product_id' => ['required', 'integer', 'distinct', Rule::exists('products', 'id')->where('is_active', true)],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:'.self::MAX_QUANTITY],
             /** Diskon per transaksi. Kosongkan bila tanpa diskon. */

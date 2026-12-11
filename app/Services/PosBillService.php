@@ -6,6 +6,7 @@ use App\Enums\ErrorCode;
 use App\Enums\PosBillStatus;
 use App\Exceptions\BusinessException;
 use App\Models\Member;
+use App\Models\Order;
 use App\Models\PosBill;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -21,9 +22,9 @@ class PosBillService
         private readonly CashShiftService $shifts,
     ) {}
 
-    public function create(User $cashier, int $amount): PosBill
+    public function create(User $cashier, int $amount, ?Order $order = null): PosBill
     {
-        return DB::transaction(function () use ($cashier, $amount) {
+        return DB::transaction(function () use ($cashier, $amount, $order) {
             $shift = $this->shifts->lockOpenShift($cashier);
 
             // Tagihan lama kasir ini yang masih menunggu dibatalkan.
@@ -37,6 +38,7 @@ class PosBillService
                 'cashier_id' => $cashier->id,
                 'cash_shift_id' => $shift->id,
                 'amount' => $amount,
+                'order_id' => $order?->id,
                 'expires_at' => now()->addSeconds((int) config('koperasi.wallet.pos_bill_ttl_seconds')),
                 'status' => PosBillStatus::Waiting,
             ]);
@@ -50,6 +52,10 @@ class PosBillService
     {
         PayTokenService::assertActive($member);
         self::assertWaiting($bill);
+
+        if ($bill->order_id !== null && $bill->order?->member_id !== $member->id) {
+            throw new BusinessException(ErrorCode::PayCodeNotOwner, 'Tagihan ini untuk pesanan anggota lain.', 422);
+        }
         $this->pins->verify($member->wallet, $pin);
 
         return DB::transaction(function () use ($bill, $member) {

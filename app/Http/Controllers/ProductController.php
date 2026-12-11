@@ -34,6 +34,7 @@ class ProductController extends Controller
 
         $query = Product::query()
             ->with(self::RELATIONS)
+            ->withReservedQuantity()
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('sku', 'like', "{$search}%")
@@ -59,6 +60,7 @@ class ProductController extends Controller
 
         $product = Product::query()
             ->with(self::RELATIONS)
+            ->withReservedQuantity()
             ->whereHas('barcodes', fn ($q) => $q->where('barcode', $request->string('barcode')->value()))
             ->firstOrFail();
 
