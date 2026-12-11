@@ -42,6 +42,14 @@ enum ErrorCode: string
     case VoidNotAllowed = 'VOID_NOT_ALLOWED';
     case ReturnPeriodExpired = 'RETURN_PERIOD_EXPIRED';
 
+    // Pembayaran gateway (QRIS)
+    case QrisPaymentInvalid = 'QRIS_PAYMENT_INVALID';
+    case QrisPaymentNotPaid = 'QRIS_PAYMENT_NOT_PAID';
+    case QrisPaymentUsed = 'QRIS_PAYMENT_USED';
+    case QrisPaymentPaid = 'QRIS_PAYMENT_PAID';
+    case PaymentGatewayError = 'PAYMENT_GATEWAY_ERROR';
+    case WebhookSignatureInvalid = 'WEBHOOK_SIGNATURE_INVALID';
+
     // Bisnis (docs/spec.md bagian 5)
     case StockInsufficient = 'STOCK_INSUFFICIENT';
     case WalletInsufficient = 'WALLET_INSUFFICIENT';

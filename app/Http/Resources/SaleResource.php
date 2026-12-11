@@ -61,6 +61,8 @@ class SaleResource extends JsonResource
                 'change_amount' => $payment->change_amount,
                 'pay_token_id' => $payment->wallet_pay_token_id,
                 'pos_bill_id' => $payment->pos_bill_id,
+                /** Pembayaran QRIS (`GET /qris-payments/{id}`). */
+                'qris_payment_id' => $payment->payment_id,
             ])->all()),
             'reversal' => $this->whenLoaded('reversal', fn () => $this->reversal === null ? null : [
                 /** `void` atau `return`. */
@@ -68,6 +70,8 @@ class SaleResource extends JsonResource
                 'reason' => $this->reversal->reason,
                 'cash_refunded' => $this->reversal->cash_refunded,
                 'wallet_refunded' => $this->reversal->wallet_refunded,
+                /** Porsi QRIS yang dikembalikan tunai dari kas. */
+                'qris_refunded_cash' => $this->reversal->qris_refunded_cash,
                 'cash_shift_id' => $this->reversal->cash_shift_id,
                 'requested_by' => new ActorResource($this->reversal->requester),
                 'authorized_by' => new ActorResource($this->reversal->authorizer),

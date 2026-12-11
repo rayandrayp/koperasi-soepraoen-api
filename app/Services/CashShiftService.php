@@ -5,11 +5,13 @@ namespace App\Services;
 use App\Enums\CashShiftStatus;
 use App\Enums\ErrorCode;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Enums\SaleReversalType;
 use App\Enums\SaleStatus;
 use App\Exceptions\BusinessException;
 use App\Models\CashShift;
 use App\Models\HeldCart;
+use App\Models\Payment;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Models\SaleReversal;
@@ -26,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  *     returns_count: int,
  *     returns_cash_refunded: int,
  *     payments: array{cash: int, wallet: int, qris: int},
+ *     qris_unallocated: array{count: int, amount: int},
  *     cash_in: int,
  *     cash_out: int,
  *     expected_cash: int,
@@ -116,7 +119,8 @@ class CashShiftService
 
     /**
      * Ringkasan shift. Kas seharusnya = kas awal + tunai masuk dari penjualan shift ini
-     * − tunai keluar untuk void/retur yang diproses di shift ini.
+     * − tunai keluar untuk void/retur yang diproses di shift ini (termasuk porsi QRIS
+     * yang dikembalikan tunai).
      *
      * @return ShiftSummary
      */
@@ -148,13 +152,22 @@ class CashShiftService
 
         $reversals = SaleReversal::query()
             ->where('cash_shift_id', $shift->id)
-            ->selectRaw('type, COUNT(*) AS aggregate_count, COALESCE(SUM(cash_refunded), 0) AS aggregate_cash')
+            ->selectRaw('type, COUNT(*) AS aggregate_count, COALESCE(SUM(cash_refunded + qris_refunded_cash), 0) AS aggregate_cash')
             ->groupBy('type')
             ->get()
             ->keyBy(fn (SaleReversal $reversal) => $reversal->type->value);
 
         $returns = $reversals->get(SaleReversalType::Return->value);
         $cashOut = (int) $reversals->sum(fn (SaleReversal $reversal) => (int) $reversal->getAttribute('aggregate_cash'));
+
+        // QRIS yang sudah dibayar pelanggan tetapi belum dipakai untuk penjualan: perlu ditindaklanjuti kasir.
+        $unallocated = Payment::query()
+            ->where('payable_type', $shift->getMorphClass())
+            ->where('payable_id', $shift->id)
+            ->where('status', PaymentStatus::Paid->value)
+            ->whereNull('sale_id')
+            ->selectRaw('COUNT(*) AS aggregate_count, COALESCE(SUM(amount), 0) AS aggregate_amount')
+            ->first();
 
         return [
             'sales_count' => $count(SaleStatus::Completed) + $count(SaleStatus::Returned),
@@ -167,6 +180,10 @@ class CashShiftService
                 'cash' => (int) ($payments[PaymentMethod::Cash->value] ?? 0),
                 'wallet' => (int) ($payments[PaymentMethod::Wallet->value] ?? 0),
                 'qris' => (int) ($payments[PaymentMethod::Qris->value] ?? 0),
+            ],
+            'qris_unallocated' => [
+                'count' => (int) $unallocated?->getAttribute('aggregate_count'),
+                'amount' => (int) $unallocated?->getAttribute('aggregate_amount'),
             ],
             'cash_in' => $cashIn,
             'cash_out' => $cashOut,

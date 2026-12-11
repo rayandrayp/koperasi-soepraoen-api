@@ -150,6 +150,41 @@ Keputusan tambahan saat implementasi:
 - **Kode bayar dan QR tagihan bukan referensi mutasi saldo;** mutasi `purchase` merujuk ke penjualan, dan `sale_payments` menyimpan `wallet_pay_token_id` atau `pos_bill_id`.
 - **Kode QR tagihan** adalah 32 karakter heksadesimal acak; anggota mengaksesnya lewat `/me/pos-bills/{code}`. Tagihan yang sudah disetujui anggota lain tidak terlihat (404).
 
+## Milestone 5 — payment gateway QRIS (disetujui pemilik proyek, 2026-12-11)
+
+- **Gateway: Midtrans** (keputusan terbuka #2), memakai Core API (`/v2/charge` dengan `payment_type: qris`, `/v2/{order_id}/status`, `/v2/{order_id}/cancel`).
+  - Panggilan memakai HTTP client bawaan Laravel, tanpa dependensi baru.
+  - Implementasinya ada di balik interface `PaymentGateway`.
+  - Driver `fake` dipakai untuk lokal dan test, dan ditolak bila `APP_ENV=production`.
+- **QRIS kasir dibayar lebih dulu, penjualan dibuat sesudahnya** (pola sama dengan QR tagihan). Karena itu penjualan tidak punya status `pending`, dan stok, shift, void, serta laporan M3/M4 tidak berubah.
+- **Pemakaian QRIS di penjualan.** Satu pembayaran QRIS hanya untuk satu penjualan (`sale_payments.payment_id` dan `payments.sale_id` unik). Syarat pemakaiannya:
+  - nominalnya sama persis dengan pembayaran `qris`;
+  - milik kasir dan shift yang membuat penjualan;
+  - statusnya `paid`.
+- **Void/retur penjualan QRIS mengembalikan porsi QRIS secara tunai** dari kas shift pemroses (`sale_reversals.qris_refunded_cash`), dan jumlahnya masuk `cash_out` serta kas seharusnya. Refund lewat gateway di luar cakupan.
+- **QRIS untuk pesanan online disambungkan di M6.** Tabel `payments` sudah polimorfik (`payable`); di M5 isinya selalu shift kasir.
+- **Status `paid` hanya dari gateway.**
+  - Webhook diperiksa signature-nya, lalu statusnya dikonfirmasi ulang lewat `GET /v2/{order_id}/status`.
+  - Status hanya maju dari `pending`.
+  - Pelunasan yang datang setelah QRIS ditutup lokal (kedaluwarsa/dibatalkan) tetap dicatat `paid`, karena uang sudah diterima, dan dicatat di audit `payment.late_settlement`.
+  - Bila nominal dari gateway berbeda, pembayaran menjadi `failed` dan dicatat di audit `payment.amount_mismatch`.
+
+Keputusan tambahan saat implementasi:
+- **Hal yang perlu diverifikasi di sandbox Midtrans sebelum produksi:**
+  - Rumus signature diambil dari dokumentasi Midtrans: SHA-512(`order_id` + `status_code` + `gross_amount` + server key). Bagian dokumentasi yang memuat rumus ini tidak terbaca utuh saat pengecekan; ringkasannya menyebut kuncinya "SignatureSecretKey".
+  - Respons charge QRIS di dokumentasi tidak memuat `qr_string`. Karena itu API mengembalikan `qr_url` (aksi `generate-qr-code`), dan `qr_string` hanya bila Midtrans mengirimkannya.
+  - `custom_expiry` tidak dikirim karena belum terkonfirmasi berlaku untuk QRIS. Masa berlaku lokal (`QRIS_TTL_SECONDS`, default 15 menit) dijaga server; saat lewat, server membatalkan QRIS di gateway.
+- **Baris `payments` dibuat dan di-commit sebelum memanggil gateway,** agar kunci shift tidak tertahan selama panggilan jaringan. Bila gateway gagal, pembayaran menjadi `failed` dan API memberi `PAYMENT_GATEWAY_ERROR` (502).
+- **Polling kasir menyinkronkan status ke gateway** paling sering sekali per 3 detik per pembayaran. Dengan begitu status tetap bergerak walau webhook belum sampai (mis. di lokal tanpa URL publik). Gangguan gateway saat polling tidak menggagalkan respons.
+- **Pembatalan yang ditolak gateway** (mis. pelanggan telanjur membayar) mengambil status terkini. Bila statusnya lunas, API memberi `QRIS_PAYMENT_PAID` (409) agar kasir memakai pembayaran itu.
+- **Notifikasi dengan order tidak dikenal** dijawab 200 dan dicatat (`unknown_order`), agar tidak dikirim ulang terus. Bila konfirmasi ke gateway gagal, API memberi 502 supaya Midtrans mengirim ulang.
+- **`order_id`** berformat `QRS-<ULID>`, sehingga tidak memakai urutan harian dan tidak bisa ditebak berurutan.
+- **QRIS lunas yang belum dipakai penjualan** tampil di ringkasan shift (`qris_unallocated`) untuk ditindaklanjuti. Shift tetap bisa ditutup.
+- **Penguncian penjualan:** shift → kode bayar / QR tagihan → dompet → pembayaran QRIS → produk.
+- **Rate limit:** buat dan batalkan QRIS 30 per menit per pengguna; webhook 120 per menit per IP.
+- **Kombinasi saldo + QRIS:** tebusan kode bayar hanya berlaku 5 menit, sedangkan QRIS bisa lebih lama dibayar. Karena itu frontend sebaiknya meminta kode bayar/QR tagihan **setelah** QRIS lunas.
+- **Sidik `Idempotency-Key` penjualan** menyertakan `qris_payment_id` hanya bila terisi, agar sidik penjualan tunai/saldo lama tidak berubah.
+
 ## Belum diputuskan / diketahui terbuka
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.
 - **Sesi anggota nonaktif** hanya dicabut bila `SESSION_DRIVER=database`. Pilihan driver sesi produksi perlu diputuskan.

@@ -168,6 +168,32 @@ php artisan wallet:check
 | `WALLET_POS_BILL_TTL_SECONDS` | 300 | Masa berlaku QR tagihan |
 | `WALLET_CLAIM_TTL_SECONDS` | 300 | Batas waktu menyelesaikan penjualan setelah kode ditebus / tagihan disetujui |
 
+## QRIS (payment gateway)
+
+QRIS dibayar lebih dulu, baru penjualan dibuat:
+
+1. Kasir membuat QRIS untuk sisa tagihan: `POST /api/v1/qris-payments` dengan `{ amount }` dan header `Idempotency-Key`. Respons memuat `qr_string` atau `qr_url` untuk ditampilkan.
+2. Kasir memantau `GET /api/v1/qris-payments/{id}` (mis. tiap 2 detik) sampai `paid`. Selama `pending`, server menanyakan status ke gateway. QRIS yang lewat masa berlaku dibatalkan di gateway dan menjadi `expired`.
+3. Kasir membuat penjualan dengan pembayaran `{ method: "qris", amount, qris_payment_id }`. Jumlahnya harus sama dengan nominal QRIS. Satu QRIS hanya untuk satu penjualan.
+
+Status `paid` hanya diambil dari gateway. Notifikasi Midtrans masuk ke `POST /api/v1/webhooks/midtrans`. Server memeriksa signature, lalu mengonfirmasi status langsung ke Midtrans. Setiap notifikasi disimpan di `payment_notifications`.
+
+Void/retur penjualan QRIS mengembalikan porsi QRIS secara tunai dari kas shift pemroses. QRIS yang sudah lunas tetapi belum dipakai penjualan muncul di ringkasan shift (`summary.qris_unallocated`).
+
+Di lokal (`PAYMENT_GATEWAY=fake`), lunasi QRIS dengan:
+
+```bash
+php artisan payments:simulate <id atau order_id> paid   # atau expired, cancelled, failed
+```
+
+| Variabel | Default | Arti |
+|---|---|---|
+| `PAYMENT_GATEWAY` | `fake` | `fake` (lokal/test, ditolak di production) atau `midtrans` |
+| `QRIS_TTL_SECONDS` | 900 | Masa berlaku QRIS |
+| `MIDTRANS_SERVER_KEY` | — | Server key Midtrans (sandbox: `SB-Mid-server-...`) |
+| `MIDTRANS_IS_PRODUCTION` | `false` | `true` untuk API produksi Midtrans |
+| `MIDTRANS_QRIS_ACQUIRER` | `gopay` | Acquirer QRIS Midtrans |
+
 ## Autentikasi (SPA)
 
 Frontend dan API berjalan di domain yang sama, dan autentikasi memakai cookie sesi.

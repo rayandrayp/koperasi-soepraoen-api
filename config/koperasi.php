@@ -42,6 +42,22 @@ return [
     ],
 
     /*
+    | Payment gateway untuk QRIS. Driver `fake` hanya untuk pengembangan lokal dan test
+    | (ditolak di production). QRIS berlaku qris_ttl_seconds; status ditanyakan ulang ke
+    | gateway paling sering sekali per sync_interval_seconds saat kasir memantau.
+    */
+    'payments' => [
+        'gateway' => env('PAYMENT_GATEWAY', 'fake'),
+        'qris_ttl_seconds' => (int) env('QRIS_TTL_SECONDS', 900),
+        'sync_interval_seconds' => 3,
+        'midtrans' => [
+            'server_key' => env('MIDTRANS_SERVER_KEY'),
+            'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
+            'qris_acquirer' => env('MIDTRANS_QRIS_ACQUIRER', 'gopay'),
+        ],
+    ],
+
+    /*
     | Akun admin pertama yang dibuat oleh AdminAwalSeeder. Password wajib
     | diisi lewat .env; seeder menolak berjalan bila kosong.
     */

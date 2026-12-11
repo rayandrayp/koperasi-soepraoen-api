@@ -2,6 +2,25 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.5.0 — 2026-12-11 (Milestone 5)
+
+Ditambahkan:
+- QRIS di kasir:
+  - `POST /qris-payments` (201; 200 bila pengulangan) — header `Idempotency-Key`; `{ amount }` → `id`, `order_id`, `status`, `qr_string`, `qr_url`, `expires_at`.
+  - `GET /qris-payments/{id}` — untuk polling; status `pending` → `paid`, atau `expired`/`cancelled`/`failed`; `sale_number` bila sudah dipakai.
+  - `POST /qris-payments/{id}/cancel`.
+- `POST /webhooks/midtrans` — notifikasi Midtrans (tanpa autentikasi, diperiksa lewat signature). Bukan untuk frontend.
+- Kode error baru:
+  - `QRIS_PAYMENT_INVALID` (422), `QRIS_PAYMENT_NOT_PAID` (409), `QRIS_PAYMENT_USED` (409), `QRIS_PAYMENT_PAID` (409)
+  - `PAYMENT_GATEWAY_ERROR` (502), `WEBHOOK_SIGNATURE_INVALID` (403)
+
+Diubah:
+- `POST /sales`: `payments[].method` kini menerima `qris` dengan `qris_payment_id` (QRIS yang sudah `paid`; `amount` harus sama dengan nominalnya). Maksimal satu QRIS per penjualan.
+- `Sale.payments[]` memuat `qris_payment_id`; `reversal` memuat `qris_refunded_cash`.
+- Ringkasan shift:
+  - menambah `qris_unallocated: { count, amount }`;
+  - `cash_out`, `expected_cash`, dan `returns_cash_refunded` kini memasukkan porsi QRIS yang dikembalikan tunai.
+
 ## 0.4.0 — 2026-12-11 (Milestone 4)
 
 Ditambahkan:

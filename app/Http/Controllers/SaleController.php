@@ -73,6 +73,9 @@ class SaleController extends Controller
      * Harga dan total dihitung server; jumlah `payments[].amount` harus sama dengan total
      * (`PAYMENT_TOTAL_MISMATCH`, 422). Diskon di atas batas butuh `supervisor` (`SUPERVISOR_AUTH_FAILED`, 403).
      * Error lain: `SHIFT_NOT_OPEN` (409), `STOCK_INSUFFICIENT` (409).
+     *
+     * Pembayaran `qris` memakai `qris_payment_id` yang sudah `paid` milik kasir dan shift ini:
+     * `QRIS_PAYMENT_NOT_PAID` (409), `QRIS_PAYMENT_USED` (409), `QRIS_PAYMENT_INVALID` (422).
      */
     public function store(StoreSaleRequest $request): JsonResponse
     {

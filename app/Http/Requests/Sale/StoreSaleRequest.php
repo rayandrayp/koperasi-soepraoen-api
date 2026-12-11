@@ -22,8 +22,8 @@ class StoreSaleRequest extends FormRequest
             ...SaleRules::cart($this->string('discount.type')->value()),
             /** Pembayaran. Jumlah `amount` harus sama persis dengan total hitungan server. Kosong bila total 0. */
             'payments' => ['present', 'array', 'max:3'],
-            /** `cash` atau `wallet` (paling banyak satu per metode); `qris` menyusul di M5. */
-            'payments.*.method' => ['required', 'distinct', Rule::in([PaymentMethod::Cash->value, PaymentMethod::Wallet->value])],
+            /** `cash`, `wallet`, atau `qris` (paling banyak satu per metode). */
+            'payments.*.method' => ['required', 'distinct', Rule::enum(PaymentMethod::class)],
             /** Bagian total yang dibayar dengan metode ini (rupiah, tanpa kembalian). */
             'payments.*.amount' => ['required', 'integer', 'min:1', 'max:1000000000'],
             /** Tunai: uang yang diterima kasir; kembalian = cash_received − amount. */
@@ -32,16 +32,18 @@ class StoreSaleRequest extends FormRequest
             'payments.*.pay_token_id' => ['prohibited_unless:payments.*.method,wallet', 'nullable', 'integer'],
             /** Saldo: ID QR tagihan yang sudah disetujui anggota. */
             'payments.*.pos_bill_id' => ['prohibited_unless:payments.*.method,wallet', 'nullable', 'integer'],
+            /** QRIS: ID pembayaran QRIS yang sudah `paid` (`POST /qris-payments`); `amount` harus sama dengan nominalnya. */
+            'payments.*.qris_payment_id' => ['required_if:payments.*.method,qris', 'prohibited_unless:payments.*.method,qris', 'integer'],
             ...SaleRules::supervisor(),
         ];
     }
 
     /**
-     * @return list<array{method: PaymentMethod, amount: int, cash_received: int|null, pay_token_id: int|null, pos_bill_id: int|null}>
+     * @return list<array{method: PaymentMethod, amount: int, cash_received: int|null, pay_token_id: int|null, pos_bill_id: int|null, qris_payment_id: int|null}>
      */
     public function payments(): array
     {
-        /** @var list<array{method: string, amount: int|string, cash_received?: int|string|null, pay_token_id?: int|string|null, pos_bill_id?: int|string|null}> $payments */
+        /** @var list<array{method: string, amount: int|string, cash_received?: int|string|null, pay_token_id?: int|string|null, pos_bill_id?: int|string|null, qris_payment_id?: int|string|null}> $payments */
         $payments = $this->validated('payments');
 
         return array_map(fn (array $payment) => [
@@ -50,6 +52,7 @@ class StoreSaleRequest extends FormRequest
             'cash_received' => isset($payment['cash_received']) ? (int) $payment['cash_received'] : null,
             'pay_token_id' => isset($payment['pay_token_id']) ? (int) $payment['pay_token_id'] : null,
             'pos_bill_id' => isset($payment['pos_bill_id']) ? (int) $payment['pos_bill_id'] : null,
+            'qris_payment_id' => isset($payment['qris_payment_id']) ? (int) $payment['qris_payment_id'] : null,
         ], $payments);
     }
 
@@ -61,7 +64,11 @@ class StoreSaleRequest extends FormRequest
         return hash('sha256', (string) json_encode([
             'items' => $this->cartItems(),
             'discount' => [$this->discountType()?->value, $this->discountValue()],
-            'payments' => array_map(fn (array $payment) => [$payment['method']->value, $payment['amount'], $payment['cash_received'], $payment['pay_token_id'], $payment['pos_bill_id']], $this->payments()),
+            // qris_payment_id hanya ikut bila terisi, agar sidik penjualan lama tetap sama.
+            'payments' => array_map(fn (array $payment) => [
+                $payment['method']->value, $payment['amount'], $payment['cash_received'], $payment['pay_token_id'], $payment['pos_bill_id'],
+                ...($payment['qris_payment_id'] === null ? [] : [$payment['qris_payment_id']]),
+            ], $this->payments()),
         ]));
     }
 }

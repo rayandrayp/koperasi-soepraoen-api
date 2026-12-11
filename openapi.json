@@ -3157,6 +3157,48 @@
                 }
             }
         },
+        "/webhooks/midtrans": {
+            "post": {
+                "operationId": "webhooks.midtrans",
+                "description": "Dipanggil Midtrans, bukan frontend. Signature diperiksa (`WEBHOOK_SIGNATURE_INVALID`, 403), lalu status\ndikonfirmasi langsung ke Midtrans sebelum pembayaran ditandai lunas. Notifikasi ganda aman.\n`PAYMENT_GATEWAY_ERROR` (502) bila konfirmasi gagal, agar Midtrans mengirim ulang.",
+                "summary": "Notifikasi Midtrans",
+                "tags": [
+                    "PaymentWebhook"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "OK"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
         "/pos-bills": {
             "post": {
                 "operationId": "pos-bills.store",
@@ -4723,6 +4765,161 @@
                 }
             }
         },
+        "/qris-payments": {
+            "post": {
+                "operationId": "qris-payments.store",
+                "description": "Butuh shift terbuka dan header `Idempotency-Key`. Tampilkan QR (`qr_string` atau `qr_url`), pantau dengan\n`GET /qris-payments/{id}` sampai `paid`, lalu selesaikan dengan `POST /sales` (pembayaran `qris` +\n`qris_payment_id`, jumlah sama dengan `amount`). Pengulangan dengan key sama mengembalikan QRIS yang sama\n(200, header `Idempotent-Replayed: true`). Error: `SHIFT_NOT_OPEN` (409), `PAYMENT_GATEWAY_ERROR` (502).",
+                "summary": "Buat QRIS",
+                "tags": [
+                    "QrisPayment"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreQrisPaymentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/qris-payments/{payment}": {
+            "get": {
+                "operationId": "qris-payments.show",
+                "description": "Untuk polling (mis. tiap 2 detik). Selama `pending`, server menanyakan status ke gateway; QRIS yang lewat\nmasa berlaku dibatalkan di gateway dan menjadi `expired`.",
+                "summary": "Status QRIS",
+                "tags": [
+                    "QrisPayment"
+                ],
+                "parameters": [
+                    {
+                        "name": "payment",
+                        "in": "path",
+                        "required": true,
+                        "description": "The payment ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`QrisPaymentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/QrisPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/qris-payments/{payment}/cancel": {
+            "post": {
+                "operationId": "qris-payments.cancel",
+                "description": "Hanya untuk QRIS yang belum dibayar. Error: `QRIS_PAYMENT_PAID` (409) bila pelanggan telanjur membayar;\npakai pembayaran itu untuk penjualan. `PAYMENT_GATEWAY_ERROR` (502).",
+                "summary": "Batalkan QRIS",
+                "tags": [
+                    "QrisPayment"
+                ],
+                "parameters": [
+                    {
+                        "name": "payment",
+                        "in": "path",
+                        "required": true,
+                        "description": "The payment ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`QrisPaymentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/QrisPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/sales/preview": {
             "post": {
                 "operationId": "sales.preview",
@@ -5014,7 +5211,7 @@
             },
             "post": {
                 "operationId": "sales.store",
-                "description": "Wajib header `Idempotency-Key` (mis. UUID per transaksi). Mengirim ulang dengan key dan isi yang sama\nmengembalikan penjualan yang sama (200, header `Idempotent-Replayed: true`); key sama dengan isi berbeda\nditolak `IDEMPOTENCY_KEY_REUSED` (422).\n\nHarga dan total dihitung server; jumlah `payments[].amount` harus sama dengan total\n(`PAYMENT_TOTAL_MISMATCH`, 422). Diskon di atas batas butuh `supervisor` (`SUPERVISOR_AUTH_FAILED`, 403).\nError lain: `SHIFT_NOT_OPEN` (409), `STOCK_INSUFFICIENT` (409).",
+                "description": "Wajib header `Idempotency-Key` (mis. UUID per transaksi). Mengirim ulang dengan key dan isi yang sama\nmengembalikan penjualan yang sama (200, header `Idempotent-Replayed: true`); key sama dengan isi berbeda\nditolak `IDEMPOTENCY_KEY_REUSED` (422).\n\nHarga dan total dihitung server; jumlah `payments[].amount` harus sama dengan total\n(`PAYMENT_TOTAL_MISMATCH`, 422). Diskon di atas batas butuh `supervisor` (`SUPERVISOR_AUTH_FAILED`, 403).\nError lain: `SHIFT_NOT_OPEN` (409), `STOCK_INSUFFICIENT` (409).\n\nPembayaran `qris` memakai `qris_payment_id` yang sudah `paid` milik kasir dan shift ini:\n`QRIS_PAYMENT_NOT_PAID` (409), `QRIS_PAYMENT_USED` (409), `QRIS_PAYMENT_INVALID` (422).",
                 "summary": "Buat penjualan",
                 "tags": [
                     "Sale"
@@ -7510,6 +7707,12 @@
                             "SALE_ALREADY_REVERSED",
                             "VOID_NOT_ALLOWED",
                             "RETURN_PERIOD_EXPIRED",
+                            "QRIS_PAYMENT_INVALID",
+                            "QRIS_PAYMENT_NOT_PAID",
+                            "QRIS_PAYMENT_USED",
+                            "QRIS_PAYMENT_PAID",
+                            "PAYMENT_GATEWAY_ERROR",
+                            "WEBHOOK_SIGNATURE_INVALID",
                             "STOCK_INSUFFICIENT",
                             "WALLET_INSUFFICIENT",
                             "WALLET_EMPTY",
@@ -7616,7 +7819,7 @@
                             "object",
                             "null"
                         ],
-                        "description": "Ringkasan shift (hanya pada detail, shift aktif, dan tutup shift). `payments` berisi total per metode\ndari penjualan yang tidak di-void; `cash_out` = tunai keluar untuk void/retur yang diproses di shift ini.",
+                        "description": "Ringkasan shift (hanya pada detail, shift aktif, dan tutup shift). `payments` berisi total per metode\ndari penjualan yang tidak di-void; `cash_out` = tunai keluar untuk void/retur yang diproses di shift ini\n(termasuk porsi QRIS yang dikembalikan tunai); `qris_unallocated` = QRIS lunas yang belum dipakai penjualan.",
                         "properties": {
                             "sales_count": {
                                 "type": "integer"
@@ -7655,6 +7858,21 @@
                                     "qris"
                                 ]
                             },
+                            "qris_unallocated": {
+                                "type": "object",
+                                "properties": {
+                                    "count": {
+                                        "type": "integer"
+                                    },
+                                    "amount": {
+                                        "type": "integer"
+                                    }
+                                },
+                                "required": [
+                                    "count",
+                                    "amount"
+                                ]
+                            },
                             "cash_in": {
                                 "type": "integer"
                             },
@@ -7673,6 +7891,7 @@
                             "returns_count",
                             "returns_cash_refunded",
                             "payments",
+                            "qris_unallocated",
                             "cash_in",
                             "cash_out",
                             "expected_cash"
@@ -8380,6 +8599,28 @@
                 ],
                 "title": "PayTokenStatus"
             },
+            "PaymentMethod": {
+                "type": "string",
+                "description": "Metode pembayaran penjualan. `qris` merujuk ke pembayaran gateway yang sudah lunas (`payments`).\n",
+                "enum": [
+                    "cash",
+                    "wallet",
+                    "qris"
+                ],
+                "title": "PaymentMethod"
+            },
+            "PaymentStatus": {
+                "type": "string",
+                "description": "Status pembayaran gateway. Hanya status dari gateway yang mengubahnya: `pending` \u2192 `paid`, `expired`, `cancelled`, atau `failed`. Pembayaran yang telanjur ditutup masih bisa menjadi `paid` bila gateway kemudian mengonfirmasi pelunasan (uang sudah diterima).\n",
+                "enum": [
+                    "pending",
+                    "paid",
+                    "expired",
+                    "cancelled",
+                    "failed"
+                ],
+                "title": "PaymentStatus"
+            },
             "PinRequest": {
                 "type": "object",
                 "properties": {
@@ -8783,6 +9024,72 @@
                 ],
                 "title": "PurchaseResource"
             },
+            "QrisPaymentResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Kirim sebagai `payments[].qris_payment_id` saat membuat penjualan."
+                    },
+                    "order_id": {
+                        "type": "string",
+                        "description": "ID transaksi di gateway."
+                    },
+                    "amount": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "description": "`pending` \u2192 `paid`; cabang `expired`, `cancelled`, `failed`.",
+                        "$ref": "#/components/schemas/PaymentStatus"
+                    },
+                    "qr_string": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Isi QR untuk ditampilkan sebagai kode QR (bila gateway mengirimnya)."
+                    },
+                    "qr_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "URL gambar QR dari gateway (bila tersedia). Tampilkan salah satu: `qr_string` atau `qr_url`."
+                    },
+                    "expires_at": {
+                        "type": "string"
+                    },
+                    "paid_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "sale_number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Nomor struk bila sudah dipakai untuk penjualan."
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "order_id",
+                    "amount",
+                    "status",
+                    "qr_string",
+                    "qr_url",
+                    "expires_at",
+                    "paid_at",
+                    "sale_number",
+                    "created_at"
+                ],
+                "title": "QrisPaymentResource"
+            },
             "ReverseSaleRequest": {
                 "type": "object",
                 "properties": {
@@ -9108,6 +9415,10 @@
                             "wallet_refunded": {
                                 "type": "integer"
                             },
+                            "qris_refunded_cash": {
+                                "type": "integer",
+                                "description": "Porsi QRIS yang dikembalikan tunai dari kas."
+                            },
                             "cash_shift_id": {
                                 "type": "integer"
                             },
@@ -9126,6 +9437,7 @@
                             "reason",
                             "cash_refunded",
                             "wallet_refunded",
+                            "qris_refunded_cash",
                             "cash_shift_id",
                             "requested_by",
                             "authorized_by",
@@ -9602,6 +9914,21 @@
                 ],
                 "title": "StorePurchaseRequest"
             },
+            "StoreQrisPaymentRequest": {
+                "type": "object",
+                "properties": {
+                    "amount": {
+                        "type": "integer",
+                        "description": "Bagian tagihan yang dibayar dengan QRIS (rupiah).",
+                        "minimum": 1,
+                        "maximum": 1000000000
+                    }
+                },
+                "required": [
+                    "amount"
+                ],
+                "title": "StoreQrisPaymentRequest"
+            },
             "StoreSaleRequest": {
                 "type": "object",
                 "properties": {
@@ -9650,12 +9977,8 @@
                             "type": "object",
                             "properties": {
                                 "method": {
-                                    "type": "string",
-                                    "description": "`cash` atau `wallet` (paling banyak satu per metode); `qris` menyusul di M5.",
-                                    "enum": [
-                                        "cash",
-                                        "wallet"
-                                    ]
+                                    "description": "`cash`, `wallet`, atau `qris` (paling banyak satu per metode).",
+                                    "$ref": "#/components/schemas/PaymentMethod"
                                 },
                                 "amount": {
                                     "type": "integer",
@@ -9682,6 +10005,10 @@
                                         "null"
                                     ],
                                     "description": "Saldo: ID QR tagihan yang sudah disetujui anggota."
+                                },
+                                "qris_payment_id": {
+                                    "type": "integer",
+                                    "description": "QRIS: ID pembayaran QRIS yang sudah `paid` (`POST /qris-payments`); `amount` harus sama dengan nominalnya."
                                 }
                             },
                             "required": [
