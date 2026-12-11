@@ -43,6 +43,7 @@ class MemberController extends Controller
      *
      * Nomor anggota dibuat otomatis. Akun login dibuat dengan username = nomor anggota dan
      * password sementara yang hanya dikirim sekali di `meta.temporary_password`; anggota wajib menggantinya saat login pertama.
+     * Simpanan pokok pendaftaran (`SAVINGS_PRINCIPAL_AMOUNT`) langsung tercatat di simpanan anggota.
      */
     public function store(StoreMemberRequest $request): JsonResponse
     {
@@ -50,7 +51,7 @@ class MemberController extends Controller
 
         /** @var array{name: string, work_unit_id: int, phone?: string|null, joined_at: string, salary_deduction_amount: int} $data */
         $data = $request->validated();
-        $result = $this->members->create($data);
+        $result = $this->members->create($data, recordPrincipal: true);
 
         return (new MemberResource($result['member']->load(['workUnit', 'user', 'wallet'])))
             ->additional(['meta' => ['temporary_password' => $result['password']]])

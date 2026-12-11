@@ -8,8 +8,11 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HeldCartController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\LoanController;
+use App\Http\Controllers\LoanRuleController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberOrderController;
+use App\Http\Controllers\MemberSavingsLoanController;
 use App\Http\Controllers\MemberWalletController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentWebhookController;
@@ -24,6 +27,7 @@ use App\Http\Controllers\QrisPaymentController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalaryTopupController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SavingsController;
 use App\Http\Controllers\StocktakeController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
@@ -163,6 +167,32 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/salary-topups/{salaryTopup}/confirm', [SalaryTopupController::class, 'confirm'])->name('salary-topups.confirm');
         Route::post('/salary-topups/{salaryTopup}/cancel', [SalaryTopupController::class, 'cancel'])->name('salary-topups.cancel');
 
+        // Simpan pinjam: aturan dan simulasi (anggota dan staf).
+        Route::get('/loan-rules', [LoanRuleController::class, 'rules'])->name('loan-rules');
+        Route::get('/loan-simulation', [LoanRuleController::class, 'simulate'])->name('loan-simulation');
+
+        // Simpan pinjam (aplikasi anggota).
+        Route::get('/me/savings', [MemberSavingsLoanController::class, 'savings'])->name('me.savings');
+        Route::get('/me/savings/transactions', [MemberSavingsLoanController::class, 'savingsTransactions'])->name('me.savings.transactions');
+        Route::get('/me/loans', [MemberSavingsLoanController::class, 'loans'])->name('me.loans.index');
+        Route::post('/me/loans', [MemberSavingsLoanController::class, 'apply'])->middleware('throttle:loans')->name('me.loans.store');
+        Route::get('/me/loans/{loan}', [MemberSavingsLoanController::class, 'loan'])->name('me.loans.show');
+
+        // Simpan pinjam (admin).
+        Route::get('/savings-loans/summary', [SavingsController::class, 'summary'])->name('savings-loans.summary');
+        Route::get('/savings', [SavingsController::class, 'index'])->name('savings.index');
+        Route::get('/members/{member}/savings', [SavingsController::class, 'show'])->name('members.savings');
+        Route::get('/members/{member}/savings/transactions', [SavingsController::class, 'transactions'])->name('members.savings.transactions');
+        Route::post('/members/{member}/savings/sukarela', [SavingsController::class, 'deposit'])->name('members.savings.sukarela');
+        Route::post('/savings-transactions/{savingsTransaction}/reverse', [SavingsController::class, 'reverse'])->name('savings-transactions.reverse');
+        Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
+        Route::get('/loans/{loan}', [LoanController::class, 'show'])->name('loans.show');
+        Route::post('/loans/{loan}/approve', [LoanController::class, 'approve'])->name('loans.approve');
+        Route::post('/loans/{loan}/reject', [LoanController::class, 'reject'])->name('loans.reject');
+        Route::post('/loans/{loan}/installments/pay', [LoanController::class, 'payInstallment'])->name('loans.installments.pay');
+        Route::get('/loans/{loan}/payoff-quote', [LoanController::class, 'payoffQuote'])->name('loans.payoff-quote');
+        Route::post('/loans/{loan}/payoff', [LoanController::class, 'payoff'])->name('loans.payoff');
+
         // Akun staf dan audit log (admin).
         Route::apiResource('users', UserController::class)->only(['index', 'store', 'show', 'update']);
         Route::post('/users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
@@ -177,6 +207,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/imports/products', [ImportController::class, 'storeProducts'])->name('imports.products.store');
         Route::post('/imports/members', [ImportController::class, 'storeMembers'])->name('imports.members.store');
         Route::post('/imports/opening-balances', [ImportController::class, 'storeOpeningBalances'])->name('imports.opening-balances.store');
+        Route::post('/imports/opening-savings', [ImportController::class, 'storeOpeningSavings'])->name('imports.opening-savings.store');
+        Route::post('/imports/opening-loans', [ImportController::class, 'storeOpeningLoans'])->name('imports.opening-loans.store');
         Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
         Route::get('/imports/{import}/rows', [ImportController::class, 'rows'])->name('imports.rows');
         Route::get('/imports/{import}/invalid-rows.csv', [ImportController::class, 'invalidRows'])->name('imports.invalid-rows');

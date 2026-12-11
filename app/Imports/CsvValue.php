@@ -37,6 +37,20 @@ final class CsvValue
     }
 
     /**
+     * Persen ke basis poin: "1" → 100, "1,5" → 150, "1.25%" → 125. Paling banyak dua desimal.
+     */
+    public static function basisPoints(string $value): int|string
+    {
+        $clean = str_replace([' ', '%'], '', trim($value));
+
+        if (preg_match('/^(\d+)(?:[.,](\d{1,2}))?$/', $clean, $match) !== 1) {
+            return $value;
+        }
+
+        return (int) $match[1] * 100 + (int) str_pad($match[2] ?? '', 2, '0');
+    }
+
+    /**
      * "2024-01-31" atau "31/01/2024" → "2024-01-31".
      */
     public static function date(string $value): string

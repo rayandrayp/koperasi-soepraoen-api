@@ -226,6 +226,7 @@ gunzip -c /var/backups/koperasi/koperasi-YYYYMMDD-HHMMSS.sql.gz | mysql -u koper
 php artisan migrate --force   # bila backup berasal dari versi aplikasi yang lebih lama
 php artisan wallet:check      # cocokkan saldo dengan ledger
 php artisan stock:check       # cocokkan stok dengan ledger
+php artisan savings-loan:check  # cocokkan simpanan dan pembayaran pinjaman dengan ledger
 php artisan up
 ```
 

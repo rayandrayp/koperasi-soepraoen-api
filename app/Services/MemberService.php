@@ -18,18 +18,20 @@ class MemberService
     public function __construct(
         private readonly NumberSequence $sequence,
         private readonly AuditLogger $audit,
+        private readonly SavingsService $savings,
     ) {}
 
     /**
      * Membuat anggota beserta akun login (username = nomor anggota).
      * Password sementara dikembalikan sekali dan tidak disimpan dalam bentuk asli.
+     * $recordPrincipal: catat simpanan pokok pendaftaran (anggota baru; anggota lama lewat impor simpanan awal).
      *
      * @param  array{name: string, work_unit_id: int, phone?: string|null, joined_at: string, salary_deduction_amount?: int, status?: MemberStatus, member_number?: string|null}  $data
      * @return array{member: Member, password: string|null}
      */
-    public function create(array $data, bool $withPassword = true): array
+    public function create(array $data, bool $withPassword = true, bool $recordPrincipal = false): array
     {
-        return DB::transaction(function () use ($data, $withPassword) {
+        return DB::transaction(function () use ($data, $withPassword, $recordPrincipal) {
             $number = $data['member_number'] ?? null;
 
             if ($number === null) {
@@ -60,6 +62,10 @@ class MemberService
                 'joined_at' => $data['joined_at'],
                 'salary_deduction_amount' => $data['salary_deduction_amount'] ?? 0,
             ]);
+
+            if ($recordPrincipal) {
+                $this->savings->recordRegistrationPrincipal($member);
+            }
 
             return ['member' => $member, 'password' => $password];
         }, attempts: 3);

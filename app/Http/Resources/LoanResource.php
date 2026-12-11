@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Loan;
+use App\Models\LoanInstallment;
+use App\Services\LoanCalculator;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Pinjaman anggota. Ringkasan angsuran dihitung dari jadwal; `installments` dan `payments` hanya di detail.
+ *
+ * @mixin Loan
+ */
+class LoanResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        $current = LoanCalculator::currentPeriod();
+        $installments = $this->installments;
+        $unpaid = $installments->filter(fn (LoanInstallment $installment) => $installment->paid_at === null)->values();
+        $overdue = $unpaid->filter(fn (LoanInstallment $installment) => $installment->period < $current);
+        /** @var LoanInstallment|null $next */
+        $next = $unpaid->first();
+        /** @var LoanInstallment|null $first */
+        $first = $installments->first();
+
+        return [
+            'id' => $this->id,
+            /** Mis. `PJM-2612-001`; pinjaman hasil migrasi `PJM-L<impor>-<baris>`. */
+            'number' => $this->number,
+            'member' => [
+                'id' => $this->member->id,
+                'member_number' => $this->member->member_number,
+                'name' => $this->member->name,
+            ],
+            'amount' => $this->amount,
+            /** Jangka waktu (bulan). */
+            'tenor' => $this->tenor,
+            /** Bunga flat per bulan dalam basis poin (100 = 1%), disalin saat pengajuan. */
+            'interest_rate_bp' => $this->interest_rate_bp,
+            'admin_fee' => $this->admin_fee,
+            /** Dana yang diterima anggota (nominal − biaya admin). */
+            'net_disbursed' => $this->amount - $this->admin_fee,
+            'purpose' => $this->purpose,
+            /** `submitted` (menunggu persetujuan), `active` (berjalan), `paid_off` (lunas), `rejected` (ditolak). */
+            'status' => $this->status,
+            /** Angsuran per bulan (angsuran pertama; angsuran terakhir bisa sedikit berbeda karena pembulatan). 0 sebelum disetujui. */
+            'monthly_installment' => $first?->total() ?? 0,
+            'principal_paid' => $this->principal_paid,
+            'interest_paid' => $this->interest_paid,
+            'remaining_principal' => $this->amount - $this->principal_paid,
+            /** Total angsuran (pokok + bunga) yang belum dibayar menurut jadwal. */
+            'remaining_total' => $unpaid->sum(fn (LoanInstallment $installment) => $installment->total()),
+            'paid_count' => $installments->count() - $unpaid->count(),
+            'next_installment' => $next === null ? null : [
+                'number' => $next->number,
+                'period' => $next->period,
+                'amount' => $next->total(),
+            ],
+            /** Angsuran yang periodenya sudah lewat dan belum dibayar. */
+            'overdue_count' => $overdue->count(),
+            'overdue_amount' => $overdue->sum(fn (LoanInstallment $installment) => $installment->total()),
+            'submitted_at' => $this->submitted_at->toIso8601String(),
+            'decided_at' => $this->decided_at?->toIso8601String(),
+            'decided_by' => $this->decided_by === null ? null : new ActorResource($this->decider),
+            'reject_reason' => $this->reject_reason,
+            'disbursement' => $this->disbursed_at === null ? null : [
+                /** `transfer` atau `cash`; null untuk pinjaman hasil migrasi. */
+                'method' => $this->disbursement_method,
+                'reference' => $this->disbursement_reference,
+                'disbursed_at' => $this->disbursed_at->toIso8601String(),
+            ],
+            'paid_off_at' => $this->paid_off_at?->toIso8601String(),
+            /** Pinjaman berjalan yang dipindahkan dari sistem lama. */
+            'is_migrated' => $this->import_batch_id !== null,
+            'legacy_number' => $this->legacy_number,
+            'installments' => $this->when($this->relationLoaded('payments'), fn () => $installments->map(fn (LoanInstallment $installment) => [
+                'number' => $installment->number,
+                /** Periode potong gaji (YYYY-MM). */
+                'period' => $installment->period,
+                'principal' => $installment->principal,
+                'interest' => $installment->interest,
+                'amount' => $installment->total(),
+                'paid_at' => $installment->paid_at?->toIso8601String(),
+                'loan_payment_id' => $installment->loan_payment_id,
+                'is_overdue' => $installment->paid_at === null && $installment->period < $current,
+            ])->all()),
+            'payments' => LoanPaymentResource::collection($this->whenLoaded('payments')),
+        ];
+    }
+}

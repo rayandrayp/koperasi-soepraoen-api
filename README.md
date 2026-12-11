@@ -159,6 +159,7 @@ Pemeriksaan cache saldo terhadap ledger (keluar dengan kode gagal bila ada selis
 
 ```bash
 php artisan wallet:check
+php artisan savings-loan:check   # simpanan dan pembayaran pinjaman
 ```
 
 | Variabel | Default | Arti |

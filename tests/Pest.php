@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\Role;
+use App\Enums\SavingKind;
+use App\Enums\SavingsTransactionType;
 use App\Enums\StockMovementType;
 use App\Enums\WalletTransactionType;
 use App\Models\CashShift;
@@ -9,6 +11,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\CashShiftService;
+use App\Services\SavingsLedger;
 use App\Services\StockLedger;
 use App\Services\WalletLedger;
 use App\Services\WalletPinService;
@@ -125,4 +128,20 @@ function csvRows(TestResponse $response): array
     $lines = preg_split('/\r?\n/', trim(substr($body, 3))) ?: [];
 
     return array_map(fn (string $line) => str_getcsv($line, ',', '"', ''), $lines);
+}
+
+/**
+ * Anggota aktif dengan simpanan sukarela (lewat ledger simpanan) dan PIN saldo.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function memberWithSavings(int $sukarela, array $attributes = []): Member
+{
+    $member = memberWithBalance(0, null, $attributes);
+
+    if ($sukarela > 0) {
+        DB::transaction(fn () => app(SavingsLedger::class)->record($member->savingsAccount, SavingKind::Sukarela, SavingsTransactionType::Deposit, $sukarela, null, 'Simpanan uji'));
+    }
+
+    return $member->refresh()->load(['savingsAccount', 'user']);
 }

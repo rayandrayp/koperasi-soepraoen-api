@@ -73,6 +73,35 @@ class ImportController extends Controller
     }
 
     /**
+     * Unggah impor simpanan awal
+     *
+     * Simpanan anggota lama dari sistem lama. Kolom wajib: `no_anggota, pokok, wajib, sukarela, tanggal_cutoff`
+     * (nominal 0 boleh). Tiap jenis simpanan hanya sekali mendapat saldo awal, dan simpanan pokok ditolak bila
+     * anggota sudah punya simpanan pokok. Commit wajib `control_total` (total semua jenis) dan ditolak
+     * `RECONCILIATION_MISMATCH` bila ada baris bermasalah atau total berbeda.
+     */
+    public function storeOpeningSavings(StoreImportRequest $request): JsonResponse
+    {
+        return $this->store($request, ImportType::OpeningSavings);
+    }
+
+    /**
+     * Unggah impor pinjaman berjalan
+     *
+     * Pinjaman yang masih berjalan di sistem lama. Kolom wajib: `no_anggota, nominal, tenor, bunga_persen`
+     * (flat per bulan, mis. `1` atau `1,5`), `periode_angsuran_pertama` (YYYY-MM), `angsuran_terbayar`,
+     * `sisa_pokok`, `tanggal_cair`. Opsional: `no_pinjaman_lama`, `keperluan`.
+     * Jadwal dibentuk ulang: pokok terbayar dibagi ke angsuran yang sudah dibayar, sisa pokok ke angsuran
+     * sisanya, bunga flat dari nominal. Satu anggota hanya boleh punya satu pinjaman berjalan.
+     * Commit wajib `control_total` (total sisa pokok) dan ditolak `RECONCILIATION_MISMATCH` bila ada baris
+     * bermasalah atau total berbeda.
+     */
+    public function storeOpeningLoans(StoreImportRequest $request): JsonResponse
+    {
+        return $this->store($request, ImportType::OpeningLoans);
+    }
+
+    /**
      * Ringkasan impor
      */
     public function show(ImportBatch $import): ImportBatchResource
@@ -111,7 +140,7 @@ class ImportController extends Controller
     /**
      * Proses impor
      *
-     * Menyimpan semua baris valid dalam satu transaksi; baris bermasalah dilewati (kecuali impor saldo awal,
+     * Menyimpan semua baris valid dalam satu transaksi; baris bermasalah dilewati (kecuali impor saldo awal, simpanan awal, dan pinjaman lama,
      * yang wajib bersih dan cocok dengan `control_total`: `RECONCILIATION_MISMATCH`, 422).
      * Error: `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409), `IMPORT_STALE` (409, data berubah sejak pratinjau), `IMPORT_EMPTY` (422).
      */

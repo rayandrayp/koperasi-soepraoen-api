@@ -6,7 +6,7 @@ use App\Enums\Role;
 use App\Models\User;
 
 /**
- * Supplier, pembelian, opname, saldo, dan top-up potong gaji: hanya admin.
+ * Supplier, pembelian, opname, saldo, top-up potong gaji, dan simpan pinjam: hanya admin.
  */
 class AdminOnlyPolicy
 {

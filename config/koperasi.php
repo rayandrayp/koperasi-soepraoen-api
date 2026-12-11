@@ -56,6 +56,35 @@ return [
     ],
 
     /*
+    | Simpan pinjam (terpisah dari saldo belanja). Angka di sini dapat berubah lewat .env;
+    | pinjaman menyalin bunga dan biaya admin saat diajukan, sehingga perubahan aturan tidak
+    | mengubah pinjaman yang sudah ada. Persen ditulis dalam basis poin (100 = 1%).
+    |
+    | - principal_amount: simpanan pokok yang dicatat saat anggota baru didaftarkan (0 = tidak dicatat).
+    | - mandatory_monthly: simpanan wajib per bulan (dipotong dari gaji).
+    | - interest_rate_bp: bunga flat per bulan dari pokok pinjaman.
+    | - admin_fee_bp: biaya administrasi, dipotong saat pencairan.
+    | - plafon = min(plafon_max, total simpanan × plafon_multiplier), dibulatkan ke bawah ke plafon_rounding.
+    | - principal_rounding: pokok angsuran per bulan dibulatkan ke atas ke kelipatan ini; selisihnya
+    |   masuk ke angsuran terakhir.
+    | - early_payoff_interest_months: pelunasan dipercepat = sisa pokok + bunga tunggakan + bunga
+    |   sekian angsuran berikutnya (mulai bulan berjalan); bunga sisanya tidak ditagih.
+    */
+    'savings_loan' => [
+        'principal_amount' => (int) env('SAVINGS_PRINCIPAL_AMOUNT', 100000),
+        'mandatory_monthly' => (int) env('SAVINGS_MANDATORY_MONTHLY', 50000),
+        'interest_rate_bp' => (int) env('LOAN_INTEREST_RATE_BP', 100),
+        'admin_fee_bp' => (int) env('LOAN_ADMIN_FEE_BP', 100),
+        'tenors' => array_map('intval', explode(',', (string) env('LOAN_TENORS', '6,12,18,24,36'))),
+        'min_amount' => (int) env('LOAN_MIN_AMOUNT', 500000),
+        'plafon_multiplier' => (int) env('LOAN_PLAFON_MULTIPLIER', 5),
+        'plafon_max' => (int) env('LOAN_PLAFON_MAX', 25000000),
+        'plafon_rounding' => (int) env('LOAN_PLAFON_ROUNDING', 100000),
+        'principal_rounding' => (int) env('LOAN_PRINCIPAL_ROUNDING', 100),
+        'early_payoff_interest_months' => (int) env('LOAN_EARLY_PAYOFF_INTEREST_MONTHS', 1),
+    ],
+
+    /*
     | Payment gateway untuk QRIS. Driver `fake` hanya untuk pengembangan lokal dan test
     | (ditolak di production). QRIS berlaku qris_ttl_seconds; status ditanyakan ulang ke
     | gateway paling sering sekali per sync_interval_seconds saat kasir memantau.

@@ -2301,6 +2301,98 @@
                 }
             }
         },
+        "/imports/opening-savings": {
+            "post": {
+                "operationId": "imports.opening-savings.store",
+                "description": "Simpanan anggota lama dari sistem lama. Kolom wajib: `no_anggota, pokok, wajib, sukarela, tanggal_cutoff`\n(nominal 0 boleh). Tiap jenis simpanan hanya sekali mendapat saldo awal, dan simpanan pokok ditolak bila\nanggota sudah punya simpanan pokok. Commit wajib `control_total` (total semua jenis) dan ditolak\n`RECONCILIATION_MISMATCH` bila ada baris bermasalah atau total berbeda.",
+                "summary": "Unggah impor simpanan awal",
+                "tags": [
+                    "Import"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreImportRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`ImportBatchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ImportBatchResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/imports/opening-loans": {
+            "post": {
+                "operationId": "imports.opening-loans.store",
+                "description": "Pinjaman yang masih berjalan di sistem lama. Kolom wajib: `no_anggota, nominal, tenor, bunga_persen`\n(flat per bulan, mis. `1` atau `1,5`), `periode_angsuran_pertama` (YYYY-MM), `angsuran_terbayar`,\n`sisa_pokok`, `tanggal_cair`. Opsional: `no_pinjaman_lama`, `keperluan`.\nJadwal dibentuk ulang: pokok terbayar dibagi ke angsuran yang sudah dibayar, sisa pokok ke angsuran\nsisanya, bunga flat dari nominal. Satu anggota hanya boleh punya satu pinjaman berjalan.\nCommit wajib `control_total` (total sisa pokok) dan ditolak `RECONCILIATION_MISMATCH` bila ada baris\nbermasalah atau total berbeda.",
+                "summary": "Unggah impor pinjaman berjalan",
+                "tags": [
+                    "Import"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreImportRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`ImportBatchResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ImportBatchResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/imports/{import}": {
             "get": {
                 "operationId": "imports.show",
@@ -2610,7 +2702,7 @@
         "/imports/{import}/commit": {
             "post": {
                 "operationId": "imports.commit",
-                "description": "Menyimpan semua baris valid dalam satu transaksi; baris bermasalah dilewati (kecuali impor saldo awal,\nyang wajib bersih dan cocok dengan `control_total`: `RECONCILIATION_MISMATCH`, 422).\nError: `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409), `IMPORT_STALE` (409, data berubah sejak pratinjau), `IMPORT_EMPTY` (422).",
+                "description": "Menyimpan semua baris valid dalam satu transaksi; baris bermasalah dilewati (kecuali impor saldo awal, simpanan awal, dan pinjaman lama,\nyang wajib bersih dan cocok dengan `control_total`: `RECONCILIATION_MISMATCH`, 422).\nError: `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409), `IMPORT_STALE` (409, data berubah sejak pratinjau), `IMPORT_EMPTY` (422).",
                 "summary": "Proses impor",
                 "tags": [
                     "Import"
@@ -2714,6 +2806,742 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/loans": {
+            "get": {
+                "operationId": "loans.index",
+                "summary": "Daftar pinjaman",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Satu atau beberapa status dipisah koma, mis. `active,paid_off`.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "description": "`true` = hanya pinjaman berjalan yang punya angsuran menunggak (periode sudah lewat, belum dibayar).",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "member_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nomor pinjaman, nama, atau nomor anggota.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "submitted_at",
+                                "amount",
+                                "number",
+                                "-submitted_at",
+                                "-amount",
+                                "-number"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `LoanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/LoanResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/loans/{loan}": {
+            "get": {
+                "operationId": "loans.show",
+                "description": "Termasuk jadwal angsuran dan riwayat pembayaran.",
+                "summary": "Detail pinjaman",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "loan",
+                        "in": "path",
+                        "required": true,
+                        "description": "The loan ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`LoanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/LoanResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "payments"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/loans/{loan}/approve": {
+            "post": {
+                "operationId": "loans.approve",
+                "description": "Pencairan hanya dicatat (metode + referensi); dana ditransfer/diserahkan di luar sistem.\nJadwal angsuran dimulai periode berjalan. Tercatat di audit log.\nError: `LOAN_INVALID_STATUS` (409, sudah diputuskan), `MEMBER_INACTIVE` (403).",
+                "summary": "Setujui dan cairkan pinjaman",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "loan",
+                        "in": "path",
+                        "required": true,
+                        "description": "The loan ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ApproveLoanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`LoanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/LoanResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "payments"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/loans/{loan}/reject": {
+            "post": {
+                "operationId": "loans.reject",
+                "description": "Error: `LOAN_INVALID_STATUS` (409, sudah diputuskan).",
+                "summary": "Tolak pengajuan pinjaman",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "loan",
+                        "in": "path",
+                        "required": true,
+                        "description": "The loan ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RejectLoanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`LoanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/LoanResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "payments"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/loans/{loan}/installments/pay": {
+            "post": {
+                "operationId": "loans.installments.pay",
+                "description": "Melunasi angsuran tertua yang belum dibayar, tunai di kantor koperasi. Pinjaman otomatis `paid_off`\nsetelah angsuran terakhir. Wajib header `Idempotency-Key`; pengulangan mengembalikan pembayaran yang sama (200).\nError: `LOAN_INVALID_STATUS` (409, pinjaman tidak berjalan), `IDEMPOTENCY_KEY_REUSED`.",
+                "summary": "Bayar angsuran tunai",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "loan",
+                        "in": "path",
+                        "required": true,
+                        "description": "The loan ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/loans/{loan}/payoff-quote": {
+            "get": {
+                "operationId": "loans.payoff-quote",
+                "description": "Sisa pokok + bunga angsuran menunggak + bunga sejumlah `early_payoff_interest_months` angsuran\nberikutnya; bunga sisanya tidak ditagih (`waived_interest`).\nError: `LOAN_INVALID_STATUS` (409, pinjaman tidak berjalan).",
+                "summary": "Rincian pelunasan dipercepat",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "loan",
+                        "in": "path",
+                        "required": true,
+                        "description": "The loan ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/loans/{loan}/payoff": {
+            "post": {
+                "operationId": "loans.payoff",
+                "description": "Tunai di kantor koperasi. `amount` harus sama dengan `total` dari rincian pelunasan saat ini.\nSemua angsuran tersisa ditandai lunas dan pinjaman menjadi `paid_off`. Tercatat di audit log.\nWajib header `Idempotency-Key`; pengulangan mengembalikan pembayaran yang sama (200).\nError: `PAYMENT_TOTAL_MISMATCH` (409, nominal sudah berubah), `LOAN_INVALID_STATUS` (409), `IDEMPOTENCY_KEY_REUSED`.",
+                "summary": "Lunasi dipercepat",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "loan",
+                        "in": "path",
+                        "required": true,
+                        "description": "The loan ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PayoffLoanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/loan-rules": {
+            "get": {
+                "operationId": "loan-rules",
+                "description": "Persen dalam basis poin (100 = 1%). Plafon = min(`plafon_max`, total simpanan \u00d7 `plafon_multiplier`),\ndibulatkan ke bawah ke `plafon_rounding`.",
+                "summary": "Aturan simpan pinjam",
+                "tags": [
+                    "LoanRule"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "savings": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "principal_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "mandatory_monthly": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "principal_amount",
+                                                        "mandatory_monthly"
+                                                    ]
+                                                },
+                                                "loan": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "interest_rate_bp": {
+                                                            "type": "integer"
+                                                        },
+                                                        "admin_fee_bp": {
+                                                            "type": "integer"
+                                                        },
+                                                        "tenors": {
+                                                            "type": "array",
+                                                            "items": {}
+                                                        },
+                                                        "min_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "plafon_multiplier": {
+                                                            "type": "integer"
+                                                        },
+                                                        "plafon_max": {
+                                                            "type": "integer"
+                                                        },
+                                                        "plafon_rounding": {
+                                                            "type": "integer"
+                                                        },
+                                                        "early_payoff_interest_months": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "interest_rate_bp",
+                                                        "admin_fee_bp",
+                                                        "tenors",
+                                                        "min_amount",
+                                                        "plafon_multiplier",
+                                                        "plafon_max",
+                                                        "plafon_rounding",
+                                                        "early_payoff_interest_months"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "savings",
+                                                "loan"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/loan-simulation": {
+            "get": {
+                "operationId": "loan-simulation",
+                "description": "Rincian sebelum mengajukan: pokok dan bunga per bulan, total bunga, biaya admin, dan dana diterima.\nTidak memeriksa plafon atau tenor yang tersedia (diperiksa saat pengajuan).",
+                "summary": "Simulasi angsuran",
+                "tags": [
+                    "LoanRule"
+                ],
+                "parameters": [
+                    {
+                        "name": "amount",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10000000000
+                        }
+                    },
+                    {
+                        "name": "tenor",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 120
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -2937,7 +3765,7 @@
             },
             "post": {
                 "operationId": "members.store",
-                "description": "Nomor anggota dibuat otomatis. Akun login dibuat dengan username = nomor anggota dan\npassword sementara yang hanya dikirim sekali di `meta.temporary_password`; anggota wajib menggantinya saat login pertama.",
+                "description": "Nomor anggota dibuat otomatis. Akun login dibuat dengan username = nomor anggota dan\npassword sementara yang hanya dikirim sekali di `meta.temporary_password`; anggota wajib menggantinya saat login pertama.\nSimpanan pokok pendaftaran (`SAVINGS_PRINCIPAL_AMOUNT`) langsung tercatat di simpanan anggota.",
                 "summary": "Tambah anggota",
                 "tags": [
                     "Member"
@@ -3749,6 +4577,564 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/me/savings": {
+            "get": {
+                "operationId": "me.savings",
+                "description": "Saldo per jenis, total, plafon pinjaman, dan kelayakan mengajukan pinjaman baru.",
+                "summary": "Simpanan saya",
+                "tags": [
+                    "MemberSavingsLoan"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SavingsAccountResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SavingsAccountResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/me/savings/transactions": {
+            "get": {
+                "operationId": "me.savings.transactions",
+                "summary": "Riwayat simpanan saya",
+                "tags": [
+                    "MemberSavingsLoan"
+                ],
+                "parameters": [
+                    {
+                        "name": "kind",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SavingKind"
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SavingsTransactionType"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "-created_at"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `SavingsTransactionResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SavingsTransactionResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/me/loans": {
+            "get": {
+                "operationId": "me.loans.index",
+                "summary": "Pinjaman saya",
+                "tags": [
+                    "MemberSavingsLoan"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Satu atau beberapa status dipisah koma, mis. `active,paid_off`.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "description": "`true` = hanya pinjaman berjalan yang punya angsuran menunggak (periode sudah lewat, belum dibayar).",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "member_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nomor pinjaman, nama, atau nomor anggota.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "submitted_at",
+                                "amount",
+                                "number",
+                                "-submitted_at",
+                                "-amount",
+                                "-number"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `LoanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/LoanResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "me.loans.store",
+                "description": "Wajib header `Idempotency-Key`; pengulangan mengembalikan pengajuan yang sama (200).\nError: `LOAN_NOT_ELIGIBLE` (422; anggota nonaktif, masih ada pengajuan/pinjaman berjalan, atau simpanan belum\nmencukupi), `VALIDATION_FAILED` (nominal di luar minimum\u2013plafon, tenor tidak tersedia), `IDEMPOTENCY_KEY_REUSED`.",
+                "summary": "Ajukan pinjaman",
+                "tags": [
+                    "MemberSavingsLoan"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreLoanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/me/loans/{loan}": {
+            "get": {
+                "operationId": "me.loans.show",
+                "description": "Termasuk jadwal angsuran dan riwayat pembayaran.",
+                "summary": "Detail pinjaman saya",
+                "tags": [
+                    "MemberSavingsLoan"
+                ],
+                "parameters": [
+                    {
+                        "name": "loan",
+                        "in": "path",
+                        "required": true,
+                        "description": "The loan ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`LoanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/LoanResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "payments"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -9400,6 +10786,702 @@
                 }
             }
         },
+        "/savings-loans/summary": {
+            "get": {
+                "operationId": "savings-loans.summary",
+                "description": "Total simpanan per jenis, pinjaman beredar, tagihan angsuran bulan berjalan, tunggakan, dan pengajuan yang menunggu.",
+                "summary": "Ringkasan simpan pinjam",
+                "tags": [
+                    "Savings"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "savings": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "pokok": {
+                                                            "type": "integer"
+                                                        },
+                                                        "wajib": {
+                                                            "type": "integer"
+                                                        },
+                                                        "sukarela": {
+                                                            "type": "integer"
+                                                        },
+                                                        "total": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "pokok",
+                                                        "wajib",
+                                                        "sukarela",
+                                                        "total"
+                                                    ]
+                                                },
+                                                "loans": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "active_count": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "outstanding_principal": {
+                                                            "type": "integer",
+                                                            "description": "Sisa pokok seluruh pinjaman berjalan."
+                                                        },
+                                                        "due_this_period": {
+                                                            "type": "integer",
+                                                            "description": "Angsuran berperiode bulan berjalan yang belum dibayar."
+                                                        },
+                                                        "overdue_loan_count": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "overdue_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "pending_count": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "active_count",
+                                                        "outstanding_principal",
+                                                        "due_this_period",
+                                                        "overdue_loan_count",
+                                                        "overdue_amount",
+                                                        "pending_count"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "savings",
+                                                "loans"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/savings": {
+            "get": {
+                "operationId": "savings.index",
+                "description": "Saldo per jenis dan plafon tiap anggota.",
+                "summary": "Daftar simpanan anggota",
+                "tags": [
+                    "Savings"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nama (sebagian), nomor anggota, atau unit kerja.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/MemberStatus"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "member_number",
+                                "name",
+                                "-member_number",
+                                "-name"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `SavingsAccountResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SavingsAccountResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/members/{member}/savings": {
+            "get": {
+                "operationId": "members.savings",
+                "description": "Termasuk kelayakan mengajukan pinjaman baru.",
+                "summary": "Simpanan anggota",
+                "tags": [
+                    "Savings"
+                ],
+                "parameters": [
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "description": "The member ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SavingsAccountResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SavingsAccountResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/members/{member}/savings/transactions": {
+            "get": {
+                "operationId": "members.savings.transactions",
+                "summary": "Mutasi simpanan anggota",
+                "tags": [
+                    "Savings"
+                ],
+                "parameters": [
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "description": "The member ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "kind",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SavingKind"
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SavingsTransactionType"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "-created_at"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `SavingsTransactionResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SavingsTransactionResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/members/{member}/savings/sukarela": {
+            "post": {
+                "operationId": "members.savings.sukarela",
+                "description": "Setoran tunai di kantor koperasi; tercatat di audit log. Wajib header `Idempotency-Key`;\npengulangan mengembalikan mutasi yang sama (200). Error: `IDEMPOTENCY_KEY_REUSED` (422).",
+                "summary": "Setor simpanan sukarela",
+                "tags": [
+                    "Savings"
+                ],
+                "parameters": [
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "description": "The member ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreSavingsDepositRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/savings-transactions/{savingsTransaction}/reverse": {
+            "post": {
+                "operationId": "savings-transactions.reverse",
+                "description": "Membalik setoran atau saldo awal yang salah catat dengan baris `reversal` (nominal negatif) dan alasan;\ntercatat di audit log. Bukan penarikan simpanan. Error: `SAVINGS_ALREADY_REVERSED` (409),\n`SAVINGS_INSUFFICIENT` (409), `VALIDATION_FAILED` (mutasi koreksi tidak dapat dibalik).",
+                "summary": "Koreksi mutasi simpanan",
+                "tags": [
+                    "Savings"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsTransaction",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings transaction ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReverseSavingsTransactionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`SavingsTransactionResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SavingsTransactionResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/stocktakes": {
             "get": {
                 "operationId": "stocktakes.index",
@@ -12188,7 +14270,11 @@
                             "ORDER_NOT_CANCELLABLE",
                             "SUPERVISOR_AUTH_FAILED",
                             "LAST_ADMIN_REQUIRED",
-                            "USER_HAS_OPEN_SHIFT"
+                            "USER_HAS_OPEN_SHIFT",
+                            "LOAN_NOT_ELIGIBLE",
+                            "LOAN_INVALID_STATUS",
+                            "SAVINGS_ALREADY_REVERSED",
+                            "SAVINGS_INSUFFICIENT"
                         ]
                     },
                     "errors": {
@@ -12207,6 +14293,27 @@
                     "code"
                 ],
                 "title": "ApiError"
+            },
+            "ApproveLoanRequest": {
+                "type": "object",
+                "properties": {
+                    "disbursement_method": {
+                        "description": "Cara dana dicairkan ke anggota (dicatat saja; sistem tidak mentransfer dana).",
+                        "$ref": "#/components/schemas/DisbursementMethod"
+                    },
+                    "disbursement_reference": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Mis. nomor bukti transfer.",
+                        "maxLength": 100
+                    }
+                },
+                "required": [
+                    "disbursement_method"
+                ],
+                "title": "ApproveLoanRequest"
             },
             "AuditLogResource": {
                 "type": "object",
@@ -12752,7 +14859,7 @@
                             "integer",
                             "null"
                         ],
-                        "description": "Wajib untuk impor saldo awal: total saldo menurut sistem lama (rupiah).",
+                        "description": "Wajib untuk impor saldo awal, simpanan awal (total semua jenis), dan pinjaman lama (total sisa pokok): total menurut sistem lama (rupiah).",
                         "minimum": 0,
                         "maximum": 1000000000000
                     }
@@ -12822,6 +14929,14 @@
                     "items"
                 ],
                 "title": "CountStocktakeRequest"
+            },
+            "DisbursementMethod": {
+                "type": "string",
+                "enum": [
+                    "transfer",
+                    "cash"
+                ],
+                "title": "DisbursementMethod"
             },
             "DiscountType": {
                 "type": "string",
@@ -12978,14 +15093,14 @@
                             "integer",
                             "null"
                         ],
-                        "description": "Impor saldo awal: total saldo baris valid (rupiah)."
+                        "description": "Impor saldo awal, simpanan awal, dan pinjaman lama: total baris valid (saldo, total simpanan, atau sisa pokok; rupiah)."
                     },
                     "control_total": {
                         "type": [
                             "integer",
                             "null"
                         ],
-                        "description": "Impor saldo awal: total kontrol yang diisi saat commit."
+                        "description": "Impor saldo awal, simpanan awal, dan pinjaman lama: total kontrol yang diisi saat commit."
                     },
                     "created_by": {
                         "type": "integer"
@@ -13084,9 +15199,302 @@
                 "enum": [
                     "products",
                     "members",
-                    "opening_balances"
+                    "opening_balances",
+                    "opening_savings",
+                    "opening_loans"
                 ],
                 "title": "ImportType"
+            },
+            "LoanPaymentResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "loan_id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "description": "`cash_installment` (angsuran tunai), `early_payoff` (pelunasan dipercepat), atau `migration` (terbayar di sistem lama).",
+                        "$ref": "#/components/schemas/LoanPaymentType"
+                    },
+                    "principal": {
+                        "type": "integer"
+                    },
+                    "interest": {
+                        "type": "integer"
+                    },
+                    "amount": {
+                        "type": "integer"
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "installment_numbers": {
+                        "type": "object",
+                        "description": "Nomor angsuran yang dilunasi pembayaran ini.",
+                        "additionalProperties": {}
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "loan_id",
+                    "type",
+                    "principal",
+                    "interest",
+                    "amount",
+                    "description",
+                    "installment_numbers",
+                    "created_at"
+                ],
+                "title": "LoanPaymentResource"
+            },
+            "LoanPaymentType": {
+                "type": "string",
+                "enum": [
+                    "cash_installment",
+                    "early_payoff",
+                    "migration"
+                ],
+                "title": "LoanPaymentType"
+            },
+            "LoanResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string",
+                        "description": "Mis. `PJM-2612-001`; pinjaman hasil migrasi `PJM-L<impor>-<baris>`."
+                    },
+                    "member": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "member_number",
+                            "name"
+                        ]
+                    },
+                    "amount": {
+                        "type": "integer"
+                    },
+                    "tenor": {
+                        "type": "integer",
+                        "description": "Jangka waktu (bulan)."
+                    },
+                    "interest_rate_bp": {
+                        "type": "integer",
+                        "description": "Bunga flat per bulan dalam basis poin (100 = 1%), disalin saat pengajuan."
+                    },
+                    "admin_fee": {
+                        "type": "integer"
+                    },
+                    "net_disbursed": {
+                        "type": "integer",
+                        "description": "Dana yang diterima anggota (nominal \u2212 biaya admin)."
+                    },
+                    "purpose": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "description": "`submitted` (menunggu persetujuan), `active` (berjalan), `paid_off` (lunas), `rejected` (ditolak).",
+                        "$ref": "#/components/schemas/LoanStatus"
+                    },
+                    "monthly_installment": {
+                        "type": "integer",
+                        "description": "Angsuran per bulan (angsuran pertama; angsuran terakhir bisa sedikit berbeda karena pembulatan). 0 sebelum disetujui."
+                    },
+                    "principal_paid": {
+                        "type": "integer"
+                    },
+                    "interest_paid": {
+                        "type": "integer"
+                    },
+                    "remaining_principal": {
+                        "type": "integer"
+                    },
+                    "remaining_total": {
+                        "type": "string",
+                        "description": "Total angsuran (pokok + bunga) yang belum dibayar menurut jadwal."
+                    },
+                    "paid_count": {
+                        "type": "integer"
+                    },
+                    "next_installment": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "number": {
+                                "type": "string"
+                            },
+                            "period": {
+                                "type": "string"
+                            },
+                            "amount": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "number",
+                            "period",
+                            "amount"
+                        ]
+                    },
+                    "overdue_count": {
+                        "type": "integer",
+                        "description": "Angsuran yang periodenya sudah lewat dan belum dibayar.",
+                        "minimum": 0
+                    },
+                    "overdue_amount": {
+                        "type": "string"
+                    },
+                    "submitted_at": {
+                        "type": "string"
+                    },
+                    "decided_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "decided_by": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ActorResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "reject_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "disbursement": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "method": {
+                                "anyOf": [
+                                    {
+                                        "description": "`transfer` atau `cash`; null untuk pinjaman hasil migrasi.",
+                                        "$ref": "#/components/schemas/DisbursementMethod"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "reference": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "disbursed_at": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "method",
+                            "reference",
+                            "disbursed_at"
+                        ]
+                    },
+                    "paid_off_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "is_migrated": {
+                        "type": "boolean",
+                        "description": "Pinjaman berjalan yang dipindahkan dari sistem lama."
+                    },
+                    "legacy_number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "installments": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LoanPaymentResource"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "member",
+                    "amount",
+                    "tenor",
+                    "interest_rate_bp",
+                    "admin_fee",
+                    "net_disbursed",
+                    "purpose",
+                    "status",
+                    "monthly_installment",
+                    "principal_paid",
+                    "interest_paid",
+                    "remaining_principal",
+                    "remaining_total",
+                    "paid_count",
+                    "next_installment",
+                    "overdue_count",
+                    "overdue_amount",
+                    "submitted_at",
+                    "decided_at",
+                    "decided_by",
+                    "reject_reason",
+                    "disbursement",
+                    "paid_off_at",
+                    "is_migrated",
+                    "legacy_number"
+                ],
+                "title": "LoanResource"
+            },
+            "LoanStatus": {
+                "type": "string",
+                "enum": [
+                    "submitted",
+                    "active",
+                    "paid_off",
+                    "rejected"
+                ],
+                "title": "LoanStatus"
             },
             "LoginRequest": {
                 "type": "object",
@@ -13586,6 +15994,21 @@
                     "failed"
                 ],
                 "title": "PaymentStatus"
+            },
+            "PayoffLoanRequest": {
+                "type": "object",
+                "properties": {
+                    "amount": {
+                        "type": "integer",
+                        "description": "Nominal pelunasan yang ditampilkan (`total` dari payoff-quote). Ditolak bila sudah berubah.",
+                        "minimum": 1,
+                        "maximum": 10000000000
+                    }
+                },
+                "required": [
+                    "amount"
+                ],
+                "title": "PayoffLoanRequest"
             },
             "PinRequest": {
                 "type": "object",
@@ -14089,6 +16512,20 @@
                 ],
                 "title": "QrisPaymentResource"
             },
+            "RejectLoanRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "reason"
+                ],
+                "title": "RejectLoanRequest"
+            },
             "ReverseSaleRequest": {
                 "type": "object",
                 "properties": {
@@ -14116,6 +16553,20 @@
                     "reason"
                 ],
                 "title": "ReverseSaleRequest"
+            },
+            "ReverseSavingsTransactionRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "reason"
+                ],
+                "title": "ReverseSavingsTransactionRequest"
             },
             "SalaryTopupBatchResource": {
                 "type": "object",
@@ -14718,6 +17169,179 @@
                 ],
                 "title": "SaleStatus"
             },
+            "SavingKind": {
+                "type": "string",
+                "description": "Jenis simpanan anggota. Simpanan terpisah dari saldo belanja dan tidak dapat ditarik.\n",
+                "enum": [
+                    "pokok",
+                    "wajib",
+                    "sukarela"
+                ],
+                "title": "SavingKind"
+            },
+            "SavingsAccountResource": {
+                "type": "object",
+                "properties": {
+                    "member": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "work_unit": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "status": {
+                                "$ref": "#/components/schemas/MemberStatus"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "member_number",
+                            "name",
+                            "work_unit",
+                            "status"
+                        ]
+                    },
+                    "balances": {
+                        "type": "object",
+                        "description": "Saldo per jenis simpanan (rupiah).",
+                        "properties": {
+                            "pokok": {
+                                "type": "integer"
+                            },
+                            "wajib": {
+                                "type": "integer"
+                            },
+                            "sukarela": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "pokok",
+                            "wajib",
+                            "sukarela"
+                        ]
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "plafon": {
+                        "type": "string",
+                        "description": "Plafon pinjaman dari total simpanan."
+                    },
+                    "loan_eligibility": {
+                        "type": "object",
+                        "description": "Hanya di detail: apakah anggota boleh mengajukan pinjaman baru; `code` = `LOAN_NOT_ELIGIBLE` bila tidak.",
+                        "properties": {
+                            "eligible": {
+                                "type": [
+                                    "string",
+                                    "boolean"
+                                ]
+                            },
+                            "code": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "reason": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "eligible",
+                            "code",
+                            "reason"
+                        ]
+                    }
+                },
+                "required": [
+                    "member",
+                    "balances",
+                    "total",
+                    "plafon"
+                ],
+                "title": "SavingsAccountResource"
+            },
+            "SavingsTransactionResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "kind": {
+                        "description": "`pokok`, `wajib`, atau `sukarela`.",
+                        "$ref": "#/components/schemas/SavingKind"
+                    },
+                    "type": {
+                        "description": "`opening_balance` (migrasi), `deposit` (setoran), atau `reversal` (koreksi mutasi yang salah).",
+                        "$ref": "#/components/schemas/SavingsTransactionType"
+                    },
+                    "amount": {
+                        "type": "integer",
+                        "description": "Positif = setoran, negatif = koreksi (rupiah)."
+                    },
+                    "balance_after": {
+                        "type": "integer",
+                        "description": "Saldo jenis simpanan ini setelah mutasi."
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "reversed_transaction_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Mutasi yang dikoreksi oleh baris ini (`reversal`)."
+                    },
+                    "is_reversed": {
+                        "type": "boolean",
+                        "description": "`true` bila mutasi ini sudah dikoreksi. Hanya untuk admin."
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind",
+                    "type",
+                    "amount",
+                    "balance_after",
+                    "description",
+                    "reversed_transaction_id",
+                    "created_at"
+                ],
+                "title": "SavingsTransactionResource"
+            },
+            "SavingsTransactionType": {
+                "type": "string",
+                "description": "Tipe mutasi simpanan. Tidak ada penarikan; baris yang salah dikoreksi dengan `reversal`.\n",
+                "enum": [
+                    "opening_balance",
+                    "deposit",
+                    "reversal"
+                ],
+                "title": "SavingsTransactionType"
+            },
             "StockAdjustmentReason": {
                 "type": "string",
                 "enum": [
@@ -14950,6 +17574,34 @@
                     "file"
                 ],
                 "title": "StoreImportRequest"
+            },
+            "StoreLoanRequest": {
+                "type": "object",
+                "properties": {
+                    "amount": {
+                        "type": "integer",
+                        "description": "Nominal pinjaman (rupiah), antara minimum dan plafon anggota.",
+                        "minimum": 1,
+                        "maximum": 10000000000
+                    },
+                    "tenor": {
+                        "type": "integer",
+                        "description": "Jangka waktu (bulan), salah satu dari `GET /loan-rules` \u2192 `tenors`.",
+                        "minimum": 1,
+                        "maximum": 120
+                    },
+                    "purpose": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "amount",
+                    "tenor",
+                    "purpose"
+                ],
+                "title": "StoreLoanRequest"
             },
             "StoreMemberRequest": {
                 "type": "object",
@@ -15323,6 +17975,29 @@
                     "payments"
                 ],
                 "title": "StoreSaleRequest"
+            },
+            "StoreSavingsDepositRequest": {
+                "type": "object",
+                "properties": {
+                    "amount": {
+                        "type": "integer",
+                        "description": "Nominal setoran sukarela (rupiah).",
+                        "minimum": 1,
+                        "maximum": 1000000000
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Kosong = \"Setoran tunai di kantor koperasi\".",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "amount"
+                ],
+                "title": "StoreSavingsDepositRequest"
             },
             "StoreStockAdjustmentRequest": {
                 "type": "object",

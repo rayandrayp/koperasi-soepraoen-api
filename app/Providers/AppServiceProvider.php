@@ -7,11 +7,13 @@ use App\Enums\Role;
 use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\ImportBatch;
+use App\Models\Loan;
 use App\Models\Order;
 use App\Models\Purchase;
 use App\Models\SalaryTopupBatch;
 use App\Models\Sale;
 use App\Models\SaleReversal;
+use App\Models\SavingsAccount;
 use App\Models\StockAdjustment;
 use App\Models\Stocktake;
 use App\Models\Supplier;
@@ -70,7 +72,7 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($model, MasterDataPolicy::class);
         }
 
-        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class, AuditLog::class, User::class] as $model) {
+        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class, AuditLog::class, User::class, SavingsAccount::class, Loan::class] as $model) {
             Gate::policy($model, AdminOnlyPolicy::class);
         }
 
@@ -103,6 +105,7 @@ class AppServiceProvider extends ServiceProvider
 
         // QRIS kasir dan notifikasi gateway (per IP; gateway mengirim ulang bila ditolak).
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(20)->by((string) $request->user()?->getAuthIdentifier()));
+        RateLimiter::for('loans', fn (Request $request) => Limit::perMinute(10)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('reports', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('qris', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by((string) $request->ip()));

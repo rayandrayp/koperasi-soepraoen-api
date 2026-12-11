@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property-read User $user
  * @property-read WorkUnit $workUnit
  * @property-read Wallet $wallet
+ * @property-read SavingsAccount $savingsAccount
  */
 #[Fillable(['member_number', 'user_id', 'name', 'work_unit_id', 'phone', 'status', 'joined_at', 'salary_deduction_amount'])]
 class Member extends Model
@@ -34,11 +35,14 @@ class Member extends Model
     use HasFactory;
 
     /**
-     * Setiap anggota punya tepat satu dompet sejak dibuat.
+     * Setiap anggota punya tepat satu dompet dan satu rekening simpanan sejak dibuat.
      */
     protected static function booted(): void
     {
-        static::created(fn (Member $member) => Wallet::create(['member_id' => $member->id]));
+        static::created(function (Member $member) {
+            Wallet::create(['member_id' => $member->id]);
+            SavingsAccount::create(['member_id' => $member->id]);
+        });
     }
 
     /**
@@ -75,5 +79,13 @@ class Member extends Model
     public function wallet(): HasOne
     {
         return $this->hasOne(Wallet::class);
+    }
+
+    /**
+     * @return HasOne<SavingsAccount, $this>
+     */
+    public function savingsAccount(): HasOne
+    {
+        return $this->hasOne(SavingsAccount::class);
     }
 }
