@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int $interest
  * @property Carbon|null $paid_at
  * @property int|null $loan_payment_id
+ * @property string|null $deduction_failure alasan gagal potong gaji (angsuran menjadi tunggakan)
  * @property-read Loan $loan
  * @property-read LoanPayment|null $payment
  */

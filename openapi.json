@@ -2829,7 +2829,7 @@
                     {
                         "name": "overdue",
                         "in": "query",
-                        "description": "`true` = hanya pinjaman berjalan yang punya angsuran menunggak (periode sudah lewat, belum dibayar).",
+                        "description": "`true` = hanya pinjaman berjalan yang punya angsuran menunggak (belum dibayar, periodenya sudah lewat atau sudah diposting).",
                         "schema": {
                             "type": "boolean"
                         }
@@ -4833,7 +4833,7 @@
                     {
                         "name": "overdue",
                         "in": "query",
-                        "description": "`true` = hanya pinjaman berjalan yang punya angsuran menunggak (periode sudah lewat, belum dibayar).",
+                        "description": "`true` = hanya pinjaman berjalan yang punya angsuran menunggak (belum dibayar, periodenya sudah lewat atau sudah diposting).",
                         "schema": {
                             "type": "boolean"
                         }
@@ -10808,6 +10808,29 @@
                                                 "period": {
                                                     "type": "string"
                                                 },
+                                                "posting": {
+                                                    "type": "object",
+                                                    "description": "Potong gaji simpan pinjam: periode terakhir yang diposting, periode berikutnya, dan apakah periode berjalan sudah diposting.",
+                                                    "properties": {
+                                                        "last_posted_period": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "next_period": {
+                                                            "type": "string"
+                                                        },
+                                                        "current_posted": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "last_posted_period",
+                                                        "next_period",
+                                                        "current_posted"
+                                                    ]
+                                                },
                                                 "savings": {
                                                     "type": "object",
                                                     "properties": {
@@ -10870,6 +10893,7 @@
                                             },
                                             "required": [
                                                 "period",
+                                                "posting",
                                                 "savings",
                                                 "loans"
                                             ]
@@ -11478,6 +11502,1003 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/next": {
+            "get": {
+                "operationId": "savings-loan-postings.next",
+                "description": "Posting berurutan per bulan. `can_create` false bila bulannya belum tiba. `open_posting` adalah daftar\npotongan periode itu yang sedang diproses (belum diposting), bila ada.",
+                "summary": "Periode posting berikutnya",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "period_name": {
+                                                    "type": "string"
+                                                },
+                                                "current_period": {
+                                                    "type": "string"
+                                                },
+                                                "can_create": {
+                                                    "type": "boolean"
+                                                },
+                                                "last_posted_period": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "open_posting": {
+                                                    "allOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/SavingsLoanPostingResource"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "realization",
+                                                                "created_by",
+                                                                "posted_by"
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "period_name",
+                                                "current_period",
+                                                "can_create",
+                                                "last_posted_period",
+                                                "open_posting"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings": {
+            "get": {
+                "operationId": "savings-loan-postings.index",
+                "summary": "Riwayat posting potong gaji",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "description": "Periode `YYYY-MM`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SavingsLoanPostingStatus"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "period",
+                                "-created_at",
+                                "-period"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `SavingsLoanPostingResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SavingsLoanPostingResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "savings-loan-postings.store",
+                "description": "Menyimpan snapshot daftar potongan periode berikutnya: simpanan wajib anggota aktif ditambah angsuran\npinjaman berjalan yang jatuh di periode itu dan belum dibayar. Membuat ulang membatalkan daftar lama\nperiode itu yang belum diposting. Error: `PERIOD_NOT_OPEN` (422, bukan periode berikutnya atau bulannya\nbelum tiba), `PERIOD_ALREADY_POSTED` (409).",
+                "summary": "Buat daftar potongan",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreSavingsLoanPostingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`SavingsLoanPostingResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SavingsLoanPostingResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "realization",
+                                                        "created_by",
+                                                        "posted_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}": {
+            "get": {
+                "operationId": "savings-loan-postings.show",
+                "summary": "Detail posting potong gaji",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SavingsLoanPostingResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SavingsLoanPostingResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "realization",
+                                                        "created_by",
+                                                        "posted_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}/items": {
+            "get": {
+                "operationId": "savings-loan-postings.items",
+                "description": "Tagihan per anggota dan, setelah realisasi diunggah, hasil rekonsiliasinya per angsuran.",
+                "summary": "Anggota di daftar potongan",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Hasil rekonsiliasi: `full`, `partial`, `failed`, `missing`, `mismatch`.\n| |\n|---|\n| `full` <br/> Simpanan wajib dan semua angsuran terpotong. |\n| `partial` <br/> Simpanan wajib terpotong; sebagian angsuran tidak. |\n| `failed` <br/> Terpotong 0. |\n| `missing` <br/> Anggota tidak tercantum di berkas realisasi. |\n| `mismatch` <br/> Nominal kurang dari simpanan wajib atau lebih dari tagihan; tidak dicatat sampai diklarifikasi. |",
+                        "schema": {
+                            "$ref": "#/components/schemas/DeductionResult"
+                        }
+                    },
+                    {
+                        "name": "has_installments",
+                        "in": "query",
+                        "description": "`true` = hanya anggota yang punya angsuran di periode ini.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nama atau nomor anggota.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "member_number",
+                                "total_amount",
+                                "-member_number",
+                                "-total_amount"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `SavingsLoanPostingItemResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SavingsLoanPostingItemResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}/issues": {
+            "get": {
+                "operationId": "savings-loan-postings.issues",
+                "summary": "Baris realisasi yang tidak cocok",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `SavingsLoanPostingIssueResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SavingsLoanPostingIssueResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}/deduction-list.csv": {
+            "get": {
+                "operationId": "savings-loan-postings.deduction-list",
+                "description": "Kolom: `periode, no_anggota, nama, unit_kerja, simpanan_wajib, angsuran, total_potong`.",
+                "summary": "Unduh daftar potongan (CSV)",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}/follow-up.csv": {
+            "get": {
+                "operationId": "savings-loan-postings.follow-up",
+                "description": "Anggota yang tidak terpotong penuh, dana yang belum teralokasi, dan baris berkas yang tidak cocok.",
+                "summary": "Unduh realisasi yang perlu ditindaklanjuti (CSV)",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}/realization": {
+            "post": {
+                "operationId": "savings-loan-postings.realization",
+                "description": "Mencocokkan realisasi dari bagian keuangan per anggota. Nominal terpotong dialokasikan ke simpanan wajib\ndulu, lalu angsuran utuh satu per satu; angsuran yang tidak tertutup akan menjadi tunggakan. Nominal di\nbawah simpanan wajib atau di atas tagihan tidak dicatat (`mismatch`). Belum ada simpanan atau pinjaman yang\nberubah. Unggah ulang menggantikan hasil sebelumnya. Error: `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409).",
+                "summary": "Unggah realisasi",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UploadRealizationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SavingsLoanPostingResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SavingsLoanPostingResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "realization",
+                                                        "created_by",
+                                                        "posted_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}/post": {
+            "post": {
+                "operationId": "savings-loan-postings.post",
+                "description": "Wajib header `Idempotency-Key`. Mencatat simpanan wajib (`deposit`) dan pembayaran angsuran\n(`payroll_deduction`) sesuai rekonsiliasi; angsuran gagal potong diberi alasan dan menjadi tunggakan.\nSetelah itu periode terkunci. Pengulangan dengan key dan total yang sama mengembalikan posting yang sama\n(200, `Idempotent-Replayed: true`). Error: `RECONCILIATION_MISMATCH` (422, total kontrol \u2260 total terpotong\ndi berkas), `VALIDATION_FAILED` (realisasi belum diunggah), `PERIOD_ALREADY_POSTED` (409), `PERIOD_NOT_OPEN`\n(422), `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409), `IMPORT_STALE` (409, angsuran sudah dibayar\ndengan cara lain sejak unggah; unggah ulang realisasi).",
+                "summary": "Posting potong gaji",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PostSavingsLoanPostingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SavingsLoanPostingResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SavingsLoanPostingResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "realization",
+                                                        "created_by",
+                                                        "posted_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}/cancel": {
+            "post": {
+                "operationId": "savings-loan-postings.cancel",
+                "description": "Hanya yang belum diposting. Error: `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409).",
+                "summary": "Batalkan daftar potongan",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`SavingsLoanPostingResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/SavingsLoanPostingResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "realization",
+                                                        "created_by",
+                                                        "posted_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -14274,7 +15295,9 @@
                             "LOAN_NOT_ELIGIBLE",
                             "LOAN_INVALID_STATUS",
                             "SAVINGS_ALREADY_REVERSED",
-                            "SAVINGS_INSUFFICIENT"
+                            "SAVINGS_INSUFFICIENT",
+                            "PERIOD_ALREADY_POSTED",
+                            "PERIOD_NOT_OPEN"
                         ]
                     },
                     "errors": {
@@ -14930,6 +15953,29 @@
                 ],
                 "title": "CountStocktakeRequest"
             },
+            "DeductionIssue": {
+                "type": "string",
+                "description": "Baris berkas realisasi yang tidak dapat dicocokkan dengan daftar potongan.\n",
+                "enum": [
+                    "unknown_member",
+                    "duplicate",
+                    "period_mismatch",
+                    "invalid_amount"
+                ],
+                "title": "DeductionIssue"
+            },
+            "DeductionResult": {
+                "type": "string",
+                "description": "Hasil potong gaji satu anggota setelah dicocokkan dengan realisasi bagian keuangan.\n| |\n|---|\n| `full` <br/> Simpanan wajib dan semua angsuran terpotong. |\n| `partial` <br/> Simpanan wajib terpotong; sebagian angsuran tidak. |\n| `failed` <br/> Terpotong 0. |\n| `missing` <br/> Anggota tidak tercantum di berkas realisasi. |\n| `mismatch` <br/> Nominal kurang dari simpanan wajib atau lebih dari tagihan; tidak dicatat sampai diklarifikasi. |",
+                "enum": [
+                    "full",
+                    "partial",
+                    "failed",
+                    "missing",
+                    "mismatch"
+                ],
+                "title": "DeductionResult"
+            },
             "DisbursementMethod": {
                 "type": "string",
                 "enum": [
@@ -15215,7 +16261,7 @@
                         "type": "integer"
                     },
                     "type": {
-                        "description": "`cash_installment` (angsuran tunai), `early_payoff` (pelunasan dipercepat), atau `migration` (terbayar di sistem lama).",
+                        "description": "`cash_installment` (angsuran tunai), `payroll_deduction` (potong gaji), `early_payoff` (pelunasan dipercepat), atau `migration` (terbayar di sistem lama).",
                         "$ref": "#/components/schemas/LoanPaymentType"
                     },
                     "principal": {
@@ -15260,7 +16306,8 @@
                 "enum": [
                     "cash_installment",
                     "early_payoff",
-                    "migration"
+                    "migration",
+                    "payroll_deduction"
                 ],
                 "title": "LoanPaymentType"
             },
@@ -15362,7 +16409,7 @@
                     },
                     "overdue_count": {
                         "type": "integer",
-                        "description": "Angsuran yang periodenya sudah lewat dan belum dibayar.",
+                        "description": "Angsuran belum dibayar yang periodenya sudah lewat atau sudah diposting (gagal potong).",
                         "minimum": 0
                     },
                     "overdue_amount": {
@@ -16158,6 +17205,21 @@
                     "expired"
                 ],
                 "title": "PosBillStatus"
+            },
+            "PostSavingsLoanPostingRequest": {
+                "type": "object",
+                "properties": {
+                    "control_total": {
+                        "type": "integer",
+                        "description": "Total terpotong di berkas realisasi menurut bagian keuangan (rupiah). Harus sama dengan `realization.total_deducted`.",
+                        "minimum": 0,
+                        "maximum": 100000000000
+                    }
+                },
+                "required": [
+                    "control_total"
+                ],
+                "title": "PostSavingsLoanPostingRequest"
             },
             "PreviewOrderRequest": {
                 "type": "object",
@@ -17277,6 +18339,374 @@
                 ],
                 "title": "SavingsAccountResource"
             },
+            "SavingsLoanPostingIssueResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "row_number": {
+                        "type": "integer",
+                        "description": "Nomor baris di berkas (baris judul = 1)."
+                    },
+                    "member_number": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "raw_amount": {
+                        "type": "string",
+                        "description": "Nilai asli kolom `terpotong`."
+                    },
+                    "amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "issue": {
+                        "description": "`unknown_member`, `duplicate`, `period_mismatch`, atau `invalid_amount`.",
+                        "$ref": "#/components/schemas/DeductionIssue"
+                    },
+                    "issue_label": {
+                        "type": "string",
+                        "enum": [
+                            "Bukan peserta potongan",
+                            "Baris ganda",
+                            "Periode tidak sesuai",
+                            "Nominal tidak valid"
+                        ]
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "row_number",
+                    "member_number",
+                    "name",
+                    "raw_amount",
+                    "amount",
+                    "issue",
+                    "issue_label",
+                    "note"
+                ],
+                "title": "SavingsLoanPostingIssueResource"
+            },
+            "SavingsLoanPostingItemResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "member": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "work_unit": {
+                                "type": "string"
+                            },
+                            "status": {
+                                "$ref": "#/components/schemas/MemberStatus"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "member_number",
+                            "name",
+                            "work_unit",
+                            "status"
+                        ]
+                    },
+                    "wajib_amount": {
+                        "type": "integer"
+                    },
+                    "installment_amount": {
+                        "type": "integer"
+                    },
+                    "total_amount": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "anyOf": [
+                            {
+                                "description": "Null sebelum realisasi diunggah; `full`, `partial`, `failed`, `missing`, atau `mismatch`.\n| |\n|---|\n| `full` <br/> Simpanan wajib dan semua angsuran terpotong. |\n| `partial` <br/> Simpanan wajib terpotong; sebagian angsuran tidak. |\n| `failed` <br/> Terpotong 0. |\n| `missing` <br/> Anggota tidak tercantum di berkas realisasi. |\n| `mismatch` <br/> Nominal kurang dari simpanan wajib atau lebih dari tagihan; tidak dicatat sampai diklarifikasi. |",
+                                "$ref": "#/components/schemas/DeductionResult"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "status_label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "Terpotong penuh",
+                            "Sebagian terpotong",
+                            "Tidak terpotong",
+                            "Tidak ada di realisasi",
+                            "Nominal tidak sesuai",
+                            null
+                        ]
+                    },
+                    "deducted": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Nominal terpotong menurut realisasi; null bila anggota tidak ada di berkas."
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Keterangan dari bagian keuangan."
+                    },
+                    "wajib_posted": {
+                        "type": "integer"
+                    },
+                    "installments_posted": {
+                        "type": "integer"
+                    },
+                    "unallocated": {
+                        "type": "integer"
+                    },
+                    "savings_transaction_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "installments": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "member",
+                    "wajib_amount",
+                    "installment_amount",
+                    "total_amount",
+                    "status",
+                    "status_label",
+                    "deducted",
+                    "note",
+                    "wajib_posted",
+                    "installments_posted",
+                    "unallocated",
+                    "savings_transaction_id",
+                    "installments"
+                ],
+                "title": "SavingsLoanPostingItemResource"
+            },
+            "SavingsLoanPostingResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "period": {
+                        "type": "string",
+                        "description": "Periode `YYYY-MM`."
+                    },
+                    "period_name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "description": "`draft` (daftar potongan dibuat) \u2192 `reconciled` (realisasi diunggah) \u2192 `posted`; atau `cancelled`.",
+                        "$ref": "#/components/schemas/SavingsLoanPostingStatus"
+                    },
+                    "deduction": {
+                        "type": "object",
+                        "description": "Daftar potongan yang dikirim ke bagian keuangan.",
+                        "properties": {
+                            "member_count": {
+                                "type": "integer"
+                            },
+                            "installment_count": {
+                                "type": "integer"
+                            },
+                            "wajib_total": {
+                                "type": "integer"
+                            },
+                            "installment_total": {
+                                "type": "integer"
+                            },
+                            "total": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "member_count",
+                            "installment_count",
+                            "wajib_total",
+                            "installment_total",
+                            "total"
+                        ]
+                    },
+                    "realization": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Hasil rekonsiliasi realisasi; null sebelum berkas diunggah.",
+                        "properties": {
+                            "original_filename": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "total_deducted": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Total kolom `terpotong` di berkas (semua baris yang nominalnya terbaca)."
+                            },
+                            "wajib": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Simpanan wajib yang dicatat saat posting."
+                            },
+                            "installments": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Angsuran yang dicatat lunas saat posting."
+                            },
+                            "unallocated": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Dana terpotong yang tidak dapat dialokasikan dan perlu diklarifikasi ke bagian keuangan."
+                            },
+                            "failed_member_count": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Anggota yang tidak terpotong penuh (sebagian, gagal, tidak ada, nominal tidak sesuai)."
+                            },
+                            "issue_count": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Baris berkas yang tidak cocok dengan daftar potongan."
+                            },
+                            "reconciled_by": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/components/schemas/ActorResource"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "reconciled_at": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "original_filename",
+                            "total_deducted",
+                            "wajib",
+                            "installments",
+                            "unallocated",
+                            "failed_member_count",
+                            "issue_count",
+                            "reconciled_at"
+                        ]
+                    },
+                    "control_total": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "created_by": {
+                        "$ref": "#/components/schemas/ActorResource"
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "posted_by": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ActorResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "posted_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cancelled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "period",
+                    "period_name",
+                    "status",
+                    "deduction",
+                    "realization",
+                    "control_total",
+                    "created_at",
+                    "posted_at",
+                    "cancelled_at"
+                ],
+                "title": "SavingsLoanPostingResource"
+            },
+            "SavingsLoanPostingStatus": {
+                "type": "string",
+                "description": "`draft` (daftar potongan dibuat) \u2192 `reconciled` (realisasi diunggah) \u2192 `posted`; atau `cancelled`.\n",
+                "enum": [
+                    "draft",
+                    "reconciled",
+                    "posted",
+                    "cancelled"
+                ],
+                "title": "SavingsLoanPostingStatus"
+            },
             "SavingsTransactionResource": {
                 "type": "object",
                 "properties": {
@@ -17999,6 +19429,20 @@
                 ],
                 "title": "StoreSavingsDepositRequest"
             },
+            "StoreSavingsLoanPostingRequest": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string",
+                        "description": "Periode `YYYY-MM`; harus periode berikutnya (lihat `GET /savings-loan-postings/next`).",
+                        "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                    }
+                },
+                "required": [
+                    "period"
+                ],
+                "title": "StoreSavingsLoanPostingRequest"
+            },
             "StoreStockAdjustmentRequest": {
                 "type": "object",
                 "properties": {
@@ -18356,6 +19800,21 @@
                     "role"
                 ],
                 "title": "UpdateUserRequest"
+            },
+            "UploadRealizationRequest": {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "CSV realisasi dari bagian keuangan: wajib `periode, no_anggota, terpotong`; opsional `nama, total_potong, keterangan` (koma atau titik koma, UTF-8). `terpotong` = nominal yang benar-benar terpotong (0 bila tidak terpotong). Maksimal 2 MB dan 5.000 baris."
+                    }
+                },
+                "required": [
+                    "file"
+                ],
+                "title": "UploadRealizationRequest"
             },
             "UserResource": {
                 "type": "object",

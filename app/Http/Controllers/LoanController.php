@@ -18,6 +18,7 @@ use App\Models\Loan;
 use App\Models\User;
 use App\Services\LoanCalculator;
 use App\Services\LoanService;
+use App\Services\SavingsLoanPeriods;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
@@ -45,8 +46,8 @@ class LoanController extends Controller
             ->when($request->statuses() !== [], fn ($q) => $q->whereIn('status', $request->statuses()))
             ->when($request->filled('member_id'), fn ($q) => $q->where('member_id', $request->integer('member_id')))
             ->when($request->has('overdue'), fn ($q) => $request->boolean('overdue')
-                ? $q->where('status', LoanStatus::Active)->whereHas('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', LoanCalculator::currentPeriod()))
-                : $q->whereDoesntHave('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', LoanCalculator::currentPeriod())))
+                ? $q->where('status', LoanStatus::Active)->whereHas('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', SavingsLoanPeriods::overdueCutoff()))
+                : $q->whereDoesntHave('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', SavingsLoanPeriods::overdueCutoff())))
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('number', 'like', mb_strtoupper($search).'%')
                 ->orWhereHas('member', fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('member_number', 'like', mb_strtoupper($search).'%'))));

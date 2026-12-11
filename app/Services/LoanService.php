@@ -123,7 +123,7 @@ class LoanService
 
     /**
      * Setujui dan cairkan. Pencairan hanya dicatat (metode + referensi); jadwal angsuran
-     * dimulai periode berjalan.
+     * dimulai periode berjalan, atau sesudahnya bila daftar potongan periode itu sudah dibuat.
      */
     public function approve(Loan $loan, DisbursementMethod $method, ?string $reference, User $admin): Loan
     {
@@ -150,7 +150,7 @@ class LoanService
             ]);
 
             $interest = LoanCalculator::percentOf($locked->amount, $locked->interest_rate_bp);
-            $locked->installments()->createMany($this->calculator->schedule($principals, $interest, LoanCalculator::currentPeriod()));
+            $locked->installments()->createMany($this->calculator->schedule($principals, $interest, SavingsLoanPeriods::firstInstallment()));
 
             $this->audit->record('loan.approved', $locked, ['status' => LoanStatus::Submitted->value], [
                 'status' => LoanStatus::Active->value,

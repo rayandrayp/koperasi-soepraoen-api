@@ -19,6 +19,7 @@ use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Services\LoanCalculator;
 use App\Services\LoanService;
+use App\Services\SavingsLoanPeriods;
 use App\Services\SavingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -49,12 +50,19 @@ class SavingsController extends Controller
         $active = Loan::query()->where('status', LoanStatus::Active);
         $unpaidActive = LoanInstallment::query()->whereNull('paid_at')
             ->whereIn('loan_id', Loan::query()->select('id')->where('status', LoanStatus::Active));
-        $overdue = (clone $unpaidActive)->where('period', '<', $current);
+        $overdue = (clone $unpaidActive)->where('period', '<', SavingsLoanPeriods::overdueCutoff());
+        $lastPosted = SavingsLoanPeriods::lastPosted();
 
         $savings = SavingsAccount::query()->selectRaw('COALESCE(SUM(balance_pokok), 0) AS pokok, COALESCE(SUM(balance_wajib), 0) AS wajib, COALESCE(SUM(balance_sukarela), 0) AS sukarela')->firstOrFail();
 
         return new JsonResponse(['data' => [
             'period' => $current,
+            /** Potong gaji simpan pinjam: periode terakhir yang diposting, periode berikutnya, dan apakah periode berjalan sudah diposting. */
+            'posting' => [
+                'last_posted_period' => $lastPosted,
+                'next_period' => SavingsLoanPeriods::next(),
+                'current_posted' => $lastPosted !== null && $lastPosted >= $current,
+            ],
             'savings' => [
                 'pokok' => (int) $savings->getAttribute('pokok'),
                 'wajib' => (int) $savings->getAttribute('wajib'),

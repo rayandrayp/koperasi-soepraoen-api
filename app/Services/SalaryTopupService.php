@@ -277,7 +277,7 @@ class SalaryTopupService
             $member = $number === '' ? null : $members->get($number);
             $amount = CsvValue::rupiah($row['nominal_potong'] ?? '');
             $amount = is_int($amount) ? $amount : null;
-            $rowPeriod = self::normalizePeriod($row['periode'] ?? '');
+            $rowPeriod = CsvValue::period($row['periode'] ?? '');
 
             if ($rowPeriod !== $period) {
                 $errors[] = 'Periode baris ('.trim($row['periode'] ?? '').') berbeda dari periode yang dipilih ('.$period.').';
@@ -387,22 +387,5 @@ class SalaryTopupService
             ->all();
 
         return array_fill_keys($ids, true);
-    }
-
-    /**
-     * "2026-12", "12/2026", "12-2026" → "2026-12".
-     */
-    private static function normalizePeriod(string $value): string
-    {
-        $value = trim($value);
-
-        if (preg_match('/^(\d{4})[-\/](\d{1,2})$/', $value, $m) === 1) {
-            return sprintf('%04d-%02d', (int) $m[1], (int) $m[2]);
-        }
-        if (preg_match('/^(\d{1,2})[-\/](\d{4})$/', $value, $m) === 1) {
-            return sprintf('%04d-%02d', (int) $m[2], (int) $m[1]);
-        }
-
-        return $value;
     }
 }

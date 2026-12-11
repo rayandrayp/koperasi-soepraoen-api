@@ -14,6 +14,7 @@ use App\Models\SalaryTopupBatch;
 use App\Models\Sale;
 use App\Models\SaleReversal;
 use App\Models\SavingsAccount;
+use App\Models\SavingsLoanPosting;
 use App\Models\StockAdjustment;
 use App\Models\Stocktake;
 use App\Models\Supplier;
@@ -72,7 +73,7 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($model, MasterDataPolicy::class);
         }
 
-        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class, AuditLog::class, User::class, SavingsAccount::class, Loan::class] as $model) {
+        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class, AuditLog::class, User::class, SavingsAccount::class, Loan::class, SavingsLoanPosting::class] as $model) {
             Gate::policy($model, AdminOnlyPolicy::class);
         }
 
@@ -86,6 +87,7 @@ class AppServiceProvider extends ServiceProvider
             'salary_topup_batch' => SalaryTopupBatch::class,
             'sale' => Sale::class,
             'sale_reversal' => SaleReversal::class,
+            'savings_loan_posting' => SavingsLoanPosting::class,
             'stock_adjustment' => StockAdjustment::class,
             'stocktake' => Stocktake::class,
         ]);

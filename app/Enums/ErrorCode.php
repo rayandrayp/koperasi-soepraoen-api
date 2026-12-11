@@ -86,4 +86,6 @@ enum ErrorCode: string
     case LoanInvalidStatus = 'LOAN_INVALID_STATUS';
     case SavingsAlreadyReversed = 'SAVINGS_ALREADY_REVERSED';
     case SavingsInsufficient = 'SAVINGS_INSUFFICIENT';
+    case PeriodAlreadyPosted = 'PERIOD_ALREADY_POSTED';
+    case PeriodNotOpen = 'PERIOD_NOT_OPEN';
 }

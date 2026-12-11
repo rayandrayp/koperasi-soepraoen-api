@@ -338,8 +338,8 @@ Keputusan tambahan saat implementasi:
 - **Status pinjaman** memakai bahasa Inggris seperti enum lain (`submitted`, `active`, `paid_off`, `rejected`). Frontend memetakan ke label `diajukan`/`aktif`/`lunas`/`ditolak`.
 - **Nomor pinjaman** `PJM-YYMM-NNN` (bulan WIB, urutan bulanan). Pinjaman hasil migrasi bernomor `PJM-L<id impor>-<baris>`, dan nomor dari sistem lama disimpan di `legacy_number`.
 - **Jadwal angsuran dimulai periode berjalan (WIB)**, seperti frontend.
-  - Di M9b aturannya akan menjadi "periode pertama yang belum diposting".
-  - Tunggakan = angsuran belum dibayar yang periodenya sudah lewat. Status "gagal potong" dari realisasi keuangan menyusul di M9b.
+  - Sejak M9b: periode pertama mulai bulan berjalan yang daftar potongannya belum dibuat (lihat M9b).
+  - Tunggakan = angsuran belum dibayar yang periodenya sudah lewat; sejak M9b juga yang periodenya sudah diposting (gagal potong).
 - **Ledger:**
   - Simpanan = jumlah `savings_transactions` per jenis; `savings_accounts.balance_*` hanya cache.
   - Pinjaman terbayar = jumlah `loan_payments`; `loans.principal_paid`/`interest_paid` dan `loan_installments.paid_at` hanya cache.
@@ -350,7 +350,7 @@ Keputusan tambahan saat implementasi:
 - **Setoran manual hanya untuk simpanan sukarela** (tunai di kantor koperasi).
   - Simpanan pokok tercatat otomatis saat `POST /members`, dengan nominal `SAVINGS_PRINCIPAL_AMOUNT` (0 = tidak dicatat).
   - Impor anggota (M1) tidak mencatat simpanan pokok, karena anggota lama mendapat simpanannya lewat impor simpanan awal.
-  - Simpanan wajib akan masuk lewat posting potong gaji (M9b).
+  - Simpanan wajib masuk lewat posting potong gaji (M9b).
 - **Rute setoran bernama `/members/{member}/savings/sukarela`, bukan `.../deposits`.** Test penjaga saldo belanja melarang kata `deposit`/`top-up` di semua rute agar tidak ada jalur top-up saldo; penjaga itu tidak diubah.
 - **Impor simpanan awal** (`opening_savings`):
   - satu baris per anggota (pokok, wajib, sukarela), nominal 0 dilewati;
@@ -370,6 +370,35 @@ Keputusan tambahan saat implementasi:
 - **Angsuran tunai** selalu melunasi angsuran tertua yang belum dibayar, satu per permintaan, dengan `Idempotency-Key`. Pembayaran bersamaan dijaga dengan kunci baris pinjaman (diuji di `tests/Concurrency/LoanConcurrencyTest.php`).
 - **Pengajuan bersamaan** dari anggota yang sama dijaga dengan kunci rekening simpanan dan indeks unik; hanya satu yang tercatat.
 - **Hak akses.** Admin mengelola semuanya. Anggota hanya melihat simpanan dan pinjamannya sendiri dan mengajukan pinjaman. Kasir tidak punya akses. `GET /loan-rules` dan `GET /loan-simulation` terbuka untuk semua pengguna yang masuk.
+
+## Milestone 9b — potong gaji simpan pinjam (disetujui pemilik proyek, 2026-12-12)
+- **Alurnya mengikuti tab "Potong gaji" di prototype**: daftar potongan → unggah realisasi → rekonsiliasi → posting. Simpanan wajib dan angsuran tidak pernah menyentuh saldo belanja.
+- **Daftar potongan disimpan sebagai snapshot** (`savings_loan_postings`, `_items`, `_installments`). Realisasi dicocokkan dengan daftar yang dikirim ke bagian keuangan, bukan dengan data terbaru.
+  - Isinya: simpanan wajib (`SAVINGS_MANDATORY_MONTHLY`) untuk setiap anggota aktif, ditambah angsuran pinjaman berjalan berperiode itu yang belum dibayar.
+  - **Anggota nonaktif yang masih punya pinjaman**: angsurannya masuk daftar, simpanan wajibnya tidak (keputusan default yang disetujui).
+  - **Tunggakan bulan lalu tidak ikut dipotong**; tunggakan dibayar tunai (keputusan default yang disetujui).
+  - Membuat ulang daftar membatalkan daftar lama yang belum diposting. Paling banyak satu daftar terbuka per periode (indeks unik `open_period`).
+- **Posting berurutan** (keputusan default yang disetujui). Periode pertama = `SAVINGS_LOAN_POSTING_START`, atau bulan berjalan bila kosong. Sesudahnya selalu bulan setelah periode terakhir yang diposting. Periode yang bulannya belum tiba ditolak (`PERIOD_NOT_OPEN`).
+- **Pinjaman yang dicairkan setelah daftar potongan dibuat** mulai diangsur bulan berikutnya, karena daftar sudah dikirim ke bagian keuangan. Bila daftar itu kemudian dibatalkan, jadwal pinjaman tidak berubah.
+- **Realisasi**: kolom wajib `periode, no_anggota, terpotong`; `nama, total_potong, keterangan` opsional. Format periode sama dengan top-up (`2026-12`, `12/2026`, `12-2026`), dan nominal boleh ditulis `50.000`.
+- **Rekonsiliasi per anggota** (aturan prototype; status dalam bahasa Inggris):
+  - `full`/`partial`: nominal dialokasikan ke simpanan wajib dulu, lalu angsuran utuh satu per satu. Angsuran yang tidak tertutup gagal potong dengan keterangan dari keuangan, atau "Gaji tidak mencukupi untuk angsuran".
+  - `failed`: terpotong 0. `missing`: tidak ada di berkas, dianggap tidak terpotong.
+  - `mismatch`: terpotong < simpanan wajib atau > tagihan. Tidak ada yang dicatat, dan seluruh nominal menjadi dana belum teralokasi.
+  - Baris berkas yang tidak cocok: `unknown_member`, `duplicate` (baris pertama yang dipakai), `period_mismatch`, `invalid_amount`. Nominalnya ikut dana belum teralokasi.
+  - Angsuran yang sudah dibayar dengan cara lain sejak daftar dibuat dilewati (`skipped`); nominal untuk angsuran itu menjadi dana belum teralokasi.
+  - Dana belum teralokasi tidak dicatat di mana pun; admin mengklarifikasinya ke keuangan lewat unduhan `follow-up.csv`.
+- **Total kontrol** saat posting = total kolom `terpotong` di berkas, termasuk baris yang tidak cocok (keputusan default yang disetujui). Bila berbeda: `RECONCILIATION_MISMATCH`.
+- **Posting** mencatat:
+  - simpanan wajib sebagai `deposit` jenis `wajib`, merujuk ke posting;
+  - satu `loan_payments` bertipe baru `payroll_deduction` per pinjaman;
+  - alasan gagal potong di `loan_installments.deduction_failure`.
+  
+  Periode lalu terkunci (indeks unik `posted_period`). Posting yang sudah terjadi tidak dapat dibatalkan; koreksi simpanan lewat `reversal`, dan angsuran yang gagal potong dibayar tunai.
+- **Posting memvalidasi ulang** di bawah kunci baris pinjaman dan jadwalnya. Bila ada angsuran yang sudah dibayar dengan cara lain sejak realisasi diunggah, posting ditolak `IMPORT_STALE` dan tidak ada yang dicatat; admin mengunggah ulang realisasi. Diuji di `tests/Concurrency/SavingsLoanPostingConcurrencyTest.php`.
+- **Idempotensi posting** sama dengan top-up potong gaji: key dan total sama → posting yang sama (`Idempotent-Replayed: true`); key sama dengan total berbeda → `IDEMPOTENCY_KEY_REUSED`; key lain → `IMPORT_ALREADY_COMMITTED`.
+- **Tunggakan** = angsuran belum dibayar yang periodenya < batas, dengan batas = bulan berjalan, atau bulan setelah periode terakhir yang diposting bila periode itu sudah mencapai bulan berjalan. Batas ini juga dipakai filter `overdue`, ringkasan, dan pelunasan dipercepat (bunga "angsuran berikutnya" dihitung mulai batas itu).
+- **`down()` migrasi** tidak menghapus pembayaran `payroll_deduction` yang sudah tercatat; constraint tipe tetap mengizinkannya bila datanya ada.
 
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.

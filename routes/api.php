@@ -28,6 +28,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalaryTopupController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SavingsController;
+use App\Http\Controllers\SavingsLoanPostingController;
 use App\Http\Controllers\StocktakeController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
@@ -192,6 +193,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/loans/{loan}/installments/pay', [LoanController::class, 'payInstallment'])->name('loans.installments.pay');
         Route::get('/loans/{loan}/payoff-quote', [LoanController::class, 'payoffQuote'])->name('loans.payoff-quote');
         Route::post('/loans/{loan}/payoff', [LoanController::class, 'payoff'])->name('loans.payoff');
+
+        // Potong gaji simpan pinjam (admin).
+        Route::get('/savings-loan-postings/next', [SavingsLoanPostingController::class, 'next'])->name('savings-loan-postings.next');
+        Route::get('/savings-loan-postings', [SavingsLoanPostingController::class, 'index'])->name('savings-loan-postings.index');
+        Route::post('/savings-loan-postings', [SavingsLoanPostingController::class, 'store'])->name('savings-loan-postings.store');
+        Route::get('/savings-loan-postings/{savingsLoanPosting}', [SavingsLoanPostingController::class, 'show'])->name('savings-loan-postings.show');
+        Route::get('/savings-loan-postings/{savingsLoanPosting}/items', [SavingsLoanPostingController::class, 'items'])->name('savings-loan-postings.items');
+        Route::get('/savings-loan-postings/{savingsLoanPosting}/issues', [SavingsLoanPostingController::class, 'issues'])->name('savings-loan-postings.issues');
+        Route::get('/savings-loan-postings/{savingsLoanPosting}/deduction-list.csv', [SavingsLoanPostingController::class, 'deductionList'])->name('savings-loan-postings.deduction-list');
+        Route::get('/savings-loan-postings/{savingsLoanPosting}/follow-up.csv', [SavingsLoanPostingController::class, 'followUp'])->name('savings-loan-postings.follow-up');
+        Route::post('/savings-loan-postings/{savingsLoanPosting}/realization', [SavingsLoanPostingController::class, 'realization'])->name('savings-loan-postings.realization');
+        Route::post('/savings-loan-postings/{savingsLoanPosting}/post', [SavingsLoanPostingController::class, 'post'])->name('savings-loan-postings.post');
+        Route::post('/savings-loan-postings/{savingsLoanPosting}/cancel', [SavingsLoanPostingController::class, 'cancel'])->name('savings-loan-postings.cancel');
 
         // Akun staf dan audit log (admin).
         Route::apiResource('users', UserController::class)->only(['index', 'store', 'show', 'update']);
