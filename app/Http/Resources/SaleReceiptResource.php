@@ -42,6 +42,7 @@ class SaleReceiptResource extends JsonResource
                 'member_number' => $this->member->member_number,
                 'name' => $this->member->name,
             ],
+            /** @var list<array{name: string, unit_name: string, quantity: int, unit_price: int, subtotal: int, discount_amount: int, total: int}> */
             'items' => $this->items->map(fn (SaleItem $item) => [
                 'name' => $item->name,
                 'unit_name' => $item->unit_name,
@@ -54,13 +55,18 @@ class SaleReceiptResource extends JsonResource
             'subtotal' => $this->subtotal,
             'discount_amount' => $this->discount_amount,
             'total' => $this->total,
+            /** @var list<array{method: PaymentMethod, amount: int}> */
             'payments' => $this->payments->map(fn (SalePayment $payment) => [
                 'method' => $payment->method,
                 'amount' => $payment->amount,
             ])->all(),
             'cash_received' => $cash?->cash_received,
             'change_amount' => $cash?->change_amount,
-            /** Sisa saldo anggota setelah transaksi (bila bayar dengan saldo). */
+            /**
+             * Sisa saldo anggota setelah transaksi (bila bayar dengan saldo).
+             *
+             * @var int|null
+             */
             'wallet_balance_after' => WalletTransaction::query()
                 ->where('type', WalletTransactionType::Purchase->value)
                 // Pesanan online yang dibayar saldo saat checkout: mutasinya merujuk ke pesanan.

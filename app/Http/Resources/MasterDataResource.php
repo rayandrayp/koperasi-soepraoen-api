@@ -20,8 +20,10 @@ class MasterDataResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            /** @var int */
             'id' => $this->resource->id,
             'name' => $this->resource->name,
+            /** @var bool */
             'is_active' => $this->resource->is_active,
         ];
     }

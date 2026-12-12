@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\OpenApi\IdempotencyKeyHeader;
+use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\Payment\StoreQrisPaymentRequest;
 use App\Http\Resources\QrisPaymentResource;
 use App\Models\Payment;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\QrisPaymentService;
+use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -28,6 +31,11 @@ class QrisPaymentController extends Controller
      * `qris_payment_id`, jumlah sama dengan `amount`). Pengulangan dengan key sama mengembalikan QRIS yang sama
      * (200, header `Idempotent-Replayed: true`). Error: `SHIFT_NOT_OPEN` (409), `PAYMENT_GATEWAY_ERROR` (502).
      */
+    #[IdempotencyKeyHeader]
+    #[Response(201, 'Pembayaran QRIS baru dicatat.', type: 'array{data: QrisPaymentResource}')]
+    #[Response(200, 'Pengulangan: pembayaran QRIS yang sudah dicatat dengan key ini.', type: 'array{data: QrisPaymentResource}')]
+    #[IdempotentReplayedHeader(201)]
+    #[IdempotentReplayedHeader(200)]
     public function store(StoreQrisPaymentRequest $request): JsonResponse
     {
         Gate::authorize('create', Sale::class);

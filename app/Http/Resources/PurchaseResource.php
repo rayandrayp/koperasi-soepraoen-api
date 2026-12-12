@@ -32,6 +32,7 @@ class PurchaseResource extends JsonResource
             'total_amount' => $this->total_amount,
             'notes' => $this->notes,
             'is_voided' => $this->voided_at !== null,
+            /** @var list<array{product: ProductSummaryResource, quantity: int, unit_cost: int, subtotal: int}> */
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn (PurchaseItem $item) => [
                 'product' => new ProductSummaryResource($item->product),
                 'quantity' => $item->quantity,

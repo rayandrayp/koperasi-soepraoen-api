@@ -29,6 +29,7 @@ use App\Policies\AdminOnlyPolicy;
 use App\Policies\MasterDataPolicy;
 use App\Support\ProductionGuard;
 use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\Header;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Response;
 use Dedoc\Scramble\Support\Generator\Schema;
@@ -114,6 +115,7 @@ class AppServiceProvider extends ServiceProvider
 
         Scramble::configure()->withDocumentTransformers(function (OpenApi $openApi) {
             $this->useApiErrorSchemaForErrors($openApi);
+            $this->addRequestIdHeader($openApi);
         });
     }
 
@@ -138,6 +140,34 @@ class AppServiceProvider extends ServiceProvider
         foreach ($responses as $response) {
             if ($response instanceof Response && (int) $response->code >= 400) {
                 $response->setContent('application/json', $errorSchema);
+            }
+        }
+    }
+
+    /**
+     * Middleware `AssignRequestId` menambahkan `X-Request-Id` ke setiap respons.
+     */
+    private function addRequestIdHeader(OpenApi $openApi): void
+    {
+        $header = $openApi->components->addHeader('X-Request-Id', new Header(
+            description: 'ID permintaan untuk menelusuri log; sama dengan header permintaan `X-Request-Id` bila formatnya valid, '
+                .'selain itu dibuat server. Sertakan saat melaporkan masalah.',
+            required: true,
+            schema: Schema::fromType(new StringType),
+        ));
+
+        $responses = array_values($openApi->components->responses);
+        foreach ($openApi->paths as $path) {
+            foreach ($path->operations as $operation) {
+                foreach ($operation->responses ?? [] as $response) {
+                    $responses[] = $response;
+                }
+            }
+        }
+
+        foreach ($responses as $response) {
+            if ($response instanceof Response) {
+                $response->addHeader('X-Request-Id', $header);
             }
         }
     }

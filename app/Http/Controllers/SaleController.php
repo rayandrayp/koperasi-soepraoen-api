@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\SaleReversalType;
+use App\Http\OpenApi\IdempotencyKeyHeader;
+use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\Sale\ListSalesRequest;
 use App\Http\Requests\Sale\PreviewSaleRequest;
 use App\Http\Requests\Sale\ReverseSaleRequest;
@@ -17,6 +19,7 @@ use App\Models\Sale;
 use App\Models\User;
 use App\Services\SaleReversalService;
 use App\Services\SaleService;
+use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
@@ -83,6 +86,11 @@ class SaleController extends Controller
      * Error: `PICKUP_CODE_INVALID` (422), `ORDER_NOT_PAYABLE` (409), `ORDER_EXPIRED` (409),
      * `PAY_CODE_NOT_OWNER` (422) bila saldo bukan milik pemesan.
      */
+    #[IdempotencyKeyHeader]
+    #[Response(201, 'Penjualan baru dibuat.', type: 'array{data: SaleResource}')]
+    #[Response(200, 'Pengulangan: penjualan yang sudah dibuat dengan key ini.', type: 'array{data: SaleResource}')]
+    #[IdempotentReplayedHeader(201)]
+    #[IdempotentReplayedHeader(200)]
     public function store(StoreSaleRequest $request): JsonResponse
     {
         Gate::authorize('create', Sale::class);
@@ -144,6 +152,8 @@ class SaleController extends Controller
      * penjualannya sendiri. Stok dikembalikan dan tunai keluar dari kas shift penjualan.
      * Wajib header `Idempotency-Key`. Error: `SALE_ALREADY_REVERSED` (409), `SUPERVISOR_AUTH_FAILED` (403).
      */
+    #[IdempotencyKeyHeader]
+    #[IdempotentReplayedHeader(200)]
     public function void(ReverseSaleRequest $request, Sale $sale): JsonResponse
     {
         Gate::authorize('void', $sale);
@@ -158,6 +168,8 @@ class SaleController extends Controller
      * shift terbuka pemroses (`SHIFT_NOT_OPEN`, 409). Butuh alasan dan otorisasi admin.
      * Wajib header `Idempotency-Key`. Error: `SALE_ALREADY_REVERSED` (409), `SUPERVISOR_AUTH_FAILED` (403).
      */
+    #[IdempotencyKeyHeader]
+    #[IdempotentReplayedHeader(200)]
     public function return(ReverseSaleRequest $request, Sale $sale): JsonResponse
     {
         Gate::authorize('return', $sale);

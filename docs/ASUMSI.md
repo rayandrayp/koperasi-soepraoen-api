@@ -400,6 +400,14 @@ Keputusan tambahan saat implementasi:
 - **Tunggakan** = angsuran belum dibayar yang periodenya < batas, dengan batas = bulan berjalan, atau bulan setelah periode terakhir yang diposting bila periode itu sudah mencapai bulan berjalan. Batas ini juga dipakai filter `overdue`, ringkasan, dan pelunasan dipercepat (bunga "angsuran berikutnya" dihitung mulai batas itu).
 - **`down()` migrasi** tidak menghapus pembayaran `payroll_deduction` yang sudah tercatat; constraint tipe tetap mengizinkannya bila datanya ada.
 
+## Kontrak 0.12.1 — perbaikan dokumen kontrak (disetujui pemilik proyek, 2026-12-12)
+- **Hanya dokumen yang berubah.** Untuk AR-01/02/03 dari frontend, `openapi.json` dilengkapi lewat anotasi, tanpa mengubah JSON yang dikirim. Bentuk respons ditulis dengan `@var` pada kunci larik (resource, controller, `ReportService`). Respons ber-`Idempotency-Key` ditulis dengan atribut Scramble `#[Response]` untuk `201` dan `200`, karena status ditentukan saat berjalan.
+- **Header idempotensi** dideklarasikan dengan atribut `App\Http\OpenApi\IdempotencyKeyHeader` dan `IdempotentReplayedHeader`. `OpenApiTest` gagal bila ada request ber-`RequiresIdempotencyKey` yang endpoint-nya tidak mencantumkan keduanya.
+- **`X-Request-Id`** ditambahkan ke semua respons lewat document transformer di `AppServiceProvider`, sebagai `components.headers`.
+- **Versi kontrak** ditulis tetap di `config/scramble.php` (bukan dari `.env`), dan `OpenApiTest` memastikan sama dengan entri teratas `docs/CHANGELOG-API.md`. Setiap rilis kontrak wajib memperbarui keduanya.
+- **Penjaga skema:** `OpenApiTest` gagal bila ada respons sukses JSON bertipe `string`, larik tanpa tipe isi, objek tanpa properti, atau properti tanpa tipe. Pengecualian eksplisit hanya untuk daftar teks yang memang berisi teks (`errors`, `warnings`, `barcodes`).
+- **Risiko:** anotasi `@var` tidak dicek terhadap nilai sebenarnya; bila bentuk respons berubah, anotasinya harus ikut diubah. Tipe yang ditulis sudah dicocokkan dengan cast model dan tipe request yang ada.
+
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.

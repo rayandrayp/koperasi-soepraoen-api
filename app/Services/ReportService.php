@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\MemberStatus;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\SaleSource;
 use App\Enums\SaleStatus;
 use App\Http\Support\ReportRange;
@@ -83,6 +84,7 @@ class ReportService
                 'voided' => ['count' => (int) ($reversed->get('voided')['count'] ?? 0), 'total' => (int) ($reversed->get('voided')['total'] ?? 0)],
                 'returned' => ['count' => (int) ($reversed->get('returned')['count'] ?? 0), 'total' => (int) ($reversed->get('returned')['total'] ?? 0)],
             ],
+            /** @var list<array{date: string, transactions: int, total: int, gross_profit: int}> */
             'by_day' => array_map(function (string $date) use ($salesByDay, $costByDay) {
                 $row = $salesByDay->get($date);
                 $total = (int) $row?->getAttribute('total');
@@ -94,12 +96,14 @@ class ReportService
                     'gross_profit' => $total - (int) ($costByDay[$date] ?? 0),
                 ];
             }, $range->dates()),
+            /** @var list<array{method: 'cash'|'qris'|'wallet', transactions: int, amount: int}> */
             'by_payment_method' => array_map(fn (string $method) => [
                 'method' => $method,
                 'transactions' => (int) ($byMethod->get($method)->count ?? 0),
                 'amount' => (int) ($byMethod->get($method)->amount ?? 0),
             ], ['cash', 'qris', 'wallet']),
             'by_channel' => [
+                /** @var list<array{cashier: array{id: int, name: string}, transactions: int, total: int}> */
                 'cashiers' => $byCashier->map(fn ($row) => [
                     'cashier' => ['id' => (int) $row->getAttribute('id'), 'name' => (string) $row->getAttribute('name')],
                     'transactions' => (int) $row->getAttribute('count'),
@@ -146,6 +150,7 @@ class ReportService
             'wallet_outstanding' => (int) Wallet::query()->sum('balance'),
             'low_stock' => [
                 'count' => (clone $lowStock)->count(),
+                /** @var list<array{id: int, sku: string, name: string, stock_on_hand: int, min_stock: int}> */
                 'items' => (clone $lowStock)->orderByRaw('stock_on_hand - min_stock')->orderBy('id')->limit(5)
                     ->get(['id', 'sku', 'name', 'stock_on_hand', 'min_stock'])
                     ->map(fn (Product $p) => ['id' => $p->id, 'sku' => $p->sku, 'name' => $p->name, 'stock_on_hand' => $p->stock_on_hand, 'min_stock' => $p->min_stock])
@@ -153,8 +158,11 @@ class ReportService
             ],
             'orders_to_prepare' => Order::query()->whereIn('status', [OrderStatus::Paid->value, OrderStatus::Preparing->value])->count(),
             'orders_ready_for_pickup' => Order::query()->where('status', OrderStatus::ReadyForPickup->value)->count(),
+            /** @var list<array{date: string, transactions: int, total: int}> */
             'chart_7d' => $this->dailyTotals(ReportRange::lastDays(7)),
+            /** @var list<array{date: string, transactions: int, total: int}> */
             'chart_30d' => $this->dailyTotals(ReportRange::lastDays(30)),
+            /** @var list<array{id: int, number: string, source: SaleSource, status: SaleStatus, total: int, cashier: string, member: array{id: int, member_number: string, name: string}|null, payment_methods: list<PaymentMethod>, completed_at: string}> */
             'recent_sales' => Sale::query()->with(['cashier', 'member', 'payments'])->latest('completed_at')->orderByDesc('id')->limit(10)->get()
                 ->map(fn (Sale $sale) => [
                     'id' => $sale->id,

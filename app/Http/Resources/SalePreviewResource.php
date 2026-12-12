@@ -17,6 +17,11 @@ class SalePreviewResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            /**
+             * Baris keranjang; `stock_sufficient` false bila stok saat ini kurang dari jumlah (penjualan akan ditolak `STOCK_INSUFFICIENT`).
+             *
+             * @var list<array{product: ProductSummaryResource, unit_price: int, quantity: int, subtotal: int, discount_amount: int, total: int, stock_sufficient: bool}>
+             */
             'items' => array_map(fn (array $line) => [
                 'product' => new ProductSummaryResource($line['product']),
                 'unit_price' => $line['unit_price'],
@@ -24,7 +29,6 @@ class SalePreviewResource extends JsonResource
                 'subtotal' => $line['subtotal'],
                 'discount_amount' => $line['discount_amount'],
                 'total' => $line['total'],
-                /** False bila stok saat ini kurang dari jumlah; penjualan akan ditolak `STOCK_INSUFFICIENT`. */
                 'stock_sufficient' => $line['product']->stock_on_hand >= $line['quantity'],
             ], $this->lines),
             'subtotal' => $this->subtotal,

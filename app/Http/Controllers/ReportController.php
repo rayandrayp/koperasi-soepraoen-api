@@ -107,6 +107,7 @@ class ReportController extends Controller
         $page = $query->paginate(ListQuery::perPage($request));
 
         return response()->json([
+            /** @var list<array{product_id: int, sku: string, name: string, quantity: int, transactions: int, revenue: int, cost: int, gross_profit: int}> */
             'data' => array_map($map, $page->items()),
             'range' => $range->toArray(),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
@@ -158,13 +159,16 @@ class ReportController extends Controller
         $page = $query->paginate(ListQuery::perPage($request));
 
         return response()->json([
+            /**
+             * `gross_profit` nol untuk transaksi yang di-void/diretur.
+             *
+             * @var list<array{id: int, number: string, completed_at: string, source: string, status: string, cashier: array{id: int, name: string}, member: array{id: int, member_number: string, name: string}|null, order_number: string|null, subtotal: int, discount: int, total: int, payments: array{cash: int, qris: int, wallet: int}, cost: int, gross_profit: int}>
+             */
             'data' => array_map(fn (Sale $s) => [
                 'id' => $s->id,
                 'number' => $s->number,
                 'completed_at' => $s->completed_at->toIso8601String(),
-                /** @var string */
                 'source' => $s->source->value,
-                /** @var string */
                 'status' => $s->status->value,
                 'cashier' => ['id' => $s->cashier->id, 'name' => $s->cashier->name],
                 'member' => $s->member === null ? null : ['id' => $s->member->id, 'member_number' => $s->member->member_number, 'name' => $s->member->name],
@@ -174,7 +178,6 @@ class ReportController extends Controller
                 'total' => $s->total,
                 'payments' => ['cash' => $paid($s, 'cash'), 'qris' => $paid($s, 'qris'), 'wallet' => $paid($s, 'wallet')],
                 'cost' => (int) $s->getAttribute('cost'),
-                /** Nol untuk transaksi yang di-void/diretur. */
                 'gross_profit' => $s->status === SaleStatus::Completed ? $s->total - (int) $s->getAttribute('cost') : 0,
             ], $page->items()),
             'range' => $range->toArray(),
@@ -229,6 +232,7 @@ class ReportController extends Controller
         $page = $query->paginate(ListQuery::perPage($request));
 
         return response()->json([
+            /** @var list<array{id: int, sku: string, name: string, category: string, unit: string, stock_on_hand: int, stock_available: int, min_stock: int, purchase_price: int, stock_value: int, is_low_stock: bool}> */
             'data' => array_map(fn (Product $p) => [
                 'id' => $p->id,
                 'sku' => $p->sku,
@@ -304,12 +308,12 @@ class ReportController extends Controller
         $page = $query->paginate(ListQuery::perPage($request));
 
         return response()->json([
+            /** @var list<array{id: int, member_number: string, name: string, work_unit: string, status: string, credit: int, debit: int, balance: int}> */
             'data' => array_map(fn (Member $m) => [
                 'id' => $m->id,
                 'member_number' => $m->member_number,
                 'name' => $m->name,
                 'work_unit' => $m->workUnit->name,
-                /** @var string */
                 'status' => $m->status->value,
                 'credit' => (int) $m->getAttribute('credit'),
                 'debit' => (int) $m->getAttribute('debit'),

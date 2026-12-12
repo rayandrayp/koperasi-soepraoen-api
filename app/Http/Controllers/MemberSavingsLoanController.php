@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\OpenApi\IdempotencyKeyHeader;
+use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\SavingsLoan\ListLoansRequest;
 use App\Http\Requests\SavingsLoan\ListSavingsTransactionsRequest;
 use App\Http\Requests\SavingsLoan\StoreLoanRequest;
@@ -14,6 +16,7 @@ use App\Models\Loan;
 use App\Models\Member;
 use App\Models\User;
 use App\Services\LoanService;
+use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -79,6 +82,11 @@ class MemberSavingsLoanController extends Controller
      * Error: `LOAN_NOT_ELIGIBLE` (422; anggota nonaktif, masih ada pengajuan/pinjaman berjalan, atau simpanan belum
      * mencukupi), `VALIDATION_FAILED` (nominal di luar minimum–plafon, tenor tidak tersedia), `IDEMPOTENCY_KEY_REUSED`.
      */
+    #[IdempotencyKeyHeader]
+    #[Response(201, 'Pengajuan pinjaman baru dicatat.', type: 'array{data: LoanResource}')]
+    #[Response(200, 'Pengulangan: pengajuan pinjaman yang sudah dicatat dengan key ini.', type: 'array{data: LoanResource}')]
+    #[IdempotentReplayedHeader(201)]
+    #[IdempotentReplayedHeader(200)]
     public function apply(StoreLoanRequest $request): JsonResponse
     {
         [$loan, $replayed] = $this->loans->apply(

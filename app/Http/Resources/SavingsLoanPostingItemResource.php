@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\DeductionOutcome;
 use App\Models\SavingsLoanPostingInstallment;
 use App\Models\SavingsLoanPostingItem;
 use Illuminate\Http\Request;
@@ -42,13 +43,18 @@ class SavingsLoanPostingItemResource extends JsonResource
             'installments_posted' => $this->installments_posted,
             'unallocated' => $this->unallocated,
             'savings_transaction_id' => $this->savings_transaction_id,
+            /**
+             * Angsuran yang ikut dipotong. `outcome`: `paid`, `failed` (menjadi tunggakan), `skipped` (sudah dibayar dengan
+             * cara lain), atau null sebelum rekonsiliasi.
+             *
+             * @var list<array{loan_id: int, loan_number: string, installment_number: int, period: string, amount: int, outcome: DeductionOutcome|null, failure_reason: string|null, loan_payment_id: int|null}>
+             */
             'installments' => $this->installments->map(fn (SavingsLoanPostingInstallment $installment) => [
                 'loan_id' => $installment->loan_id,
                 'loan_number' => $installment->loan->number,
                 'installment_number' => $installment->loanInstallment->number,
                 'period' => $installment->loanInstallment->period,
                 'amount' => $installment->amount,
-                /** `paid`, `failed` (menjadi tunggakan), `skipped` (sudah dibayar dengan cara lain), atau null sebelum rekonsiliasi. */
                 'outcome' => $installment->outcome,
                 'failure_reason' => $installment->failure_reason,
                 'loan_payment_id' => $installment->loan_payment_id,

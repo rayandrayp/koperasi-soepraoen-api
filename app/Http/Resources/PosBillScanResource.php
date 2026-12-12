@@ -35,9 +35,17 @@ class PosBillScanResource extends JsonResource
             'amount' => $this->amount,
             'status' => $status,
             'expires_at' => $this->expires_at->toIso8601String(),
-            /** Saldo yang akan dipakai = min(saldo, nominal tagihan). */
+            /**
+             * Saldo yang akan dipakai = min(saldo, nominal tagihan).
+             *
+             * @var int
+             */
             'wallet_amount' => $walletAmount,
-            /** Sisa yang dibayar di kasir dengan tunai/QRIS. */
+            /**
+             * Sisa yang dibayar di kasir dengan tunai/QRIS.
+             *
+             * @var int
+             */
             'remaining_amount' => $this->amount - $walletAmount,
             'can_authorize' => $status === PosBillStatus::Waiting && $walletAmount > 0,
         ];

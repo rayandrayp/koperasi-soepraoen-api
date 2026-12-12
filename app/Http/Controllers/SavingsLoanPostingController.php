@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\OpenApi\IdempotencyKeyHeader;
+use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\SavingsLoanPosting\ListSavingsLoanPostingItemsRequest;
 use App\Http\Requests\SavingsLoanPosting\ListSavingsLoanPostingsRequest;
 use App\Http\Requests\SavingsLoanPosting\PostSavingsLoanPostingRequest;
@@ -193,6 +195,8 @@ class SavingsLoanPostingController extends Controller
      * (422), `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409), `IMPORT_STALE` (409, angsuran sudah dibayar
      * dengan cara lain sejak unggah; unggah ulang realisasi).
      */
+    #[IdempotencyKeyHeader]
+    #[IdempotentReplayedHeader(200)]
     public function post(PostSavingsLoanPostingRequest $request, SavingsLoanPosting $savingsLoanPosting): JsonResponse
     {
         Gate::authorize('update', $savingsLoanPosting);

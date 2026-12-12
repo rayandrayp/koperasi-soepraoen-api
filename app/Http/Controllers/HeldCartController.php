@@ -34,6 +34,7 @@ class HeldCartController extends Controller
         $products = Product::query()->whereIn('id', $productIds)->get()->keyBy('id')->toBase();
 
         return new JsonResponse([
+            /** @var list<HeldCartResource> */
             'data' => $carts->map(fn (HeldCart $cart) => (new HeldCartResource($cart, $products))->resolve($request))->all(),
         ]);
     }

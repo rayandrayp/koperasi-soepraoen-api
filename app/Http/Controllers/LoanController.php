@@ -6,6 +6,8 @@ use App\Enums\DisbursementMethod;
 use App\Enums\ErrorCode;
 use App\Enums\LoanStatus;
 use App\Exceptions\BusinessException;
+use App\Http\OpenApi\IdempotencyKeyHeader;
+use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\SavingsLoan\ApproveLoanRequest;
 use App\Http\Requests\SavingsLoan\ListLoansRequest;
 use App\Http\Requests\SavingsLoan\PayLoanInstallmentRequest;
@@ -19,6 +21,7 @@ use App\Models\User;
 use App\Services\LoanCalculator;
 use App\Services\LoanService;
 use App\Services\SavingsLoanPeriods;
+use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
@@ -114,6 +117,11 @@ class LoanController extends Controller
      * setelah angsuran terakhir. Wajib header `Idempotency-Key`; pengulangan mengembalikan pembayaran yang sama (200).
      * Error: `LOAN_INVALID_STATUS` (409, pinjaman tidak berjalan), `IDEMPOTENCY_KEY_REUSED`.
      */
+    #[IdempotencyKeyHeader]
+    #[Response(201, 'Pembayaran angsuran baru dicatat.', type: 'array{data: LoanPaymentResource}')]
+    #[Response(200, 'Pengulangan: pembayaran angsuran yang sudah dicatat dengan key ini.', type: 'array{data: LoanPaymentResource}')]
+    #[IdempotentReplayedHeader(201)]
+    #[IdempotentReplayedHeader(200)]
     public function payInstallment(PayLoanInstallmentRequest $request, Loan $loan): JsonResponse
     {
         Gate::authorize('update', Loan::class);
@@ -143,7 +151,10 @@ class LoanController extends Controller
             throw new BusinessException(ErrorCode::LoanInvalidStatus, 'Pinjaman ini tidak sedang berjalan.', 409);
         }
 
-        return new JsonResponse(['data' => $this->calculator->payoffQuote($loan->load('installments'))]);
+        return new JsonResponse([
+            /** @var array{principal: int, interest: int, total: int, waived_interest: int, installment_count: int} */
+            'data' => $this->calculator->payoffQuote($loan->load('installments')),
+        ]);
     }
 
     /**
@@ -154,6 +165,11 @@ class LoanController extends Controller
      * Wajib header `Idempotency-Key`; pengulangan mengembalikan pembayaran yang sama (200).
      * Error: `PAYMENT_TOTAL_MISMATCH` (409, nominal sudah berubah), `LOAN_INVALID_STATUS` (409), `IDEMPOTENCY_KEY_REUSED`.
      */
+    #[IdempotencyKeyHeader]
+    #[Response(201, 'Pembayaran pelunasan baru dicatat.', type: 'array{data: LoanPaymentResource}')]
+    #[Response(200, 'Pengulangan: pembayaran pelunasan yang sudah dicatat dengan key ini.', type: 'array{data: LoanPaymentResource}')]
+    #[IdempotentReplayedHeader(201)]
+    #[IdempotentReplayedHeader(200)]
     public function payoff(PayoffLoanRequest $request, Loan $loan): JsonResponse
     {
         Gate::authorize('update', Loan::class);
