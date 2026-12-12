@@ -408,6 +408,12 @@ Keputusan tambahan saat implementasi:
 - **Penjaga skema:** `OpenApiTest` gagal bila ada respons sukses JSON bertipe `string`, larik tanpa tipe isi, objek tanpa properti, atau properti tanpa tipe. Pengecualian eksplisit hanya untuk daftar teks yang memang berisi teks (`errors`, `warnings`, `barcodes`).
 - **Risiko:** anotasi `@var` tidak dicek terhadap nilai sebenarnya; bila bentuk respons berubah, anotasinya harus ikut diubah. Tipe yang ditulis sudah dicocokkan dengan cast model dan tipe request yang ada.
 
+## Simpan pinjam masuk tahap 1 (permintaan klien, 2026-12-12)
+- Simpan pinjam (M9a, M9b) berjalan di tahap 1 bersama unit toko. Tidak ada perubahan kode atau kontrak API; yang berubah ruang lingkup di `docs/spec.md`.
+- Proses untuk pengurus dan admin, langkah go-live, dan keputusan yang perlu dikonfirmasi ada di `docs/SIMPAN-PINJAM.md`.
+- Frontend menyambungkan layar simpan pinjam di milestone F9 (spec frontend diperbarui pada tanggal yang sama). Sampai F9 selesai, layar itu masih data demo.
+- **PIN saat pengajuan pinjaman** (permintaan frontend AR-07): kontrak tidak memakai PIN. Bila pengurus menginginkannya, `POST /me/loans` ditambah field `pin` dengan aturan kunci yang sama seperti saldo; ini perubahan kontrak.
+
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.
