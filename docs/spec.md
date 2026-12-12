@@ -8,7 +8,7 @@
 
 ## 1. Peran dan konteks
 
-Kamu adalah senior backend engineer (Laravel) yang membangun **REST API** untuk aplikasi **Koperasi Soepraoen**. Koperasi memiliki dua unit usaha (toko dan simpan pinjam). **Tahap 1 hanya toko**: kasir (POS), stok, saldo anggota (dompet belanja), dan belanja online anggota. Simpan pinjam, SHU, dan pembukuan lengkap **bukan** bagian tahap 1.
+Kamu adalah senior backend engineer (Laravel) yang membangun **REST API** untuk aplikasi **Koperasi Soepraoen**. Koperasi memiliki dua unit usaha (toko dan simpan pinjam). **Tahap 1**: unit toko — kasir (POS), stok, saldo anggota (dompet belanja), dan belanja online anggota — serta **simpan pinjam** (ditarik ke tahap 1 atas permintaan klien, 2026-12-12; lihat bagian 12 dan `docs/SIMPAN-PINJAM.md`). SHU dan pembukuan lengkap **bukan** bagian tahap 1.
 
 Skala: 1–2 kasir aktif, 1.000+ anggota, satu toko. Satu VPS sudah cukup. **Jangan merancang microservice, event sourcing, atau infrastruktur berlebihan.**
 
@@ -34,9 +34,10 @@ Backend dikembangkan **terpisah** dari frontend. Kontrak antar keduanya adalah d
 - Saldo anggota: buku transaksi saldo, PIN, **kode bayar** dan **QR tagihan kasir**, top-up potong gaji bulanan (impor batch), migrasi saldo awal, penyesuaian admin, rekonsiliasi
 - Pesanan online anggota (ambil di toko, kode ambil), reservasi stok, pembayaran saldo/QRIS/bayar di toko
 - Laporan, audit log, backup
+- Simpan pinjam: simpanan, pinjaman, potong gaji simpan pinjam, migrasi dari sistem lama (bagian 12)
 
 ### Di luar tahap 1 (jangan dibuat, jangan disiapkan secara berlebihan)
-> Simpan pinjam dipindahkan ke **Tahap 2** atas keputusan pemilik proyek (2026-12-11); lihat bagian 12.
+> Simpan pinjam sempat dipindahkan ke tahap 2 (2026-12-11), lalu **ditarik kembali ke tahap 1** atas permintaan klien (2026-12-12); lihat bagian 12.
 
 SHU, jurnal/buku besar, pengantaran, voucher/promo kompleks, push notification, mode offline kasir, multi-cabang, **top-up tunai**, **top-up online via gateway**, **penarikan/pencairan saldo**.
 
@@ -269,7 +270,9 @@ Catatan: frontend (prototype yang dikembangkan) bekerja dengan mock dari `openap
 - Jangan membuat fitur di luar tahap 1. Jangan menyentuh database produksi.
 - Jangan mengubah kontrak API yang sudah dipakai frontend tanpa memberi tahu dan memperbarui `openapi.json` serta `docs/CHANGELOG-API.md`.
 
-## 12. Tahap 2 — Simpan pinjam (keputusan pemilik proyek, 2026-12-11)
+## 12. Simpan pinjam (tahap 1 sejak 2026-12-12; semula tahap 2, keputusan pemilik proyek 2026-12-11)
+
+Proses lengkap untuk pengurus dan admin: `docs/SIMPAN-PINJAM.md`.
 
 Backend dibuat untuk memenuhi layar simpan pinjam di prototype frontend (`/admin/simpan-pinjam`, tab simpan pinjam di detail anggota, `/app/simpan-pinjam`, `/app/simpan-pinjam/ajukan`). Simpan pinjam **terpisah total dari saldo belanja**: tidak ada jalur yang memindahkan dana antara simpanan/pinjaman dan `wallets`.
 

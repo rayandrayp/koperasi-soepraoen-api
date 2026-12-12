@@ -1,9 +1,9 @@
 # Koperasi Soepraoen API
 
-REST API untuk aplikasi Koperasi Soepraoen, tahap 1 (unit toko): kasir, stok, saldo anggota, dan belanja online.
+REST API untuk aplikasi Koperasi Soepraoen, tahap 1: unit toko (kasir, stok, saldo anggota, belanja online) dan simpan pinjam.
 Spesifikasi lengkap ada di [docs/spec.md](docs/spec.md). Asumsi dan keputusan dicatat di [docs/ASUMSI.md](docs/ASUMSI.md); perubahan kontrak API di [docs/CHANGELOG-API.md](docs/CHANGELOG-API.md).
 
-Status: **Milestone 9b** selesai: fondasi, anggota dan produk, stok, kasir, saldo, QRIS, pesanan online, potong gaji, laporan, backup, panduan deployment, serta simpan pinjam (tahap 2).
+Status: **Milestone 9b** selesai: fondasi, anggota dan produk, stok, kasir, saldo, QRIS, pesanan online, potong gaji, laporan, backup, panduan deployment, serta simpan pinjam. Proses simpan pinjam dijelaskan di [docs/SIMPAN-PINJAM.md](docs/SIMPAN-PINJAM.md).
 
 ## Stack
 
