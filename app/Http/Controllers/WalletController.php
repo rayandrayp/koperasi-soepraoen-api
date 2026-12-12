@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\OpenApi\IdempotencyKeyHeader;
+use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\Wallet\ListWalletTransactionsRequest;
 use App\Http\Requests\Wallet\ReconciliationRequest;
 use App\Http\Requests\Wallet\StoreWalletAdjustmentRequest;
@@ -15,6 +17,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Services\WalletPinService;
 use App\Services\WalletService;
+use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
@@ -61,6 +64,11 @@ class WalletController extends Controller
      * Wajib header `Idempotency-Key`; pengulangan mengembalikan mutasi yang sama (200).
      * Error: `WALLET_INSUFFICIENT` (409) bila saldo menjadi negatif, `IDEMPOTENCY_KEY_REUSED` (422).
      */
+    #[IdempotencyKeyHeader]
+    #[Response(201, 'Mutasi saldo baru dicatat.', type: 'array{data: WalletTransactionResource}')]
+    #[Response(200, 'Pengulangan: mutasi saldo yang sudah dicatat dengan key ini.', type: 'array{data: WalletTransactionResource}')]
+    #[IdempotentReplayedHeader(201)]
+    #[IdempotentReplayedHeader(200)]
     public function adjust(StoreWalletAdjustmentRequest $request, Member $member): JsonResponse
     {
         Gate::authorize('update', Wallet::class);
@@ -107,6 +115,13 @@ class WalletController extends Controller
 
         $date = $request->filled('date') ? $request->string('date')->value() : LocalDate::today();
 
-        return new JsonResponse(['data' => $this->wallets->reconcile($date)]);
+        return new JsonResponse([
+            /**
+             * `day_totals`: total mutasi per tipe transaksi saldo pada `date` (zona waktu toko).
+             *
+             * @var array{wallet_count: int, total_balance: int, total_ledger: int, difference: int, mismatched_wallets: list<array{wallet_id: int, member_id: int, balance: int, ledger_total: int}>, date: string, day_totals: array<string, int>}
+             */
+            'data' => $this->wallets->reconcile($date),
+        ]);
     }
 }

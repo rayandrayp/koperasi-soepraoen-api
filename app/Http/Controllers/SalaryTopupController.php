@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\SalaryTopupStatus;
+use App\Http\OpenApi\IdempotencyKeyHeader;
+use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\SalaryTopup\ConfirmSalaryTopupRequest;
 use App\Http\Requests\SalaryTopup\ListSalaryTopupItemsRequest;
 use App\Http\Requests\SalaryTopup\ListSalaryTopupsRequest;
@@ -43,20 +45,26 @@ class SalaryTopupController extends Controller
         $periods = SalaryTopupService::selectablePeriods();
         $batches = SalaryTopupBatch::query()->whereIn('period', $periods)->where('status', '!=', SalaryTopupStatus::Cancelled->value)->get();
 
-        return response()->json(['data' => array_map(function (string $period) use ($batches) {
-            $main = $batches->where('period', $period)->whereNull('label');
-            $confirmed = $batches->where('period', $period)->where('status', SalaryTopupStatus::Confirmed);
+        return response()->json([
+            /**
+             * `status`: `open`, `draft`, atau `locked`. `total_credited`: total saldo yang sudah dikredit untuk periode ini
+             * (batch utama + susulan).
+             *
+             * @var list<array{period: string, period_name: string, status: 'open'|'draft'|'locked', total_credited: int, confirmed_batches: int}>
+             */
+            'data' => array_map(function (string $period) use ($batches) {
+                $main = $batches->where('period', $period)->whereNull('label');
+                $confirmed = $batches->where('period', $period)->where('status', SalaryTopupStatus::Confirmed);
 
-            return [
-                'period' => $period,
-                'period_name' => SalaryTopupService::periodName($period),
-                /** `open`, `draft`, atau `locked`. */
-                'status' => $main->contains('status', SalaryTopupStatus::Confirmed) ? 'locked' : ($main->isNotEmpty() ? 'draft' : 'open'),
-                /** Total saldo yang sudah dikredit untuk periode ini (batch utama + susulan). */
-                'total_credited' => (int) $confirmed->sum('total_credit'),
-                'confirmed_batches' => $confirmed->count(),
-            ];
-        }, $periods)]);
+                return [
+                    'period' => $period,
+                    'period_name' => SalaryTopupService::periodName($period),
+                    'status' => $main->contains('status', SalaryTopupStatus::Confirmed) ? 'locked' : ($main->isNotEmpty() ? 'draft' : 'open'),
+                    'total_credited' => (int) $confirmed->sum('total_credit'),
+                    'confirmed_batches' => $confirmed->count(),
+                ];
+            }, $periods),
+        ]);
     }
 
     /**
@@ -164,6 +172,8 @@ class SalaryTopupController extends Controller
      * `IMPORT_ALREADY_COMMITTED`, `IMPORT_CANCELLED` (409), `IMPORT_STALE` (409, data anggota berubah sejak unggah),
      * `IMPORT_EMPTY` (422).
      */
+    #[IdempotencyKeyHeader]
+    #[IdempotentReplayedHeader(200)]
     public function confirm(ConfirmSalaryTopupRequest $request, SalaryTopupBatch $salaryTopup): JsonResponse
     {
         Gate::authorize('update', $salaryTopup);

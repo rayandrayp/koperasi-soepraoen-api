@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\OpenApi\IdempotencyKeyHeader;
+use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\Order\CancelOrderRequest;
 use App\Http\Requests\Order\CheckoutRequest;
 use App\Http\Requests\Order\ListOrdersRequest;
@@ -14,6 +16,7 @@ use App\Models\Member;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\OrderService;
+use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -50,6 +53,11 @@ class MemberOrderController extends Controller
      * Error: `STOCK_INSUFFICIENT` (409), `WALLET_INSUFFICIENT` (409), `PIN_INVALID`, `PIN_LOCKED`, `PIN_NOT_SET`,
      * `MEMBER_INACTIVE`, `PAYMENT_GATEWAY_ERROR` (502, pesanan QRIS dibatalkan), `IDEMPOTENCY_KEY_REUSED` (422).
      */
+    #[IdempotencyKeyHeader]
+    #[Response(201, 'Pesanan baru dicatat.', type: 'array{data: OrderResource}')]
+    #[Response(200, 'Pengulangan: pesanan yang sudah dicatat dengan key ini.', type: 'array{data: OrderResource}')]
+    #[IdempotentReplayedHeader(201)]
+    #[IdempotentReplayedHeader(200)]
     public function store(CheckoutRequest $request): JsonResponse
     {
         $member = $this->member($request);

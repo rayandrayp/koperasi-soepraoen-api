@@ -17,6 +17,7 @@ class OrderPreviewResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            /** @var list<array{product_id: int, name: string, unit_name: string, unit_price: int, quantity: int, total: int}> */
             'items' => array_map(fn (array $line) => [
                 'product_id' => $line['product']->id,
                 'name' => $line['product']->name,
@@ -25,6 +26,7 @@ class OrderPreviewResource extends JsonResource
                 'quantity' => $line['quantity'],
                 'total' => $line['total'],
             ], $this->resource['lines']),
+            /** @var int */
             'total' => $this->resource['total'],
         ];
     }

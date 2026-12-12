@@ -47,6 +47,8 @@ composer analyse   # Larastan level 8
 composer openapi   # perbarui openapi.json, lalu commit
 ```
 
+Saat merilis kontrak baru, perbarui versi di `config/scramble.php` (`info.version`) dan tambahkan entri di `docs/CHANGELOG-API.md`; `OpenApiTest` memastikan keduanya sama. Test yang sama gagal bila ada respons sukses yang skemanya tidak lengkap (mis. larik tanpa tipe isi). Lengkapi dengan anotasi `@var` pada kunci larik, atau `#[Response]` untuk status yang ditentukan saat berjalan.
+
 Test memakai MySQL, bukan SQLite, karena test konkurensi butuh penguncian baris (`lockForUpdate`).
 
 - Suite `Feature` berjalan di dalam transaksi (`RefreshDatabase`).

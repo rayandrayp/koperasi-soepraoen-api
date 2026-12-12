@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\PaymentMethod;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
@@ -45,6 +46,7 @@ class SaleResource extends JsonResource
                 'authorized_by' => new ActorResource($this->whenLoaded('discountAuthorizer')),
             ],
             'total' => $this->total,
+            /** @var list<array{product_id: int, sku: string, name: string, unit_name: string, unit_price: int, quantity: int, subtotal: int, discount_amount: int, total: int}> */
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn (SaleItem $item) => [
                 'product_id' => $item->product_id,
                 'sku' => $item->sku,
@@ -57,6 +59,7 @@ class SaleResource extends JsonResource
                 'discount_amount' => $item->discount_amount,
                 'total' => $item->total,
             ])->all()),
+            /** @var list<array{method: PaymentMethod, amount: int, cash_received: int|null, change_amount: int|null, pay_token_id: int|null, pos_bill_id: int|null, qris_payment_id: int|null}> */
             'payments' => $this->whenLoaded('payments', fn () => $this->payments->map(fn (SalePayment $payment) => [
                 'method' => $payment->method,
                 'amount' => $payment->amount,

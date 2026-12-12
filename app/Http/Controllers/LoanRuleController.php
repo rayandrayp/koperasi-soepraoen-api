@@ -31,6 +31,7 @@ class LoanRuleController extends Controller
             'loan' => [
                 'interest_rate_bp' => $this->calculator->interestRateBp(),
                 'admin_fee_bp' => (int) config('koperasi.savings_loan.admin_fee_bp'),
+                /** @var list<int> */
                 'tenors' => $this->calculator->tenors(),
                 'min_amount' => $this->calculator->minAmount(),
                 'plafon_multiplier' => (int) config('koperasi.savings_loan.plafon_multiplier'),

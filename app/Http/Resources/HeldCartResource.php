@@ -29,7 +29,12 @@ class HeldCartResource extends JsonResource
         return [
             'id' => $this->id,
             'label' => $this->label,
-            /** Harga ditampilkan dari data produk saat ini; hitung total lewat `POST /sales/preview`. */
+            /**
+             * Harga ditampilkan dari data produk saat ini; hitung total lewat `POST /sales/preview`.
+             * `product` null bila produk sudah dihapus.
+             *
+             * @var list<array{product_id: int, quantity: int, product: array{sku: string, name: string, selling_price: int, stock_on_hand: int, is_active: bool}|null}>
+             */
             'items' => array_map(function (array $item) {
                 $product = $this->products?->get($item['product_id']);
 

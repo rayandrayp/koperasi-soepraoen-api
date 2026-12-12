@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Enums\LoanStatus;
 use App\Enums\SavingKind;
+use App\Http\OpenApi\IdempotencyKeyHeader;
+use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\SavingsLoan\ListSavingsRequest;
 use App\Http\Requests\SavingsLoan\ListSavingsTransactionsRequest;
 use App\Http\Requests\SavingsLoan\ReverseSavingsTransactionRequest;
@@ -21,6 +23,7 @@ use App\Services\LoanCalculator;
 use App\Services\LoanService;
 use App\Services\SavingsLoanPeriods;
 use App\Services\SavingsService;
+use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -137,6 +140,11 @@ class SavingsController extends Controller
      * Setoran tunai di kantor koperasi; tercatat di audit log. Wajib header `Idempotency-Key`;
      * pengulangan mengembalikan mutasi yang sama (200). Error: `IDEMPOTENCY_KEY_REUSED` (422).
      */
+    #[IdempotencyKeyHeader]
+    #[Response(201, 'Setoran simpanan baru dicatat.', type: 'array{data: SavingsTransactionResource}')]
+    #[Response(200, 'Pengulangan: setoran simpanan yang sudah dicatat dengan key ini.', type: 'array{data: SavingsTransactionResource}')]
+    #[IdempotentReplayedHeader(201)]
+    #[IdempotentReplayedHeader(200)]
     public function deposit(StoreSavingsDepositRequest $request, Member $member): JsonResponse
     {
         Gate::authorize('update', SavingsAccount::class);

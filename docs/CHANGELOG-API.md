@@ -2,6 +2,47 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.12.1 — 2026-12-12 (perbaikan dokumen kontrak)
+
+Hanya `openapi.json` yang berubah; respons API tidak berubah. Menjawab permintaan frontend AR-01, AR-02, dan AR-03. Setelah menyalin berkas ini, frontend bisa menghapus penyesuai di `src/api/compat.ts` dan memakai tipe hasil generate.
+
+**Versi (AR-02)**
+- `info.version` kini berisi versi kontrak (`0.12.1`) dan diperiksa test agar sama dengan entri teratas berkas ini.
+
+**Respons yang sebelumnya bertipe `string` (AR-01)**
+- 8 endpoint ber-`Idempotency-Key` kini mendokumentasikan `201` (baru dibuat) dan `200` (pengulangan) dengan skema `{data: ...Resource}`:
+  - `POST /sales`, `POST /qris-payments`, `POST /me/orders`, `POST /me/loans`;
+  - `POST /members/{member}/wallet/adjustments`, `POST /members/{member}/savings/sukarela`;
+  - `POST /loans/{loan}/installments/pay`, `POST /loans/{loan}/payoff`.
+
+**Larik yang kini bertipe isi (AR-01)**
+- `SaleResource.items[]`, `payments[]`.
+- `SaleReceiptResource.items[]`, `payments[]`.
+- `SalePreviewResource.items[]`, `OrderPreviewResource.items[]`, `PurchaseResource.items[]`.
+- `HeldCartResource.items[]` (dengan `product` atau null), dan `GET /held-carts` → `data[]` berisi `HeldCartResource`.
+- `LoanResource.installments[]`, `SavingsLoanPostingItemResource.installments[]`.
+- `GET /reports/dashboard`: `low_stock.items[]`, `chart_7d[]`, `chart_30d[]`, `recent_sales[]`.
+- `GET /reports/sales`: `by_day[]`, `by_payment_method[]`, `by_channel.cashiers[]`.
+- `data[]` di `GET /reports/sales/products`, `/reports/sales/transactions`, `/reports/stock`, `/reports/wallets`.
+- `GET /salary-topups/periods` → `data[]`.
+- `GET /loan-rules` → `loan.tenors[]` (integer).
+
+**Objek yang kini berproperti (AR-01)**
+- `GET /wallets/reconciliation` → `data`.
+- `GET /loans/{loan}/payoff-quote` → `data`.
+
+**Tipe yang diperbaiki (AR-01)**
+- `MasterDataResource.id` → `integer`, `is_active` → `boolean`.
+- `ProductResource.photo_url`, `CatalogProductResource.photo_url` → `string|null`.
+- `OrderPreviewResource.total` → `integer`.
+- `PosBillScanResource.wallet_amount`, `remaining_amount` → `integer`.
+- `SaleReceiptResource.wallet_balance_after` → `integer|null`.
+
+**Header (AR-03)**
+- `Idempotency-Key` dideklarasikan sebagai parameter header wajib di 12 endpoint yang mewajibkannya. Yang belum disebut di atas: `POST /sales/{sale}/void`, `POST /sales/{sale}/return`, `POST /salary-topups/{id}/confirm`, `POST /savings-loan-postings/{id}/post`.
+- Header respons `Idempotent-Replayed` (`true`/`false`) dideklarasikan di respons sukses endpoint tersebut.
+- Header respons `X-Request-Id` dideklarasikan di semua respons (`components.headers`).
+
 ## 0.12.0 — 2026-12-12 (M9b: potong gaji simpan pinjam)
 
 Ditambahkan (tidak memutus kontrak). Semua endpoint baru hanya untuk admin.

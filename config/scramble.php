@@ -51,9 +51,9 @@ return [
 
     'info' => [
         /*
-         * API version.
+         * Versi kontrak API; samakan dengan entri teratas docs/CHANGELOG-API.md (dicek OpenApiTest).
          */
-        'version' => env('API_VERSION', '0.0.1'),
+        'version' => '0.12.1',
 
         /*
          * Description rendered on the home page of the API documentation (`/docs/api`).

@@ -37,6 +37,7 @@ class ProductResource extends JsonResource
             'stock_available' => $this->stockAvailable(),
             /** Stok minimum > 0 dan stok ≤ stok minimum. */
             'is_low_stock' => $this->min_stock > 0 && $this->stock_on_hand <= $this->min_stock,
+            /** @var string|null */
             'photo_url' => $this->photo_path === null ? null : Storage::disk('public')->url($this->photo_path),
             'is_active' => $this->is_active,
             'is_online' => $this->is_online,

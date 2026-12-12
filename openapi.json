@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.0.1",
+        "version": "0.12.1",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -42,6 +42,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -51,6 +56,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -319,6 +329,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -329,6 +342,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -389,6 +407,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -398,6 +421,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -417,7 +445,12 @@
                 ],
                 "responses": {
                     "204": {
-                        "description": "No content"
+                        "description": "No content",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -470,6 +503,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -479,6 +517,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -524,6 +567,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -583,6 +631,11 @@
                                         }
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -831,6 +884,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -889,6 +945,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -949,6 +1010,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -1020,6 +1086,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -1240,6 +1311,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "401": {
@@ -1297,6 +1373,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "401": {
@@ -1344,6 +1425,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -1403,6 +1489,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -1605,6 +1696,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -1650,6 +1746,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -1710,6 +1811,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -1773,6 +1879,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     }
                 },
@@ -1798,7 +1909,7 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "type": "string"
+                                                "$ref": "#/components/schemas/HeldCartResource"
                                             }
                                         }
                                     },
@@ -1806,6 +1917,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -1850,6 +1966,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -1910,6 +2031,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -1946,7 +2072,12 @@
                 ],
                 "responses": {
                     "204": {
-                        "description": "No content"
+                        "description": "No content",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
@@ -2149,6 +2280,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -2198,6 +2334,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "401": {
@@ -2243,6 +2384,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -2290,6 +2436,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "401": {
@@ -2335,6 +2486,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -2382,6 +2538,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "401": {
@@ -2427,6 +2588,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -2634,6 +2800,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -2684,6 +2855,9 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -2744,6 +2918,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -2795,6 +2974,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -3021,6 +3205,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -3080,6 +3269,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -3150,6 +3344,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -3224,6 +3423,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -3258,16 +3462,50 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Pengulangan: pembayaran angsuran yang sudah dicatat dengan key ini.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LoanPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -3282,6 +3520,40 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "Pembayaran angsuran baru dicatat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LoanPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     }
                 }
             }
@@ -3314,13 +3586,42 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "object"
+                                            "type": "object",
+                                            "properties": {
+                                                "principal": {
+                                                    "type": "integer"
+                                                },
+                                                "interest": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "waived_interest": {
+                                                    "type": "integer"
+                                                },
+                                                "installment_count": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "principal",
+                                                "interest",
+                                                "total",
+                                                "waived_interest",
+                                                "installment_count"
+                                            ]
                                         }
                                     },
                                     "required": [
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -3353,6 +3654,16 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
                     }
                 ],
                 "requestBody": {
@@ -3367,12 +3678,36 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Pengulangan: pembayaran pelunasan yang sudah dicatat dengan key ini.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LoanPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -3387,6 +3722,40 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "Pembayaran pelunasan baru dicatat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LoanPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     }
                 }
             }
@@ -3436,7 +3805,9 @@
                                                         },
                                                         "tenors": {
                                                             "type": "array",
-                                                            "items": {}
+                                                            "items": {
+                                                                "type": "integer"
+                                                            }
                                                         },
                                                         "min_amount": {
                                                             "type": "integer"
@@ -3476,6 +3847,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -3534,6 +3910,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -3750,6 +4131,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -3812,6 +4198,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -3860,6 +4251,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -3917,6 +4313,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -3969,6 +4370,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -4018,6 +4424,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -4081,6 +4492,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -4129,6 +4545,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -4390,6 +4811,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "401": {
@@ -4407,6 +4833,18 @@
                 "tags": [
                     "MemberOrder"
                 ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -4419,12 +4857,36 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Pengulangan: pesanan yang sudah dicatat dengan key ini.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -4436,6 +4898,11 @@
                                     "$ref": "#/components/schemas/ApiError"
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "401": {
@@ -4443,6 +4910,40 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "Pesanan baru dicatat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     }
                 }
             }
@@ -4496,6 +4997,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -4567,6 +5073,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "404": {
@@ -4605,6 +5116,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -4802,6 +5318,11 @@
                                         "meta"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -5025,6 +5546,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "401": {
@@ -5042,6 +5568,18 @@
                 "tags": [
                     "MemberSavingsLoan"
                 ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -5054,12 +5592,36 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Pengulangan: pengajuan pinjaman yang sudah dicatat dengan key ini.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LoanResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -5071,6 +5633,11 @@
                                     "$ref": "#/components/schemas/ApiError"
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "401": {
@@ -5078,6 +5645,40 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "Pengajuan pinjaman baru dicatat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LoanResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     }
                 }
             }
@@ -5128,6 +5729,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "404": {
@@ -5162,6 +5768,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -5398,6 +6009,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -5445,6 +6059,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -5454,6 +6073,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -5501,6 +6125,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -5510,6 +6139,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -5558,6 +6192,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "404": {
@@ -5603,6 +6242,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -5660,6 +6304,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -5669,6 +6318,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -5945,6 +6599,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -6009,6 +6666,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -6083,6 +6745,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -6161,6 +6828,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -6170,6 +6842,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -6247,6 +6924,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -6299,6 +6981,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -6308,6 +6995,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -6359,6 +7051,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -6368,6 +7065,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -6406,6 +7108,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -6415,6 +7122,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     }
@@ -6457,6 +7169,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -6466,6 +7183,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -6516,6 +7238,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "404": {
@@ -6563,6 +7290,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "404": {
@@ -6609,6 +7341,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -6853,6 +7590,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -6899,6 +7641,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -6948,6 +7695,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -7006,6 +7758,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -7069,6 +7826,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -7128,6 +7890,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -7189,6 +7956,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -7238,6 +8010,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -7490,6 +8267,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -7563,6 +8343,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -7807,6 +8592,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -7865,6 +8655,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -7926,6 +8721,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -7999,6 +8799,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -8024,6 +8829,18 @@
                 "tags": [
                     "QrisPayment"
                 ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -8036,12 +8853,36 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Pengulangan: pembayaran QRIS yang sudah dicatat dengan key ini.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/QrisPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -8053,6 +8894,11 @@
                                     "$ref": "#/components/schemas/ApiError"
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -8063,6 +8909,40 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "Pembayaran QRIS baru dicatat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/QrisPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     }
                 }
             }
@@ -8102,6 +8982,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -8150,6 +9035,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -8159,6 +9049,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -8227,7 +9122,31 @@
                                                         "items": {
                                                             "type": "array",
                                                             "items": {
-                                                                "type": "string"
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "sku": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "stock_on_hand": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "min_stock": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "sku",
+                                                                    "name",
+                                                                    "stock_on_hand",
+                                                                    "min_stock"
+                                                                ]
                                                             }
                                                         }
                                                     },
@@ -8246,16 +9165,114 @@
                                                 },
                                                 "chart_7d": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "date": {
+                                                                "type": "string"
+                                                            },
+                                                            "transactions": {
+                                                                "type": "integer"
+                                                            },
+                                                            "total": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "date",
+                                                            "transactions",
+                                                            "total"
+                                                        ]
+                                                    }
                                                 },
                                                 "chart_30d": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "date": {
+                                                                "type": "string"
+                                                            },
+                                                            "transactions": {
+                                                                "type": "integer"
+                                                            },
+                                                            "total": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "date",
+                                                            "transactions",
+                                                            "total"
+                                                        ]
+                                                    }
                                                 },
                                                 "recent_sales": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "string"
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "number": {
+                                                                "type": "string"
+                                                            },
+                                                            "source": {
+                                                                "$ref": "#/components/schemas/SaleSource"
+                                                            },
+                                                            "status": {
+                                                                "$ref": "#/components/schemas/SaleStatus"
+                                                            },
+                                                            "total": {
+                                                                "type": "integer"
+                                                            },
+                                                            "cashier": {
+                                                                "type": "string"
+                                                            },
+                                                            "member": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "member_number": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "member_number",
+                                                                    "name"
+                                                                ]
+                                                            },
+                                                            "payment_methods": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "$ref": "#/components/schemas/PaymentMethod"
+                                                                }
+                                                            },
+                                                            "completed_at": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "number",
+                                                            "source",
+                                                            "status",
+                                                            "total",
+                                                            "cashier",
+                                                            "member",
+                                                            "payment_methods",
+                                                            "completed_at"
+                                                        ]
                                                     }
                                                 },
                                                 "top_products_30d": {
@@ -8304,6 +9321,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -8313,6 +9335,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -8485,11 +9512,56 @@
                                                 },
                                                 "by_day": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "date": {
+                                                                "type": "string"
+                                                            },
+                                                            "transactions": {
+                                                                "type": "integer"
+                                                            },
+                                                            "total": {
+                                                                "type": "integer"
+                                                            },
+                                                            "gross_profit": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "date",
+                                                            "transactions",
+                                                            "total",
+                                                            "gross_profit"
+                                                        ]
+                                                    }
                                                 },
                                                 "by_payment_method": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "method": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "cash",
+                                                                    "qris",
+                                                                    "wallet"
+                                                                ]
+                                                            },
+                                                            "transactions": {
+                                                                "type": "integer"
+                                                            },
+                                                            "amount": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "method",
+                                                            "transactions",
+                                                            "amount"
+                                                        ]
+                                                    }
                                                 },
                                                 "by_channel": {
                                                     "type": "object",
@@ -8497,7 +9569,35 @@
                                                         "cashiers": {
                                                             "type": "array",
                                                             "items": {
-                                                                "type": "string"
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "cashier": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "name"
+                                                                        ]
+                                                                    },
+                                                                    "transactions": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "total": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "cashier",
+                                                                    "transactions",
+                                                                    "total"
+                                                                ]
                                                             }
                                                         },
                                                         "online": {
@@ -8551,6 +9651,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -8561,6 +9664,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -8655,7 +9763,45 @@
                                     "properties": {
                                         "data": {
                                             "type": "array",
-                                            "items": {}
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "product_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "sku": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "quantity": {
+                                                        "type": "integer"
+                                                    },
+                                                    "transactions": {
+                                                        "type": "integer"
+                                                    },
+                                                    "revenue": {
+                                                        "type": "integer"
+                                                    },
+                                                    "cost": {
+                                                        "type": "integer"
+                                                    },
+                                                    "gross_profit": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "product_id",
+                                                    "sku",
+                                                    "name",
+                                                    "quantity",
+                                                    "transactions",
+                                                    "revenue",
+                                                    "cost",
+                                                    "gross_profit"
+                                                ]
+                                            }
                                         },
                                         "range": {
                                             "type": "object",
@@ -8718,6 +9864,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -8728,6 +9877,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -8845,7 +9999,120 @@
                                     "properties": {
                                         "data": {
                                             "type": "array",
-                                            "items": {}
+                                            "description": "`gross_profit` nol untuk transaksi yang di-void/diretur.",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "number": {
+                                                        "type": "string"
+                                                    },
+                                                    "completed_at": {
+                                                        "type": "string"
+                                                    },
+                                                    "source": {
+                                                        "type": "string"
+                                                    },
+                                                    "status": {
+                                                        "type": "string"
+                                                    },
+                                                    "cashier": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    },
+                                                    "member": {
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "member_number": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "member_number",
+                                                            "name"
+                                                        ]
+                                                    },
+                                                    "order_number": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "subtotal": {
+                                                        "type": "integer"
+                                                    },
+                                                    "discount": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total": {
+                                                        "type": "integer"
+                                                    },
+                                                    "payments": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "cash": {
+                                                                "type": "integer"
+                                                            },
+                                                            "qris": {
+                                                                "type": "integer"
+                                                            },
+                                                            "wallet": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "cash",
+                                                            "qris",
+                                                            "wallet"
+                                                        ]
+                                                    },
+                                                    "cost": {
+                                                        "type": "integer"
+                                                    },
+                                                    "gross_profit": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "number",
+                                                    "completed_at",
+                                                    "source",
+                                                    "status",
+                                                    "cashier",
+                                                    "member",
+                                                    "order_number",
+                                                    "subtotal",
+                                                    "discount",
+                                                    "total",
+                                                    "payments",
+                                                    "cost",
+                                                    "gross_profit"
+                                                ]
+                                            }
                                         },
                                         "range": {
                                             "type": "object",
@@ -8908,6 +10175,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -8918,6 +10188,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -9028,7 +10303,57 @@
                                     "properties": {
                                         "data": {
                                             "type": "array",
-                                            "items": {}
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "sku": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "category": {
+                                                        "type": "string"
+                                                    },
+                                                    "unit": {
+                                                        "type": "string"
+                                                    },
+                                                    "stock_on_hand": {
+                                                        "type": "integer"
+                                                    },
+                                                    "stock_available": {
+                                                        "type": "integer"
+                                                    },
+                                                    "min_stock": {
+                                                        "type": "integer"
+                                                    },
+                                                    "purchase_price": {
+                                                        "type": "integer"
+                                                    },
+                                                    "stock_value": {
+                                                        "type": "integer"
+                                                    },
+                                                    "is_low_stock": {
+                                                        "type": "boolean"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "sku",
+                                                    "name",
+                                                    "category",
+                                                    "unit",
+                                                    "stock_on_hand",
+                                                    "stock_available",
+                                                    "min_stock",
+                                                    "purchase_price",
+                                                    "stock_value",
+                                                    "is_low_stock"
+                                                ]
+                                            }
                                         },
                                         "totals": {
                                             "type": "object",
@@ -9116,6 +10441,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -9126,6 +10454,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -9243,7 +10576,45 @@
                                     "properties": {
                                         "data": {
                                             "type": "array",
-                                            "items": {}
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "member_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "work_unit": {
+                                                        "type": "string"
+                                                    },
+                                                    "status": {
+                                                        "type": "string"
+                                                    },
+                                                    "credit": {
+                                                        "type": "integer"
+                                                    },
+                                                    "debit": {
+                                                        "type": "integer"
+                                                    },
+                                                    "balance": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "member_number",
+                                                    "name",
+                                                    "work_unit",
+                                                    "status",
+                                                    "credit",
+                                                    "debit",
+                                                    "balance"
+                                                ]
+                                            }
                                         },
                                         "range": {
                                             "type": "object",
@@ -9330,6 +10701,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -9340,6 +10714,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -9370,13 +10749,50 @@
                                     "properties": {
                                         "data": {
                                             "type": "array",
-                                            "items": {}
+                                            "description": "`status`: `open`, `draft`, atau `locked`. `total_credited`: total saldo yang sudah dikredit untuk periode ini\n(batch utama + susulan).",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "period": {
+                                                        "type": "string"
+                                                    },
+                                                    "period_name": {
+                                                        "type": "string"
+                                                    },
+                                                    "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "open",
+                                                            "draft",
+                                                            "locked"
+                                                        ]
+                                                    },
+                                                    "total_credited": {
+                                                        "type": "integer"
+                                                    },
+                                                    "confirmed_batches": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "period",
+                                                    "period_name",
+                                                    "status",
+                                                    "total_credited",
+                                                    "confirmed_batches"
+                                                ]
+                                            }
                                         }
                                     },
                                     "required": [
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -9609,6 +11025,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -9667,6 +11086,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -9727,6 +11151,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -9944,6 +11373,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -9994,6 +11428,9 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -10026,6 +11463,16 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
                     }
                 ],
                 "requestBody": {
@@ -10065,6 +11512,22 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -10130,6 +11593,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -10178,6 +11646,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -10428,6 +11901,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -10448,6 +11926,18 @@
                 "tags": [
                     "Sale"
                 ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -10460,12 +11950,36 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Pengulangan: penjualan yang sudah dibuat dengan key ini.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SaleResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -10476,6 +11990,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -10490,6 +12009,40 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "Penjualan baru dibuat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SaleResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     }
                 }
             }
@@ -10545,6 +12098,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -10594,6 +12152,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -10625,6 +12188,16 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
                     }
                 ],
                 "requestBody": {
@@ -10670,6 +12243,22 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -10679,6 +12268,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -10714,6 +12308,16 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
                     }
                 ],
                 "requestBody": {
@@ -10759,6 +12363,22 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "429": {
@@ -10768,6 +12388,11 @@
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiError"
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -10903,6 +12528,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -11109,6 +12739,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -11158,6 +12793,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -11371,6 +13011,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -11405,6 +13050,16 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
                     }
                 ],
                 "requestBody": {
@@ -11419,12 +13074,36 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Pengulangan: setoran simpanan yang sudah dicatat dengan key ini.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SavingsTransactionResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -11439,6 +13118,40 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "Setoran simpanan baru dicatat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SavingsTransactionResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     }
                 }
             }
@@ -11488,6 +13201,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -11573,6 +13291,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -11778,6 +13501,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -11836,6 +13564,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -11897,6 +13630,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -12124,6 +13862,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -12179,6 +13922,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -12227,6 +13975,9 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -12276,6 +14027,9 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -12349,6 +14103,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -12383,6 +14142,16 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
                     }
                 ],
                 "requestBody": {
@@ -12423,6 +14192,22 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -12488,6 +14273,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -12687,6 +14477,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -12743,6 +14538,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -12803,6 +14603,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -13012,6 +14817,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -13084,6 +14894,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -13148,6 +14963,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -13208,6 +15028,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -13416,6 +15241,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -13461,6 +15291,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -13521,6 +15356,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -13732,6 +15572,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -13777,6 +15622,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -13837,6 +15687,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -14063,6 +15918,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -14122,6 +15982,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -14170,6 +16035,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -14229,6 +16099,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -14281,6 +16156,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -14330,6 +16210,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -14393,6 +16278,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -14435,13 +16325,77 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "object"
+                                            "type": "object",
+                                            "description": "`day_totals`: total mutasi per tipe transaksi saldo pada `date` (zona waktu toko).",
+                                            "properties": {
+                                                "wallet_count": {
+                                                    "type": "integer"
+                                                },
+                                                "total_balance": {
+                                                    "type": "integer"
+                                                },
+                                                "total_ledger": {
+                                                    "type": "integer"
+                                                },
+                                                "difference": {
+                                                    "type": "integer"
+                                                },
+                                                "mismatched_wallets": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "wallet_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "member_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "balance": {
+                                                                "type": "integer"
+                                                            },
+                                                            "ledger_total": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "wallet_id",
+                                                            "member_id",
+                                                            "balance",
+                                                            "ledger_total"
+                                                        ]
+                                                    }
+                                                },
+                                                "date": {
+                                                    "type": "string"
+                                                },
+                                                "day_totals": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "integer"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "wallet_count",
+                                                "total_balance",
+                                                "total_ledger",
+                                                "difference",
+                                                "mismatched_wallets",
+                                                "date",
+                                                "day_totals"
+                                            ]
                                         }
                                     },
                                     "required": [
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -14491,6 +16445,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -14742,6 +16701,9 @@
                                         "chunked"
                                     ]
                                 }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -14777,6 +16739,16 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
                     }
                 ],
                 "requestBody": {
@@ -14791,12 +16763,36 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Pengulangan: mutasi saldo yang sudah dicatat dengan key ini.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/WalletTransactionResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -14811,6 +16807,40 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "Mutasi saldo baru dicatat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/WalletTransactionResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     }
                 }
             }
@@ -14850,6 +16880,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -15058,6 +17093,11 @@
                                     ]
                                 }
                             }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
                         }
                     },
                     "403": {
@@ -15103,6 +17143,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -15163,6 +17208,11 @@
                                         "data"
                                     ]
                                 }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
                     },
@@ -15660,7 +17710,10 @@
                         "description": "Masih ada, tetapi sudah di bawah atau sama dengan batas stok minimum produk."
                     },
                     "photo_url": {
-                        "type": "null"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -15964,6 +18017,16 @@
                 ],
                 "title": "DeductionIssue"
             },
+            "DeductionOutcome": {
+                "type": "string",
+                "description": "Hasil potong gaji satu angsuran di daftar potongan.\n| |\n|---|\n| `paid` <br/>  |\n| `failed` <br/> Tidak terpotong; angsuran menjadi tunggakan. |\n| `skipped` <br/> Sudah dibayar dengan cara lain sejak daftar potongan dibuat. |",
+                "enum": [
+                    "paid",
+                    "failed",
+                    "skipped"
+                ],
+                "title": "DeductionOutcome"
+            },
             "DeductionResult": {
                 "type": "string",
                 "description": "Hasil potong gaji satu anggota setelah dicocokkan dengan realisasi bagian keuangan.\n| |\n|---|\n| `full` <br/> Simpanan wajib dan semua angsuran terpotong. |\n| `partial` <br/> Simpanan wajib terpotong; sebagian angsuran tidak. |\n| `failed` <br/> Terpotong 0. |\n| `missing` <br/> Anggota tidak tercantum di berkas realisasi. |\n| `mismatch` <br/> Nominal kurang dari simpanan wajib atau lebih dari tagihan; tidak dicatat sampai diklarifikasi. |",
@@ -16062,8 +18125,53 @@
                     },
                     "items": {
                         "type": "array",
-                        "description": "Harga ditampilkan dari data produk saat ini; hitung total lewat `POST /sales/preview`.",
-                        "items": {}
+                        "description": "Harga ditampilkan dari data produk saat ini; hitung total lewat `POST /sales/preview`.\n`product` null bila produk sudah dihapus.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "product": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "sku": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "selling_price": {
+                                            "type": "integer"
+                                        },
+                                        "stock_on_hand": {
+                                            "type": "integer"
+                                        },
+                                        "is_active": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "required": [
+                                        "sku",
+                                        "name",
+                                        "selling_price",
+                                        "stock_on_hand",
+                                        "is_active"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "quantity",
+                                "product"
+                            ]
+                        }
                     },
                     "discount": {
                         "type": [
@@ -16491,8 +18599,72 @@
                     },
                     "installments": {
                         "type": "array",
+                        "description": "Jadwal angsuran. `period` = periode potong gaji (YYYY-MM); `is_overdue` = belum dibayar dan periodenya sudah\nlewat atau sudah diposting; `paid_via` = cara bayar (`payroll` potong gaji, `cash`, `payoff` pelunasan\ndipercepat, `migration`), null bila belum dibayar; `deduction_failure` = alasan gagal potong gaji dari\nrealisasi bagian keuangan.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "number": {
+                                    "type": "integer"
+                                },
+                                "period": {
+                                    "type": "string"
+                                },
+                                "principal": {
+                                    "type": "integer"
+                                },
+                                "interest": {
+                                    "type": "integer"
+                                },
+                                "amount": {
+                                    "type": "integer"
+                                },
+                                "paid_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "loan_payment_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "is_overdue": {
+                                    "type": "boolean"
+                                },
+                                "paid_via": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "enum": [
+                                        "payroll",
+                                        "cash",
+                                        "payoff",
+                                        "migration",
+                                        null
+                                    ]
+                                },
+                                "deduction_failure": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "number",
+                                "period",
+                                "principal",
+                                "interest",
+                                "amount",
+                                "paid_at",
+                                "loan_payment_id",
+                                "is_overdue",
+                                "paid_via",
+                                "deduction_failure"
+                            ]
                         }
                     },
                     "payments": {
@@ -16566,13 +18738,13 @@
                 "type": "object",
                 "properties": {
                     "id": {
-                        "type": "string"
+                        "type": "integer"
                     },
                     "name": {
                         "type": "string"
                     },
                     "is_active": {
-                        "type": "string"
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -16696,10 +18868,40 @@
                 "properties": {
                     "items": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "unit_name": {
+                                    "type": "string"
+                                },
+                                "unit_price": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "total": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "name",
+                                "unit_name",
+                                "unit_price",
+                                "quantity",
+                                "total"
+                            ]
+                        }
                     },
                     "total": {
-                        "type": "string"
+                        "type": "integer"
                     }
                 },
                 "required": [
@@ -17171,11 +19373,12 @@
                         "type": "string"
                     },
                     "wallet_amount": {
+                        "type": "integer",
                         "description": "Saldo yang akan dipakai = min(saldo, nominal tagihan)."
                     },
                     "remaining_amount": {
-                        "description": "Sisa yang dibayar di kasir dengan tunai/QRIS.",
-                        "type": "number"
+                        "type": "integer",
+                        "description": "Sisa yang dibayar di kasir dengan tunai/QRIS."
                     },
                     "can_authorize": {
                         "type": "boolean"
@@ -17349,7 +19552,10 @@
                         "description": "Stok minimum > 0 dan stok \u2264 stok minimum."
                     },
                     "photo_url": {
-                        "type": "null"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "is_active": {
                         "type": "boolean"
@@ -17461,7 +19667,27 @@
                     "items": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "product": {
+                                    "$ref": "#/components/schemas/ProductSummaryResource"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "unit_cost": {
+                                    "type": "integer"
+                                },
+                                "subtotal": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "product",
+                                "quantity",
+                                "unit_cost",
+                                "subtotal"
+                            ]
                         }
                     },
                     "created_by": {
@@ -17842,7 +20068,42 @@
                 "properties": {
                     "items": {
                         "type": "array",
-                        "items": {}
+                        "description": "Baris keranjang; `stock_sufficient` false bila stok saat ini kurang dari jumlah (penjualan akan ditolak `STOCK_INSUFFICIENT`).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product": {
+                                    "$ref": "#/components/schemas/ProductSummaryResource"
+                                },
+                                "unit_price": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "subtotal": {
+                                    "type": "integer"
+                                },
+                                "discount_amount": {
+                                    "type": "integer"
+                                },
+                                "total": {
+                                    "type": "integer"
+                                },
+                                "stock_sufficient": {
+                                    "type": "boolean"
+                                }
+                            },
+                            "required": [
+                                "product",
+                                "unit_price",
+                                "quantity",
+                                "subtotal",
+                                "discount_amount",
+                                "total",
+                                "stock_sufficient"
+                            ]
+                        }
                     },
                     "subtotal": {
                         "type": "integer"
@@ -17959,7 +20220,39 @@
                     "items": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "unit_name": {
+                                    "type": "string"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "unit_price": {
+                                    "type": "integer"
+                                },
+                                "subtotal": {
+                                    "type": "integer"
+                                },
+                                "discount_amount": {
+                                    "type": "integer"
+                                },
+                                "total": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "unit_name",
+                                "quantity",
+                                "unit_price",
+                                "subtotal",
+                                "discount_amount",
+                                "total"
+                            ]
                         }
                     },
                     "subtotal": {
@@ -17974,7 +20267,19 @@
                     "payments": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "method": {
+                                    "$ref": "#/components/schemas/PaymentMethod"
+                                },
+                                "amount": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "method",
+                                "amount"
+                            ]
                         }
                     },
                     "cash_received": {
@@ -17990,6 +20295,10 @@
                         ]
                     },
                     "wallet_balance_after": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
                         "description": "Sisa saldo anggota setelah transaksi (bila bayar dengan saldo)."
                     }
                 },
@@ -18129,13 +20438,100 @@
                     "items": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "sku": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "unit_name": {
+                                    "type": "string"
+                                },
+                                "unit_price": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "subtotal": {
+                                    "type": "integer"
+                                },
+                                "discount_amount": {
+                                    "type": "integer"
+                                },
+                                "total": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "product_id",
+                                "sku",
+                                "name",
+                                "unit_name",
+                                "unit_price",
+                                "quantity",
+                                "subtotal",
+                                "discount_amount",
+                                "total"
+                            ]
                         }
                     },
                     "payments": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "method": {
+                                    "$ref": "#/components/schemas/PaymentMethod"
+                                },
+                                "amount": {
+                                    "type": "integer"
+                                },
+                                "cash_received": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "change_amount": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "pay_token_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "pos_bill_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "qris_payment_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "method",
+                                "amount",
+                                "cash_received",
+                                "change_amount",
+                                "pay_token_id",
+                                "pos_bill_id",
+                                "qris_payment_id"
+                            ]
                         }
                     },
                     "reversal": {
@@ -18499,8 +20895,58 @@
                     },
                     "installments": {
                         "type": "array",
+                        "description": "Angsuran yang ikut dipotong. `outcome`: `paid`, `failed` (menjadi tunggakan), `skipped` (sudah dibayar dengan\ncara lain), atau null sebelum rekonsiliasi.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "loan_id": {
+                                    "type": "integer"
+                                },
+                                "loan_number": {
+                                    "type": "string"
+                                },
+                                "installment_number": {
+                                    "type": "integer"
+                                },
+                                "period": {
+                                    "type": "string"
+                                },
+                                "amount": {
+                                    "type": "integer"
+                                },
+                                "outcome": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/DeductionOutcome"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                },
+                                "failure_reason": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "loan_payment_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "loan_id",
+                                "loan_number",
+                                "installment_number",
+                                "period",
+                                "amount",
+                                "outcome",
+                                "failure_reason",
+                                "loan_payment_id"
+                            ]
                         }
                     }
                 },
@@ -20118,6 +22564,11 @@
                             "$ref": "#/components/schemas/ApiError"
                         }
                     }
+                },
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    }
                 }
             },
             "AuthenticationException": {
@@ -20127,6 +22578,11 @@
                         "schema": {
                             "$ref": "#/components/schemas/ApiError"
                         }
+                    }
+                },
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
                     }
                 }
             },
@@ -20138,6 +22594,11 @@
                             "$ref": "#/components/schemas/ApiError"
                         }
                     }
+                },
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    }
                 }
             },
             "ModelNotFoundException": {
@@ -20148,6 +22609,20 @@
                             "$ref": "#/components/schemas/ApiError"
                         }
                     }
+                },
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    }
+                }
+            }
+        },
+        "headers": {
+            "X-Request-Id": {
+                "description": "ID permintaan untuk menelusuri log; sama dengan header permintaan `X-Request-Id` bila formatnya valid, selain itu dibuat server. Sertakan saat melaporkan masalah.",
+                "required": true,
+                "schema": {
+                    "type": "string"
                 }
             }
         }
