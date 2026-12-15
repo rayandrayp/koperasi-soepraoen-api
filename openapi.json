@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.12.1",
+        "version": "0.13.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -3026,6 +3026,15 @@
                         }
                     },
                     {
+                        "name": "decided_from",
+                        "in": "query",
+                        "description": "Hanya pinjaman yang disetujui/ditolak sejak tanggal ini (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
                         "name": "q",
                         "in": "query",
                         "description": "Cari nomor pinjaman, nama, atau nomor anggota.",
@@ -3058,11 +3067,15 @@
                             "type": "string",
                             "enum": [
                                 "submitted_at",
+                                "decided_at",
                                 "amount",
                                 "number",
+                                "overdue_amount",
                                 "-submitted_at",
+                                "-decided_at",
                                 "-amount",
-                                "-number"
+                                "-number",
+                                "-overdue_amount"
                             ]
                         }
                     }
@@ -5367,6 +5380,15 @@
                         }
                     },
                     {
+                        "name": "decided_from",
+                        "in": "query",
+                        "description": "Hanya pinjaman yang disetujui/ditolak sejak tanggal ini (Y-m-d, zona waktu toko).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
                         "name": "q",
                         "in": "query",
                         "description": "Cari nomor pinjaman, nama, atau nomor anggota.",
@@ -5399,11 +5421,15 @@
                             "type": "string",
                             "enum": [
                                 "submitted_at",
+                                "decided_at",
                                 "amount",
                                 "number",
+                                "overdue_amount",
                                 "-submitted_at",
+                                "-decided_at",
                                 "-amount",
-                                "-number"
+                                "-number",
+                                "-overdue_amount"
                             ]
                         }
                     }
@@ -18493,6 +18519,13 @@
                     "paid_count": {
                         "type": "integer"
                     },
+                    "first_installment_period": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Periode potong gaji angsuran ke-1 (YYYY-MM). Untuk pengajuan `submitted`: periode yang dipakai bila disetujui\nsekarang (bulan berikutnya bila daftar potongan bulan berjalan sudah dibuat). Null untuk pinjaman ditolak."
+                    },
                     "next_installment": {
                         "type": [
                             "object",
@@ -18691,6 +18724,7 @@
                     "remaining_principal",
                     "remaining_total",
                     "paid_count",
+                    "first_installment_period",
                     "next_installment",
                     "overdue_count",
                     "overdue_amount",
@@ -19382,6 +19416,39 @@
                     },
                     "can_authorize": {
                         "type": "boolean"
+                    },
+                    "completed": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Hasil pembayaran setelah kasir menyelesaikan penjualan (`completed`); null sebelumnya.",
+                        "properties": {
+                            "sale_number": {
+                                "type": "string",
+                                "description": "Nomor struk."
+                            },
+                            "sale_total": {
+                                "type": "integer"
+                            },
+                            "wallet_amount": {
+                                "type": "integer",
+                                "description": "Saldo yang terpakai."
+                            },
+                            "balance_after": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Sisa saldo setelah pembayaran."
+                            }
+                        },
+                        "required": [
+                            "sale_number",
+                            "sale_total",
+                            "wallet_amount",
+                            "balance_after"
+                        ]
                     }
                 },
                 "required": [
@@ -19393,7 +19460,8 @@
                     "expires_at",
                     "wallet_amount",
                     "remaining_amount",
-                    "can_authorize"
+                    "can_authorize",
+                    "completed"
                 ],
                 "title": "PosBillScanResource"
             },
@@ -21167,6 +21235,20 @@
                         "description": "`opening_balance` (migrasi), `deposit` (setoran), atau `reversal` (koreksi mutasi yang salah).",
                         "$ref": "#/components/schemas/SavingsTransactionType"
                     },
+                    "number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Nomor bukti setoran sukarela tunai, mis. `SKR-20261215-0001`; null untuk mutasi lain."
+                    },
+                    "period": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Periode potong gaji (YYYY-MM) untuk simpanan wajib hasil posting potong gaji; null untuk mutasi lain."
+                    },
                     "amount": {
                         "type": "integer",
                         "description": "Positif = setoran, negatif = koreksi (rupiah)."
@@ -21200,6 +21282,8 @@
                     "id",
                     "kind",
                     "type",
+                    "number",
+                    "period",
                     "amount",
                     "balance_after",
                     "description",

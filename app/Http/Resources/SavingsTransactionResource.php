@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\SavingsLoanPosting;
 use App\Models\SavingsTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -22,6 +23,14 @@ class SavingsTransactionResource extends JsonResource
             'kind' => $this->kind,
             /** `opening_balance` (migrasi), `deposit` (setoran), atau `reversal` (koreksi mutasi yang salah). */
             'type' => $this->type,
+            /** Nomor bukti setoran sukarela tunai, mis. `SKR-20261215-0001`; null untuk mutasi lain. */
+            'number' => $this->number,
+            /**
+             * Periode potong gaji (YYYY-MM) untuk simpanan wajib hasil posting potong gaji; null untuk mutasi lain.
+             *
+             * @var string|null
+             */
+            'period' => $this->reference_type === 'savings_loan_posting' && $this->reference instanceof SavingsLoanPosting ? $this->reference->period : null,
             /** Positif = setoran, negatif = koreksi (rupiah). */
             'amount' => $this->amount,
             /** Saldo jenis simpanan ini setelah mutasi. */

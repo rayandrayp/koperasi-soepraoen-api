@@ -204,6 +204,33 @@ it('angsuran tunai melunasi pinjaman satu per satu sampai lunas', function () {
     applyLoan(1000000, 6)->assertCreated();
 });
 
+it('memfilter pinjaman menurut tanggal keputusan dan mengurutkan menurut tunggakan', function () {
+    $big = approvedLoan($this->member, 5000000, 12);
+    $small = approvedLoan(memberWithSavings(1000000), 1200000, 12);
+    payInstallment($small)->assertCreated();
+    payInstallment($small)->assertCreated();
+
+    // Januari 2027: pengajuan anggota ketiga ditolak.
+    $this->travelTo('2027-01-20 03:00:00');
+    $this->actingAs(memberWithSavings(1000000)->user);
+    $rejected = applyLoan(1000000, 6)->assertCreated()->json('data.id');
+    $this->actingAs($this->admin);
+    $this->postJson("/api/v1/loans/{$rejected}/reject", ['reason' => 'Dana belum tersedia'])->assertOk();
+
+    $this->getJson('/api/v1/loans?decided_from=2027-01-01')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $rejected);
+    $this->getJson('/api/v1/loans?decided_from=2026-12-11&sort=-decided_at')->assertJsonCount(3, 'data')
+        ->assertJsonPath('data.0.id', $rejected)->assertJsonPath('data.2.id', $big->id);
+    $this->getJson('/api/v1/loans?decided_from=11-12-2026')->assertUnprocessable()->assertJsonValidationErrors(['decided_from']);
+
+    // Maret 2027: pinjaman besar menunggak Desember–Februari, pinjaman kecil hanya Februari.
+    $this->travelTo('2027-03-05 03:00:00');
+    $this->getJson('/api/v1/loans?status=active&sort=-overdue_amount')
+        ->assertJsonPath('data.0.id', $big->id)->assertJsonPath('data.0.overdue_count', 3)
+        ->assertJsonPath('data.1.id', $small->id)->assertJsonPath('data.1.overdue_count', 1);
+    $this->getJson('/api/v1/loans?status=active&sort=overdue_amount')
+        ->assertJsonPath('data.0.id', $small->id)->assertJsonPath('data.1.id', $big->id);
+});
+
 it('menandai tunggakan dan menghitung pelunasan dipercepat', function () {
     $loan = approvedLoan($this->member, 5000000, 12);
     payInstallment($loan)->assertCreated();

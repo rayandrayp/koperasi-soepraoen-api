@@ -20,9 +20,13 @@ use Illuminate\Support\Facades\DB;
  */
 class SavingsService
 {
+    /** Nomor bukti setoran sukarela: `SKR-YYYYMMDD-NNNN` (urutan harian, zona waktu toko). */
+    public const DEPOSIT_NUMBER_PREFIX = 'SKR';
+
     public function __construct(
         private readonly SavingsLedger $ledger,
         private readonly AuditLogger $audit,
+        private readonly NumberSequence $numbers,
     ) {}
 
     /**
@@ -61,7 +65,9 @@ class SavingsService
             return [$existing, true];
         }
 
-        return DB::transaction(function () use ($member, $account, $amount, $description, $admin, $idempotencyKey) {
+        $sequence = $this->numbers->daily(self::DEPOSIT_NUMBER_PREFIX);
+
+        return DB::transaction(function () use ($member, $account, $amount, $description, $admin, $idempotencyKey, $sequence) {
             SavingsAccount::query()->whereKey($account->id)->lockForUpdate()->firstOrFail();
 
             $existing = $this->findDeposit($account, $amount, $description, $admin, $idempotencyKey);
@@ -69,13 +75,22 @@ class SavingsService
                 return [$existing, true];
             }
 
-            $transaction = $this->ledger->record($account, SavingKind::Sukarela, SavingsTransactionType::Deposit, $amount, null, $description, $idempotencyKey);
+            $transaction = $this->ledger->record(
+                $account,
+                SavingKind::Sukarela,
+                SavingsTransactionType::Deposit,
+                $amount,
+                description: $description,
+                idempotencyKey: $idempotencyKey,
+                number: $this->numbers->nextDaily($sequence),
+            );
 
             $this->audit->record('savings.deposited', $member, null, [
                 'kind' => SavingKind::Sukarela->value,
                 'amount' => $amount,
                 'balance' => $transaction->balance_after,
                 'savings_transaction_id' => $transaction->id,
+                'number' => $transaction->number,
             ]);
 
             return [$transaction, false];

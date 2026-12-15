@@ -18,6 +18,7 @@ use LogicException;
  * @property int $savings_account_id
  * @property SavingKind $kind
  * @property SavingsTransactionType $type
+ * @property string|null $number nomor bukti setoran sukarela tunai
  * @property int $amount
  * @property int $balance_after
  * @property string|null $reference_type

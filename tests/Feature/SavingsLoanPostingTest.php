@@ -177,7 +177,11 @@ it('mencocokkan realisasi per anggota dan memposting sekali per periode', functi
     $transaction = SavingsTransaction::query()->where('kind', 'wajib')->firstOrFail();
     expect($transaction->type->value)->toBe('deposit')
         ->and($transaction->description)->toBe('Simpanan wajib Desember 2026 (potong gaji)')
-        ->and($transaction->reference_type)->toBe('savings_loan_posting');
+        ->and($transaction->reference_type)->toBe('savings_loan_posting')
+        ->and($transaction->number)->toBeNull();
+    $this->getJson("/api/v1/members/{$a->id}/savings/transactions?kind=wajib")
+        ->assertJsonPath('data.0.period', '2026-12')
+        ->assertJsonPath('data.0.number', null);
 
     // Angsuran A lunas lewat potong gaji; angsuran B dan E gagal potong dan langsung menjadi tunggakan.
     expect($loanA->refresh()->principal_paid)->toBe(100000)->and($loanA->interest_paid)->toBe(12000);
@@ -251,6 +255,28 @@ it('menjadwalkan pinjaman baru setelah periode yang daftar potongannya sudah dib
     $this->postJson("/api/v1/savings-loan-postings/{$second}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
     $this->postJson("/api/v1/savings-loan-postings/{$second}/cancel")->assertConflict()->assertJsonPath('code', 'IMPORT_CANCELLED');
     $this->getJson('/api/v1/savings-loan-postings')->assertOk()->assertJsonCount(2, 'data');
+});
+
+it('menampilkan periode angsuran pertama sebelum dan sesudah pinjaman disetujui', function () {
+    $member = memberWithSavings(1000000);
+    $other = memberWithSavings(1000000);
+    $this->actingAs($this->admin);
+    $service = app(LoanService::class);
+    [$submitted] = $service->apply($member, 1200000, 12, 'Uji periode', (string) Str::uuid());
+    [$rejected] = $service->apply($other, 1200000, 12, 'Uji periode', (string) Str::uuid());
+    $this->postJson("/api/v1/loans/{$rejected->id}/reject", ['reason' => 'Simpanan belum cukup'])->assertOk();
+
+    $this->getJson("/api/v1/loans/{$submitted->id}")->assertJsonPath('data.first_installment_period', '2026-12');
+    $this->getJson("/api/v1/loans/{$rejected->id}")->assertJsonPath('data.first_installment_period', null);
+
+    // Daftar potongan bulan berjalan sudah dibuat: pengajuan yang disetujui sekarang mulai bulan berikutnya.
+    createPosting()->assertCreated();
+    $this->getJson('/api/v1/loans?status=submitted')->assertJsonPath('data.0.first_installment_period', '2027-01');
+
+    $this->postJson("/api/v1/loans/{$submitted->id}/approve", ['disbursement_method' => 'transfer'])
+        ->assertOk()
+        ->assertJsonPath('data.first_installment_period', '2027-01')
+        ->assertJsonPath('data.installments.0.period', '2027-01');
 });
 
 it('menolak posting bila angsuran sudah dibayar tunai sejak realisasi diunggah', function () {

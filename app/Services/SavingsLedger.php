@@ -31,6 +31,7 @@ class SavingsLedger
         ?string $description = null,
         ?string $idempotencyKey = null,
         ?SavingsTransaction $reversed = null,
+        ?string $number = null,
     ): SavingsTransaction {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Mutasi simpanan harus di dalam transaksi database.');
@@ -57,6 +58,7 @@ class SavingsLedger
             'savings_account_id' => $locked->id,
             'kind' => $kind,
             'type' => $type,
+            'number' => $number,
             'amount' => $amount,
             'balance_after' => $balanceAfter,
             'reference_type' => $reference?->getMorphClass(),

@@ -253,9 +253,9 @@ Semua di bawah prefix `/api/v1`. Rincian bentuk data di `openapi.json`. Endpoint
 | GET | `/savings-loans/summary` | Ringkasan |
 | GET | `/savings` | Daftar simpanan per anggota |
 | GET | `/members/{member}/savings`, `.../savings/transactions` | Simpanan satu anggota |
-| POST | `/members/{member}/savings/sukarela` | Setoran sukarela (`Idempotency-Key`) |
+| POST | `/members/{member}/savings/sukarela` | Setoran sukarela (`Idempotency-Key`); mendapat nomor bukti `SKR-YYYYMMDD-NNNN` |
 | POST | `/savings-transactions/{id}/reverse` | Koreksi salah catat |
-| GET | `/loans`, `/loans/{loan}` | Daftar dan detail pinjaman |
+| GET | `/loans`, `/loans/{loan}` | Daftar dan detail pinjaman; filter `status`, `overdue`, `decided_from`, urutan `-overdue_amount` (tunggakan terbanyak) |
 | POST | `/loans/{loan}/approve`, `/loans/{loan}/reject` | Setujui (catat pencairan) / tolak |
 | POST | `/loans/{loan}/installments/pay` | Angsuran tunai (`Idempotency-Key`) |
 | GET | `/loans/{loan}/payoff-quote` | Rincian pelunasan dipercepat |

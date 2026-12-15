@@ -188,6 +188,7 @@ class SavingsController extends Controller
     public static function transactionQuery(SavingsAccount $account, ListSavingsTransactionsRequest $request): Builder
     {
         $query = SavingsTransaction::query()
+            ->with('reference')
             ->where('savings_account_id', $account->id)
             ->when($request->filled('kind'), fn ($q) => $q->where('kind', SavingKind::from($request->string('kind')->value())))
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')->value()));
