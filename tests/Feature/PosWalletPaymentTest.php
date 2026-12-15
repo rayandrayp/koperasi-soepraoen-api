@@ -195,7 +195,8 @@ it('membayar dengan QR tagihan yang disetujui anggota dengan PIN', function () {
 
     $this->postJson("/api/v1/me/pos-bills/{$bill['code']}/authorize", ['pin' => '135790'])
         ->assertOk()
-        ->assertJsonPath('data.status', 'authorized');
+        ->assertJsonPath('data.status', 'authorized')
+        ->assertJsonPath('data.completed', null);
     expect($this->member->wallet->fresh()?->balance)->toBe(50000);
 
     $this->actingAs($this->kasir);
@@ -214,6 +215,18 @@ it('membayar dengan QR tagihan yang disetujui anggota dengan PIN', function () {
         ->assertJsonPath('data.status', 'completed')
         ->assertJsonPath('data.sale_number', $sale['number']);
     expect($this->member->wallet->fresh()?->balance)->toBe(0);
+
+    $this->actingAs($this->member->user)->getJson("/api/v1/me/pos-bills/{$bill['code']}")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'completed')
+        ->assertJsonPath('data.completed', [
+            'sale_number' => $sale['number'],
+            'sale_total' => 64000,
+            'wallet_amount' => 50000,
+            'balance_after' => 0,
+        ]);
+    $other = memberWithBalance(1000);
+    $this->actingAs($other->user)->getJson("/api/v1/me/pos-bills/{$bill['code']}")->assertNotFound();
 
     $this->actingAs($this->member->user)->postJson("/api/v1/me/pos-bills/{$bill['code']}/authorize", ['pin' => '135790'])
         ->assertConflict()->assertJsonPath('code', 'POS_BILL_CLOSED');

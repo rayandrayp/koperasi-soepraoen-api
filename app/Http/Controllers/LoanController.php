@@ -16,6 +16,7 @@ use App\Http\Requests\SavingsLoan\RejectLoanRequest;
 use App\Http\Resources\LoanPaymentResource;
 use App\Http\Resources\LoanResource;
 use App\Http\Support\ListQuery;
+use App\Http\Support\LocalDate;
 use App\Models\Loan;
 use App\Models\User;
 use App\Services\LoanCalculator;
@@ -24,6 +25,7 @@ use App\Services\SavingsLoanPeriods;
 use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -44,13 +46,19 @@ class LoanController extends Controller
         Gate::authorize('viewAny', Loan::class);
 
         $search = $request->string('q')->trim()->value();
+        $cutoff = SavingsLoanPeriods::overdueCutoff();
         $query = Loan::query()
             ->with(['member', 'installments', 'decider'])
             ->when($request->statuses() !== [], fn ($q) => $q->whereIn('status', $request->statuses()))
             ->when($request->filled('member_id'), fn ($q) => $q->where('member_id', $request->integer('member_id')))
+            ->when($request->filled('decided_from'), fn ($q) => $q->where('decided_at', '>=', LocalDate::startOfDayUtc($request->string('decided_from')->value())))
             ->when($request->has('overdue'), fn ($q) => $request->boolean('overdue')
-                ? $q->where('status', LoanStatus::Active)->whereHas('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', SavingsLoanPeriods::overdueCutoff()))
-                : $q->whereDoesntHave('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', SavingsLoanPeriods::overdueCutoff())))
+                ? $q->where('status', LoanStatus::Active)->whereHas('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', $cutoff))
+                : $q->whereDoesntHave('installments', fn ($q) => $q->whereNull('paid_at')->where('period', '<', $cutoff)))
+            ->when(ltrim($request->string('sort')->value(), '-') === 'overdue_amount', fn ($q) => $q->withSum(
+                ['installments as overdue_amount' => fn ($q) => $q->whereNull('paid_at')->where('period', '<', $cutoff)],
+                DB::raw('principal + interest'),
+            ))
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('number', 'like', mb_strtoupper($search).'%')
                 ->orWhereHas('member', fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('member_number', 'like', mb_strtoupper($search).'%'))));

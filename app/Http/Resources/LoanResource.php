@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\LoanPaymentType;
+use App\Enums\LoanStatus;
 use App\Models\Loan;
 use App\Models\LoanInstallment;
 use App\Services\SavingsLoanPeriods;
@@ -58,6 +59,15 @@ class LoanResource extends JsonResource
             /** Total angsuran (pokok + bunga) yang belum dibayar menurut jadwal. */
             'remaining_total' => $unpaid->sum(fn (LoanInstallment $installment) => $installment->total()),
             'paid_count' => $installments->count() - $unpaid->count(),
+            /**
+             * Periode potong gaji angsuran ke-1 (YYYY-MM). Untuk pengajuan `submitted`: periode yang dipakai bila disetujui
+             * sekarang (bulan berikutnya bila daftar potongan bulan berjalan sudah dibuat). Null untuk pinjaman ditolak.
+             */
+            'first_installment_period' => match (true) {
+                $this->status === LoanStatus::Submitted => $this->projectedFirstPeriod($request),
+                $this->status === LoanStatus::Rejected => null,
+                default => $first?->period,
+            },
             'next_installment' => $next === null ? null : [
                 'number' => $next->number,
                 'period' => $next->period,
@@ -108,5 +118,19 @@ class LoanResource extends JsonResource
             ])->all()),
             'payments' => LoanPaymentResource::collection($this->whenLoaded('payments')),
         ];
+    }
+
+    /**
+     * Dihitung sekali per permintaan, karena daftar pinjaman bisa memuat banyak pengajuan.
+     */
+    private function projectedFirstPeriod(Request $request): string
+    {
+        $period = $request->attributes->get('loans.first_installment_period');
+        if (! is_string($period)) {
+            $period = SavingsLoanPeriods::firstInstallment();
+            $request->attributes->set('loans.first_installment_period', $period);
+        }
+
+        return $period;
     }
 }

@@ -71,17 +71,26 @@ it('admin menyetor simpanan sukarela secara idempoten dan tercatat di audit', fu
         ->assertJsonPath('data.kind', 'sukarela')
         ->assertJsonPath('data.amount', 250000)
         ->assertJsonPath('data.balance_after', 250000)
-        ->assertJsonPath('data.description', 'Setoran tunai di kantor koperasi');
+        ->assertJsonPath('data.description', 'Setoran tunai di kantor koperasi')
+        ->assertJsonPath('data.number', 'SKR-20261211-0001')
+        ->assertJsonPath('data.period', null);
 
-    deposit($member, 250000, 'setor-00001')->assertOk()->assertHeader('Idempotent-Replayed', 'true');
+    deposit($member, 250000, 'setor-00001')->assertOk()->assertHeader('Idempotent-Replayed', 'true')
+        ->assertJsonPath('data.number', 'SKR-20261211-0001');
+    deposit($member, 10000, 'setor-00003')->assertCreated()->assertJsonPath('data.number', 'SKR-20261211-0002');
+    $this->travelTo('2026-12-11 18:00:00'); // 12 Desember 01.00 WIB: urutan baru
+    deposit($member, 10000, 'setor-00004')->assertCreated()->assertJsonPath('data.number', 'SKR-20261212-0001');
+    $this->getJson("/api/v1/members/{$member->id}/savings/transactions")
+        ->assertJsonPath('data.0.number', 'SKR-20261212-0001')
+        ->assertJsonPath('data.2.number', 'SKR-20261211-0001');
     deposit($member, 300000, 'setor-00001')->assertUnprocessable()->assertJsonPath('code', 'IDEMPOTENCY_KEY_REUSED');
     deposit($member, 0, 'setor-00002')->assertUnprocessable()->assertJsonValidationErrors(['amount']);
     $this->flushHeaders();
     $this->postJson("/api/v1/members/{$member->id}/savings/sukarela", ['amount' => 1000])
         ->assertUnprocessable()->assertJsonValidationErrors(['Idempotency-Key']);
 
-    expect($member->savingsAccount->refresh()->balance_sukarela)->toBe(250000)
-        ->and(AuditLog::query()->where('action', 'savings.deposited')->count())->toBe(1);
+    expect($member->savingsAccount->refresh()->balance_sukarela)->toBe(270000)
+        ->and(AuditLog::query()->where('action', 'savings.deposited')->count())->toBe(3);
 
     $this->artisan('savings-loan:check')->assertSuccessful();
 });

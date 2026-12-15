@@ -4,6 +4,7 @@ use App\Enums\DisbursementMethod;
 use App\Enums\Role;
 use App\Models\Loan;
 use App\Models\LoanPayment;
+use App\Models\SavingsTransaction;
 use App\Services\LoanService;
 use Illuminate\Process\Pool;
 use Illuminate\Support\Facades\Process;
@@ -67,4 +68,20 @@ it('pembayaran angsuran bersamaan tidak melebihi pokok pinjaman', function () {
         ->and($loan->status->value)->toBe('paid_off');
 
     $this->artisan('savings-loan:check')->assertSuccessful();
+});
+
+it('setoran sukarela bersamaan mendapat nomor bukti yang berbeda dan berurutan', function () {
+    $admin = userWithRole(Role::Admin);
+    $members = [memberWithSavings(0), memberWithSavings(0)];
+
+    $outputs = runLoanProcesses(array_map(
+        fn (int $i) => ['deposit', (string) $members[$i % 2]->id, (string) $admin->id, "setoran-{$i}"],
+        range(1, 6),
+    ));
+
+    $numbers = SavingsTransaction::query()->whereNotNull('number')->orderBy('number')->pluck('number')->all();
+    $prefix = 'SKR-'.now((string) config('koperasi.timezone'))->format('Ymd');
+
+    expect(array_sum(array_column($outputs, 'ok')))->toBe(6)
+        ->and($numbers)->toBe(array_map(fn (int $i) => sprintf('%s-%04d', $prefix, $i), range(1, 6)));
 });

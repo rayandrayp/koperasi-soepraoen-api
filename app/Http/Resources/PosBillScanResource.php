@@ -3,8 +3,10 @@
 namespace App\Http\Resources;
 
 use App\Enums\PosBillStatus;
+use App\Enums\WalletTransactionType;
 use App\Models\PosBill;
 use App\Models\Wallet;
+use App\Models\WalletTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -27,6 +29,9 @@ class PosBillScanResource extends JsonResource
     {
         $status = $this->effectiveStatus();
         $walletAmount = $this->wallet_amount ?? min($this->wallet->balance ?? 0, $this->amount);
+        $sale = $status === PosBillStatus::Completed ? $this->sale : null;
+        $purchase = $sale === null ? null : WalletTransaction::query()->where('type', WalletTransactionType::Purchase->value)
+            ->where('reference_type', $sale->getMorphClass())->where('reference_id', $sale->id)->first();
 
         return [
             'code' => $this->code,
@@ -48,6 +53,20 @@ class PosBillScanResource extends JsonResource
              */
             'remaining_amount' => $this->amount - $walletAmount,
             'can_authorize' => $status === PosBillStatus::Waiting && $walletAmount > 0,
+            /** Hasil pembayaran setelah kasir menyelesaikan penjualan (`completed`); null sebelumnya. */
+            'completed' => $sale === null ? null : [
+                /** Nomor struk. */
+                'sale_number' => $sale->number,
+                'sale_total' => $sale->total,
+                /**
+                 * Saldo yang terpakai.
+                 *
+                 * @var int
+                 */
+                'wallet_amount' => $walletAmount,
+                /** Sisa saldo setelah pembayaran. */
+                'balance_after' => $purchase?->balance_after,
+            ],
         ];
     }
 }

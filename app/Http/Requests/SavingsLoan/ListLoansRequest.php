@@ -25,9 +25,12 @@ class ListLoansRequest extends FormRequest
             /** `true` = hanya pinjaman berjalan yang punya angsuran menunggak (belum dibayar, periodenya sudah lewat atau sudah diposting). */
             'overdue' => ['sometimes', 'boolean'],
             'member_id' => ['sometimes', 'integer'],
+            /** Hanya pinjaman yang disetujui/ditolak sejak tanggal ini (Y-m-d, zona waktu toko). */
+            'decided_from' => ['sometimes', 'date_format:Y-m-d'],
             /** Cari nomor pinjaman, nama, atau nomor anggota. */
             'q' => ['sometimes', 'string', 'max:100'],
-            ...ListQuery::rules(['submitted_at', 'amount', 'number']),
+            /** `overdue_amount` = total angsuran menunggak (lihat filter `overdue`); `-overdue_amount` untuk tunggakan terbanyak dulu. */
+            ...ListQuery::rules(['submitted_at', 'decided_at', 'amount', 'number', 'overdue_amount']),
         ];
     }
 

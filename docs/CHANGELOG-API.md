@@ -2,6 +2,29 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.13.0 — 2026-12-15 (data tambahan untuk layar frontend)
+
+Ditambahkan (tidak memutus kontrak): field dan parameter baru, field lama tidak berubah.
+
+**QR tagihan di aplikasi anggota (AR-04)**
+- `PosBillScanResource` (`GET /me/pos-bills/{code}`, `POST .../authorize`): field baru `completed {sale_number, sale_total, wallet_amount, balance_after}`. Terisi setelah status `completed`; null sebelumnya. Bentuknya sama dengan `used` pada kode bayar (`PayTokenResource`).
+
+**Pinjaman**
+- `LoanResource.first_installment_period` (YYYY-MM | null):
+  - pengajuan `submitted`: periode yang dipakai bila disetujui sekarang (bulan berikutnya bila daftar potongan bulan berjalan sudah dibuat);
+  - pinjaman `active`/`paid_off`: periode angsuran ke-1;
+  - pinjaman `rejected`: null.
+- `GET /loans`:
+  - filter `decided_from` (Y-m-d, zona waktu toko): disetujui/ditolak sejak tanggal itu;
+  - `sort` bertambah `decided_at` dan `overdue_amount` (`-overdue_amount` = tunggakan terbanyak dulu).
+
+**Simpanan**
+- `SavingsTransactionResource.number`: nomor bukti setoran sukarela tunai, `SKR-YYYYMMDD-NNNN` (urutan harian, zona waktu toko). Null untuk mutasi lain, termasuk setoran sebelum versi ini.
+- `SavingsTransactionResource.period`: periode potong gaji (YYYY-MM) untuk simpanan wajib hasil posting; null untuk mutasi lain.
+
+**Tidak dikerjakan di backend**
+- AR-05: CSV per kasir dan per metode bayar dibuat frontend dari JSON `GET /reports/sales` (`by_channel.cashiers`, `by_payment_method`).
+
 ## 0.12.1 — 2026-12-12 (perbaikan dokumen kontrak)
 
 Hanya `openapi.json` yang berubah; respons API tidak berubah. Menjawab permintaan frontend AR-01, AR-02, dan AR-03. Setelah menyalin berkas ini, frontend bisa menghapus penyesuai di `src/api/compat.ts` dan memakai tipe hasil generate.

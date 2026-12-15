@@ -414,6 +414,14 @@ Keputusan tambahan saat implementasi:
 - Frontend menyambungkan layar simpan pinjam di milestone F9 (spec frontend diperbarui pada tanggal yang sama). Sampai F9 selesai, layar itu masih data demo.
 - **PIN saat pengajuan pinjaman** (permintaan frontend AR-07): kontrak tidak memakai PIN. Bila pengurus menginginkannya, `POST /me/loans` ditambah field `pin` dengan aturan kunci yang sama seperti saldo; ini perubahan kontrak.
 
+## Kontrak 0.13.0 — data tambahan untuk frontend (disetujui pemilik proyek, 2026-12-15)
+- **Hasil QR tagihan** (`completed`) hanya dapat dilihat anggota yang menyetujuinya: QR yang sudah punya `member_id` menjawab 404 untuk anggota lain. Sisa saldo diambil dari mutasi `purchase` penjualan itu, sama seperti kode bayar.
+- **Periode angsuran pertama** untuk pengajuan adalah perkiraan bila disetujui saat ini. Nilainya bisa bergeser bila daftar potongan bulan berjalan dibuat sebelum admin menyetujui. Nilai ini dihitung sekali per permintaan, bukan per pinjaman.
+- **Nomor bukti setoran** hanya untuk setoran sukarela tunai di kantor, memakai `NumberSequence` harian (`SKR-YYYYMMDD-NNNN`, empat digit seperti nomor dokumen lain; prototype memakai tiga digit). Setoran sebelum versi ini, saldo awal impor, simpanan pokok, simpanan wajib, dan koreksi tidak bernomor. Baris ledger tidak pernah diubah untuk mengisi nomor.
+- **Periode simpanan wajib** diambil dari posting potong gaji yang menjadi referensi mutasi, bukan kolom baru.
+- **Urutan tunggakan** (`overdue_amount`) dihitung di database dengan batas tunggakan yang sama seperti filter `overdue`. Pinjaman tanpa tunggakan bernilai NULL dan berada di akhir pada urutan menurun.
+- **AR-05 tidak dikerjakan di backend:** rincian per kasir dan per metode bayar sudah ada di JSON laporan penjualan, jadi frontend membuat CSV-nya sendiri.
+
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.
