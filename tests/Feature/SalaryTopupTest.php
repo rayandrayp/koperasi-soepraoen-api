@@ -223,8 +223,15 @@ it('menolak konfirmasi bila anggota dinonaktifkan sejak unggah', function () {
 
 it('membatasi periode yang bisa dipilih dan kolom wajib', function () {
     uploadTopup(topupCsv([['2026-09', $this->ani->member_number, '200000']]), '2026-09')->assertUnprocessable()->assertJsonValidationErrors('period');
+    uploadTopup(topupCsv([['2027-02', $this->ani->member_number, '200000']]), '2027-02')->assertUnprocessable()->assertJsonValidationErrors('period');
+    uploadTopup(topupCsv([['2026-12', $this->ani->member_number, '200000']]), 'Desember')->assertUnprocessable()->assertJsonValidationErrors('period');
+
     uploadTopup("no_anggota,nominal_potong\nSPR-0001,1000\n")->assertUnprocessable()->assertJsonValidationErrors('file');
     uploadTopup(topupCsv([['01/2027', $this->ani->member_number, '200000']]), '2027-01')->assertCreated()->assertJsonPath('data.reconciliation.valid_rows', 1);
+
+    // Pilihan bergeser bersama bulan berjalan; dulu daftar ini dibekukan di openapi.json.
+    $this->travelTo('2027-03-02 03:00:00');
+    uploadTopup(topupCsv([['2027-04', $this->ani->member_number, '200000']]), '2027-04')->assertCreated();
 });
 
 it('membatalkan draft tanpa mengubah saldo', function () {

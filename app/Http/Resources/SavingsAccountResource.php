@@ -47,9 +47,17 @@ class SavingsAccountResource extends JsonResource
                 'sukarela' => $this->balance_sukarela,
             ],
             'total' => $this->total(),
-            /** Plafon pinjaman dari total simpanan. */
+            /**
+             * Plafon pinjaman dari total simpanan.
+             *
+             * @var int
+             */
             'plafon' => app(LoanCalculator::class)->plafon($this->total()),
-            /** Hanya di detail: apakah anggota boleh mengajukan pinjaman baru; `code` = `LOAN_NOT_ELIGIBLE` bila tidak. */
+            /**
+             * Hanya di detail: apakah anggota boleh mengajukan pinjaman baru; `code` = `LOAN_NOT_ELIGIBLE` bila tidak.
+             *
+             * @var array{eligible: bool, code: string|null, reason: string|null}
+             */
             'loan_eligibility' => $this->when($this->eligibility !== null, fn () => [
                 'eligible' => $this->eligibility['eligible'] ?? false,
                 'code' => $this->eligibility['code'] ?? null,

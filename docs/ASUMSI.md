@@ -422,6 +422,14 @@ Keputusan tambahan saat implementasi:
 - **Urutan tunggakan** (`overdue_amount`) dihitung di database dengan batas tunggakan yang sama seperti filter `overdue`. Pinjaman tanpa tunggakan bernilai NULL dan berada di akhir pada urutan menurun.
 - **AR-05 tidak dikerjakan di backend:** rincian per kasir dan per metode bayar sudah ada di JSON laporan penjualan, jadi frontend membuat CSV-nya sendiri.
 
+## Kontrak 0.13.1 — perbaikan tipe di kontrak (disetujui pemilik proyek, 2026-12-15)
+- **Hanya dokumen yang berubah** (AR-08, AR-10, AR-11, AR-12 dari frontend). JSON yang dikirim tidak berubah.
+- **Periode top-up tidak lagi memakai `Rule::in`.** Aturan itu membuat Scramble menulis daftar bulan saat ekspor ke `openapi.json`. Karena CI membandingkan `openapi.json` hasil ekspor dengan berkas yang di-commit, CI akan gagal setiap kali bulan berganti (pertama kali 1 Januari 2027). Kini `period` divalidasi dengan pola `YYYY-MM`, lalu pilihan periode diperiksa di `after()`. Error tetap `VALIDATION_FAILED` di `period`.
+- **`LoanSimulationResource`** menggantikan larik mentah di `GET /loan-simulation`, sesuai aturan satu API Resource per endpoint.
+- **Test penjaga baru** `tests/Feature/OpenApiResponseTest.php`: memanggil endpoint simpan pinjam, simulasi, dan audit log dengan data uji, lalu mencocokkan setiap nilai respons dengan skema `openapi.json` (tipe, field wajib, field tidak terdokumentasi). Test lama hanya menangkap skema kosong. Tipe yang salah tulis seperti di AR-12 lolos dari test lama. Pemeriksa skemanya ditulis di test, tanpa dependensi baru.
+  - Satu pengecualian: `meta.links[].page` dari paginator Laravel belum ada di skema paginasi Scramble (semua endpoint berpaginasi). Field ini tambahan, tidak dipakai frontend, dan belum didokumentasikan.
+- **Peringatan Scramble** naik dari 3 ke 6. Dua peringatan "`@var` berlebihan" (`installment_numbers`, `audit-logs/actions`) keliru: tanpa `@var` tipenya kembali `mixed`, yaitu masalah AR-10/AR-12. Satu peringatan "model tidak diketahui" untuk `LoanSimulationResource`, sama seperti `OrderPreviewResource` yang membungkus larik.
+
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.

@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.13.0",
+        "version": "0.13.1",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -33,8 +33,10 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "object",
-                                            "additionalProperties": {}
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
                                         }
                                     },
                                     "required": [
@@ -3906,17 +3908,14 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "`LoanSimulationResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": [
-                                                "object",
-                                                "null"
-                                            ]
+                                            "$ref": "#/components/schemas/LoanSimulationResource"
                                         }
                                     },
                                     "required": [
@@ -13288,17 +13287,13 @@
                                                     ]
                                                 },
                                                 "open_posting": {
-                                                    "allOf": [
+                                                    "anyOf": [
                                                         {
+                                                            "description": "Daftar potongan periode itu yang belum diposting; null bila belum dibuat.",
                                                             "$ref": "#/components/schemas/SavingsLoanPostingResource"
                                                         },
                                                         {
-                                                            "type": "object",
-                                                            "required": [
-                                                                "realization",
-                                                                "created_by",
-                                                                "posted_by"
-                                                            ]
+                                                            "type": "null"
                                                         }
                                                     ]
                                                 }
@@ -18414,9 +18409,11 @@
                         ]
                     },
                     "installment_numbers": {
-                        "type": "object",
+                        "type": "array",
                         "description": "Nomor angsuran yang dilunasi pembayaran ini.",
-                        "additionalProperties": {}
+                        "items": {
+                            "type": "integer"
+                        }
                     },
                     "created_at": {
                         "type": "string"
@@ -18513,7 +18510,7 @@
                         "type": "integer"
                     },
                     "remaining_total": {
-                        "type": "string",
+                        "type": "integer",
                         "description": "Total angsuran (pokok + bunga) yang belum dibayar menurut jadwal."
                     },
                     "paid_count": {
@@ -18531,15 +18528,16 @@
                             "object",
                             "null"
                         ],
+                        "description": "Angsuran tertua yang belum dibayar; null bila tidak ada.",
                         "properties": {
                             "number": {
-                                "type": "string"
+                                "type": "integer"
                             },
                             "period": {
                                 "type": "string"
                             },
                             "amount": {
-                                "type": "string"
+                                "type": "integer"
                             }
                         },
                         "required": [
@@ -18554,7 +18552,7 @@
                         "minimum": 0
                     },
                     "overdue_amount": {
-                        "type": "string"
+                        "type": "integer"
                     },
                     "submitted_at": {
                         "type": "string"
@@ -18738,6 +18736,53 @@
                     "legacy_number"
                 ],
                 "title": "LoanResource"
+            },
+            "LoanSimulationResource": {
+                "type": "object",
+                "properties": {
+                    "principal": {
+                        "type": "integer",
+                        "description": "Pokok per angsuran, kecuali angsuran terakhir."
+                    },
+                    "interest": {
+                        "type": "integer",
+                        "description": "Bunga flat per bulan."
+                    },
+                    "monthly": {
+                        "type": "integer",
+                        "description": "Angsuran per bulan (pokok + bunga), kecuali angsuran terakhir."
+                    },
+                    "last_principal": {
+                        "type": "integer",
+                        "description": "Pokok angsuran terakhir (menampung selisih pembulatan)."
+                    },
+                    "total_interest": {
+                        "type": "integer"
+                    },
+                    "total_payment": {
+                        "type": "integer",
+                        "description": "Nominal pinjaman + total bunga."
+                    },
+                    "admin_fee": {
+                        "type": "integer",
+                        "description": "Dipotong saat pencairan."
+                    },
+                    "net_disbursed": {
+                        "type": "integer",
+                        "description": "Dana yang diterima anggota (nominal \u2212 biaya admin)."
+                    }
+                },
+                "required": [
+                    "principal",
+                    "interest",
+                    "monthly",
+                    "last_principal",
+                    "total_interest",
+                    "total_payment",
+                    "admin_fee",
+                    "net_disbursed"
+                ],
+                "title": "LoanSimulationResource"
             },
             "LoanStatus": {
                 "type": "string",
@@ -20762,7 +20807,7 @@
                         "type": "integer"
                     },
                     "plafon": {
-                        "type": "string",
+                        "type": "integer",
                         "description": "Plafon pinjaman dari total simpanan."
                     },
                     "loan_eligibility": {
@@ -20770,10 +20815,7 @@
                         "description": "Hanya di detail: apakah anggota boleh mengajukan pinjaman baru; `code` = `LOAN_NOT_ELIGIBLE` bila tidak.",
                         "properties": {
                             "eligible": {
-                                "type": [
-                                    "string",
-                                    "boolean"
-                                ]
+                                "type": "boolean"
                             },
                             "code": {
                                 "type": [
@@ -21782,12 +21824,10 @@
                 "properties": {
                     "period": {
                         "type": "string",
-                        "description": "Periode `YYYY-MM`: 2 bulan lalu s.d. bulan depan (lihat `GET /salary-topups/periods`).",
-                        "enum": [
-                            "2026-10",
-                            "2026-11",
-                            "2026-12",
-                            "2027-01"
+                        "description": "Periode `YYYY-MM`, salah satu dari `GET /salary-topups/periods` (2 bulan lalu s.d. bulan depan).",
+                        "pattern": "^\\d{4}-\\d{2}$",
+                        "examples": [
+                            "2026-12"
                         ]
                     },
                     "label": {

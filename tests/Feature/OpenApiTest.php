@@ -7,26 +7,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 
 /**
- * Dokumen OpenAPI hasil ekspor dari kode saat ini (sekali per proses test).
- *
- * @return array<string, mixed>
- */
-function exportedOpenApi(): array
-{
-    static $doc = null;
-
-    if ($doc === null) {
-        $path = storage_path('framework/testing/openapi-uji.json');
-        File::ensureDirectoryExists(dirname($path));
-        test()->artisan('scramble:export', ['--path' => $path])->assertSuccessful();
-        $doc = json_decode(File::get($path), true, flags: JSON_THROW_ON_ERROR);
-        File::delete($path);
-    }
-
-    return $doc;
-}
-
-/**
  * Skema yang tidak dapat dipakai generator tipe frontend: larik tanpa tipe isi, dan properti tanpa tipe.
  *
  * @param  array<mixed>  $node
@@ -99,8 +79,9 @@ it('mendokumentasikan bentuk setiap respons sukses JSON', function () {
         findUntypedSchemas($schema, $name, $found);
     }
 
-    // Daftar teks yang memang berisi teks (pesan kesalahan, peringatan, barcode).
+    // Daftar teks yang memang berisi teks (pesan kesalahan, peringatan, barcode, nama aksi audit).
     $textLists = [
+        'get /audit-logs/actions 200.properties.data',
         'ApiError.properties.errors.additionalProperties',
         'ImportRowResource.properties.errors',
         'SalaryTopupItemResource.properties.errors',
@@ -122,7 +103,21 @@ it('memakai tipe yang benar untuk field yang dilaporkan frontend', function () {
         ->and($type('CatalogProductResource', 'photo_url'))->toBe(['string', 'null'])
         ->and($type('OrderPreviewResource', 'total'))->toBe('integer')
         ->and($type('PosBillScanResource', 'wallet_amount'))->toBe('integer')
-        ->and($type('PosBillScanResource', 'remaining_amount'))->toBe('integer');
+        ->and($type('PosBillScanResource', 'remaining_amount'))->toBe('integer')
+        ->and($type('SavingsAccountResource', 'plafon'))->toBe('integer')
+        ->and($schemas['SavingsAccountResource']['properties']['loan_eligibility']['properties']['eligible']['type'])->toBe('boolean')
+        ->and($type('LoanResource', 'remaining_total'))->toBe('integer')
+        ->and($type('LoanResource', 'overdue_amount'))->toBe('integer')
+        ->and($schemas['LoanResource']['properties']['next_installment']['properties']['number']['type'])->toBe('integer')
+        ->and($schemas['LoanPaymentResource']['properties']['installment_numbers']['items']['type'])->toBe('integer')
+        ->and(array_keys($schemas['LoanSimulationResource']['properties']))->toHaveCount(8);
+});
+
+it('tidak memuat daftar bulan yang berubah tiap bulan di kontrak', function () {
+    $period = exportedOpenApi()['components']['schemas']['StoreSalaryTopupRequest']['properties']['period'];
+
+    expect($period)->not->toHaveKey('enum')
+        ->and($period['pattern'] ?? null)->toBe('^\d{4}-\d{2}$');
 });
 
 it('mendeklarasikan header idempotensi pada endpoint yang mewajibkannya', function () {
