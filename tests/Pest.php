@@ -18,6 +18,7 @@ use App\Services\WalletPinService;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -144,4 +145,24 @@ function memberWithSavings(int $sukarela, array $attributes = []): Member
     }
 
     return $member->refresh()->load(['savingsAccount', 'user']);
+}
+
+/**
+ * Dokumen OpenAPI hasil ekspor dari kode saat ini (sekali per proses test).
+ *
+ * @return array<string, mixed>
+ */
+function exportedOpenApi(): array
+{
+    static $doc = null;
+
+    if ($doc === null) {
+        $path = storage_path('framework/testing/openapi-uji.json');
+        File::ensureDirectoryExists(dirname($path));
+        test()->artisan('scramble:export', ['--path' => $path])->assertSuccessful();
+        $doc = json_decode(File::get($path), true, flags: JSON_THROW_ON_ERROR);
+        File::delete($path);
+    }
+
+    return $doc;
 }

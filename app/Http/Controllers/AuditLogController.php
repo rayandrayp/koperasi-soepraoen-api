@@ -71,6 +71,9 @@ class AuditLogController extends Controller
         /** @var list<string> $actions */
         $actions = AuditLog::query()->distinct()->orderBy('action')->pluck('action')->all();
 
-        return response()->json(['data' => $actions]);
+        return response()->json([
+            /** @var list<string> */
+            'data' => $actions,
+        ]);
     }
 }

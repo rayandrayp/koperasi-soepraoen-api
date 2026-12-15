@@ -56,7 +56,11 @@ class LoanResource extends JsonResource
             'principal_paid' => $this->principal_paid,
             'interest_paid' => $this->interest_paid,
             'remaining_principal' => $this->amount - $this->principal_paid,
-            /** Total angsuran (pokok + bunga) yang belum dibayar menurut jadwal. */
+            /**
+             * Total angsuran (pokok + bunga) yang belum dibayar menurut jadwal.
+             *
+             * @var int
+             */
             'remaining_total' => $unpaid->sum(fn (LoanInstallment $installment) => $installment->total()),
             'paid_count' => $installments->count() - $unpaid->count(),
             /**
@@ -68,6 +72,11 @@ class LoanResource extends JsonResource
                 $this->status === LoanStatus::Rejected => null,
                 default => $first?->period,
             },
+            /**
+             * Angsuran tertua yang belum dibayar; null bila tidak ada.
+             *
+             * @var array{number: int, period: string, amount: int}|null
+             */
             'next_installment' => $next === null ? null : [
                 'number' => $next->number,
                 'period' => $next->period,
@@ -75,6 +84,7 @@ class LoanResource extends JsonResource
             ],
             /** Angsuran belum dibayar yang periodenya sudah lewat atau sudah diposting (gagal potong). */
             'overdue_count' => $overdue->count(),
+            /** @var int */
             'overdue_amount' => $overdue->sum(fn (LoanInstallment $installment) => $installment->total()),
             'submitted_at' => $this->submitted_at->toIso8601String(),
             'decided_at' => $this->decided_at?->toIso8601String(),

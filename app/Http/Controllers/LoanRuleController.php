@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ErrorCode;
 use App\Exceptions\BusinessException;
 use App\Http\Requests\SavingsLoan\LoanSimulationRequest;
+use App\Http\Resources\LoanSimulationResource;
 use App\Services\LoanCalculator;
 use Illuminate\Http\JsonResponse;
 
@@ -48,7 +49,7 @@ class LoanRuleController extends Controller
      * Rincian sebelum mengajukan: pokok dan bunga per bulan, total bunga, biaya admin, dan dana diterima.
      * Tidak memeriksa plafon atau tenor yang tersedia (diperiksa saat pengajuan).
      */
-    public function simulate(LoanSimulationRequest $request): JsonResponse
+    public function simulate(LoanSimulationRequest $request): LoanSimulationResource
     {
         $simulation = $this->calculator->simulate($request->integer('amount'), $request->integer('tenor'));
 
@@ -58,6 +59,6 @@ class LoanRuleController extends Controller
             ]);
         }
 
-        return new JsonResponse(['data' => $simulation]);
+        return new LoanSimulationResource($simulation);
     }
 }

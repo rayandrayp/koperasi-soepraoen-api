@@ -53,6 +53,11 @@ class SavingsLoanPostingController extends Controller
             'current_period' => LoanCalculator::currentPeriod(),
             'can_create' => $period <= LoanCalculator::currentPeriod(),
             'last_posted_period' => SavingsLoanPeriods::lastPosted(),
+            /**
+             * Daftar potongan periode itu yang belum diposting; null bila belum dibuat.
+             *
+             * @var SavingsLoanPostingResource|null
+             */
             'open_posting' => $open === null ? null : new SavingsLoanPostingResource($open),
         ]]);
     }

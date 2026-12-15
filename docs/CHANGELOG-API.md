@@ -2,6 +2,26 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.13.1 — 2026-12-15 (perbaikan tipe di kontrak)
+
+Hanya `openapi.json` yang berubah; JSON yang dikirim API tidak berubah. Menjawab permintaan frontend AR-08, AR-10, AR-11, dan AR-12. Setelah menyalin berkas ini, frontend bisa menghapus cast dan penanganan dua bentuk untuk field di bawah.
+
+**Unggah top-up potong gaji (AR-08)**
+- `POST /salary-topups` → `period`: kini `string` dengan `pattern: ^\d{4}-\d{2}$`, tanpa `enum`. Nilainya tetap harus salah satu dari `GET /salary-topups/periods`; bila tidak, 422 `VALIDATION_FAILED` di `period` seperti sebelumnya.
+- Sebelumnya `enum` berisi empat bulan yang berlaku saat dokumen dibuat, sehingga kontrak kedaluwarsa setiap bulan.
+
+**Audit log (AR-10)**
+- `GET /audit-logs/actions` → `data`: larik `string`.
+
+**Simulasi pinjaman (AR-11)**
+- `GET /loan-simulation` → `data`: skema baru `LoanSimulationResource` dengan `principal`, `interest`, `monthly`, `last_principal`, `total_interest`, `total_payment`, `admin_fee`, `net_disbursed` (semua `integer`, wajib).
+
+**Simpan pinjam (AR-12)**
+- `SavingsAccountResource.plafon` → `integer`; `loan_eligibility.eligible` → `boolean`.
+- `LoanResource.remaining_total`, `overdue_amount` → `integer`; `next_installment.number`, `next_installment.amount` → `integer`.
+- `LoanPaymentResource.installment_numbers` → larik `integer`.
+- `GET /savings-loan-postings/next` → `open_posting`: `SavingsLoanPostingResource` atau `null`.
+
 ## 0.13.0 — 2026-12-15 (data tambahan untuk layar frontend)
 
 Ditambahkan (tidak memutus kontrak): field dan parameter baru, field lama tidak berubah.

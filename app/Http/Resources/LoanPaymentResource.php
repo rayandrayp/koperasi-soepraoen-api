@@ -25,7 +25,11 @@ class LoanPaymentResource extends JsonResource
             'interest' => $this->interest,
             'amount' => $this->total(),
             'description' => $this->description,
-            /** Nomor angsuran yang dilunasi pembayaran ini. */
+            /**
+             * Nomor angsuran yang dilunasi pembayaran ini.
+             *
+             * @var list<int>
+             */
             'installment_numbers' => $this->installments()->pluck('number')->all(),
             'created_at' => $this->created_at->toIso8601String(),
         ];
