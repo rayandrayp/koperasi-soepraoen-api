@@ -119,6 +119,7 @@ it('mengimpor pinjaman berjalan dari sistem lama dengan jadwal dan angsuran terb
         ->assertJsonPath('data.monthly_installment', 590000)
         ->assertJsonPath('data.principal_paid', 3000000)
         ->assertJsonPath('data.interest_paid', 540000)
+        ->assertJsonPath('data.total_interest', 1080000)
         ->assertJsonPath('data.remaining_principal', 3000000)
         ->assertJsonPath('data.paid_count', 6)
         ->assertJsonPath('data.overdue_count', 0)

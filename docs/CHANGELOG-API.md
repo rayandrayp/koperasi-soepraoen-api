@@ -2,6 +2,18 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.14.0 — 2026-12-16 (profil anggota dan total bunga)
+
+Ditambahkan (tidak memutus kontrak). Menjawab permintaan frontend AR-09 dan AR-13.
+
+**Profil anggota (AR-09)**
+- `UserResource.member` (`GET /me`, `POST /auth/login`, `POST /auth/change-password`): field baru `phone` (`string|null`) dan `joined_at` (Y-m-d).
+
+**Pinjaman (AR-13)**
+- `LoanResource.total_interest` (integer): total bunga sepanjang tenor.
+  - Dari jadwal angsuran bila sudah ada (pinjaman berjalan, lunas, atau migrasi).
+  - Pengajuan dan pinjaman ditolak: bunga per bulan × tenor dengan bunga yang disalin saat pengajuan. Angkanya sama dengan `total_interest` di `GET /loan-simulation` saat diajukan, dan tidak berubah setelah disetujui.
+
 ## 0.13.1 — 2026-12-15 (perbaikan tipe di kontrak)
 
 Hanya `openapi.json` yang berubah; JSON yang dikirim API tidak berubah. Menjawab permintaan frontend AR-08, AR-10, AR-11, dan AR-12. Setelah menyalin berkas ini, frontend bisa menghapus cast dan penanganan dua bentuk untuk field di bawah.

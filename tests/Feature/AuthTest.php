@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Role;
+use App\Models\Member;
 use App\Models\User;
 
 beforeEach(function () {
@@ -93,4 +94,19 @@ it('menjalankan alur sesi masuk, /me, lalu keluar', function () {
     $this->postJson('/api/v1/auth/logout')->assertNoContent();
 
     $this->assertGuest('web');
+});
+
+it('menampilkan data keanggotaan termasuk nomor HP dan tanggal bergabung di /me', function () {
+    $member = Member::factory()->create(['phone' => '081234567890', 'joined_at' => '2020-03-15']);
+    $tanpaHp = Member::factory()->create(['phone' => null, 'joined_at' => '2024-07-01']);
+
+    $this->actingAs($member->user)->getJson('/api/v1/me')
+        ->assertOk()
+        ->assertJsonPath('data.member.member_number', $member->member_number)
+        ->assertJsonPath('data.member.phone', '081234567890')
+        ->assertJsonPath('data.member.joined_at', '2020-03-15');
+
+    $this->actingAs($tanpaHp->user)->getJson('/api/v1/me')
+        ->assertJsonPath('data.member.phone', null)
+        ->assertJsonPath('data.member.joined_at', '2024-07-01');
 });

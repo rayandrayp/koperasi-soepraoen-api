@@ -34,6 +34,9 @@ class UserResource extends JsonResource
                 'name' => $this->member->name,
                 'work_unit' => $this->member->workUnit->name,
                 'status' => $this->member->status,
+                'phone' => $this->member->phone,
+                /** Tanggal bergabung (Y-m-d). */
+                'joined_at' => $this->member->joined_at->toDateString(),
             ]),
         ];
     }
