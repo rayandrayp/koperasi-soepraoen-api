@@ -430,6 +430,10 @@ Keputusan tambahan saat implementasi:
   - Satu pengecualian: `meta.links[].page` dari paginator Laravel belum ada di skema paginasi Scramble (semua endpoint berpaginasi). Field ini tambahan, tidak dipakai frontend, dan belum didokumentasikan.
 - **Peringatan Scramble** naik dari 3 ke 6. Dua peringatan "`@var` berlebihan" (`installment_numbers`, `audit-logs/actions`) keliru: tanpa `@var` tipenya kembali `mixed`, yaitu masalah AR-10/AR-12. Satu peringatan "model tidak diketahui" untuk `LoanSimulationResource`, sama seperti `OrderPreviewResource` yang membungkus larik.
 
+## Kontrak 0.14.0 — profil anggota dan total bunga (disetujui pemilik proyek, 2026-12-16)
+- **Nomor HP dan tanggal bergabung** ditampilkan ke anggota yang bersangkutan lewat `/me`. Anggota tidak dapat mengubahnya; perubahan tetap lewat admin.
+- **Total bunga** dihitung dari jadwal angsuran bila sudah ada, karena jadwal adalah sumber tagihan (impor pinjaman lama juga membuat jadwal lengkap). Sebelum ada jadwal, dihitung dengan rumus bunga flat yang sama dengan simulasi dan pembuatan jadwal, memakai `interest_rate_bp` yang disalin saat pengajuan.
+
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.

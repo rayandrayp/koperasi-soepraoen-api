@@ -115,11 +115,14 @@ it('menolak pengajuan dari anggota nonaktif atau bersimpanan kurang', function (
 it('admin menyetujui dan mencairkan pinjaman dengan bunga yang disalin saat pengajuan', function () {
     $this->actingAs($this->member->user);
     $id = applyLoan(5000000, 12)->json('data.id');
+    $simulated = $this->getJson('/api/v1/loan-simulation?amount=5000000&tenor=12')->json('data.total_interest');
+    expect($simulated)->toBe(600000);
 
     // Aturan berubah setelah pengajuan: pinjaman tetap memakai bunga saat diajukan.
     config(['koperasi.savings_loan.interest_rate_bp' => 200]);
 
     $this->actingAs($this->admin);
+    $this->getJson("/api/v1/loans/{$id}")->assertJsonPath('data.status', 'submitted')->assertJsonPath('data.total_interest', $simulated);
     $this->postJson("/api/v1/loans/{$id}/approve", ['disbursement_method' => 'transfer', 'disbursement_reference' => 'TRF-0001'])
         ->assertOk()
         ->assertJsonPath('data.status', 'active')
@@ -127,6 +130,7 @@ it('admin menyetujui dan mencairkan pinjaman dengan bunga yang disalin saat peng
         ->assertJsonPath('data.monthly_installment', 466700)
         ->assertJsonPath('data.remaining_principal', 5000000)
         ->assertJsonPath('data.remaining_total', 5600000)
+        ->assertJsonPath('data.total_interest', 600000)
         ->assertJsonPath('data.next_installment', ['number' => 1, 'period' => '2026-12', 'amount' => 466700])
         ->assertJsonPath('data.disbursement.method', 'transfer')
         ->assertJsonPath('data.disbursement.reference', 'TRF-0001')

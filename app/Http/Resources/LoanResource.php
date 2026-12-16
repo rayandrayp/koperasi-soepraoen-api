@@ -6,6 +6,7 @@ use App\Enums\LoanPaymentType;
 use App\Enums\LoanStatus;
 use App\Models\Loan;
 use App\Models\LoanInstallment;
+use App\Services\LoanCalculator;
 use App\Services\SavingsLoanPeriods;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -53,6 +54,15 @@ class LoanResource extends JsonResource
             'status' => $this->status,
             /** Angsuran per bulan (angsuran pertama; angsuran terakhir bisa sedikit berbeda karena pembulatan). 0 sebelum disetujui. */
             'monthly_installment' => $first?->total() ?? 0,
+            /**
+             * Total bunga sepanjang tenor. Dari jadwal angsuran bila sudah ada; sebelum disetujui (atau bila ditolak):
+             * bunga per bulan × tenor dengan bunga yang disalin saat pengajuan.
+             *
+             * @var int
+             */
+            'total_interest' => $installments->isNotEmpty()
+                ? $installments->sum(fn (LoanInstallment $installment) => $installment->interest)
+                : LoanCalculator::percentOf($this->amount, $this->interest_rate_bp) * $this->tenor,
             'principal_paid' => $this->principal_paid,
             'interest_paid' => $this->interest_paid,
             'remaining_principal' => $this->amount - $this->principal_paid,
