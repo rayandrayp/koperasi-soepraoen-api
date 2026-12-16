@@ -55,7 +55,7 @@ Ditambahkan (tidak memutus kontrak): field dan parameter baru, field lama tidak 
 - `SavingsTransactionResource.period`: periode potong gaji (YYYY-MM) untuk simpanan wajib hasil posting; null untuk mutasi lain.
 
 **Tidak dikerjakan di backend**
-- AR-05: CSV per kasir dan per metode bayar dibuat frontend dari JSON `GET /reports/sales` (`by_channel.cashiers`, `by_payment_method`).
+- AR-05: tidak ada CSV per kasir dan per metode bayar. Frontend memilih opsi (a): tombol unduh keduanya dihapus, dan rinciannya hanya ditampilkan di layar dari JSON `GET /reports/sales` (`by_channel.cashiers`, `by_payment_method`). `GET /reports/sales?format=csv` tetap berisi rincian per hari.
 
 ## 0.12.1 — 2026-12-12 (perbaikan dokumen kontrak)
 

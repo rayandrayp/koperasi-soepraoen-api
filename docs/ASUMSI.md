@@ -420,7 +420,7 @@ Keputusan tambahan saat implementasi:
 - **Nomor bukti setoran** hanya untuk setoran sukarela tunai di kantor, memakai `NumberSequence` harian (`SKR-YYYYMMDD-NNNN`, empat digit seperti nomor dokumen lain; prototype memakai tiga digit). Setoran sebelum versi ini, saldo awal impor, simpanan pokok, simpanan wajib, dan koreksi tidak bernomor. Baris ledger tidak pernah diubah untuk mengisi nomor.
 - **Periode simpanan wajib** diambil dari posting potong gaji yang menjadi referensi mutasi, bukan kolom baru.
 - **Urutan tunggakan** (`overdue_amount`) dihitung di database dengan batas tunggakan yang sama seperti filter `overdue`. Pinjaman tanpa tunggakan bernilai NULL dan berada di akhir pada urutan menurun.
-- **AR-05 tidak dikerjakan di backend:** rincian per kasir dan per metode bayar sudah ada di JSON laporan penjualan, jadi frontend membuat CSV-nya sendiri.
+- **AR-05 tidak dikerjakan di backend:** frontend memilih opsi (a) dan menghapus tombol CSV per kasir dan per metode bayar. Rinciannya tetap tampil di layar dari JSON laporan penjualan; CSV laporan penjualan hanya per hari.
 
 ## Kontrak 0.13.1 — perbaikan tipe di kontrak (disetujui pemilik proyek, 2026-12-15)
 - **Hanya dokumen yang berubah** (AR-08, AR-10, AR-11, AR-12 dari frontend). JSON yang dikirim tidak berubah.
