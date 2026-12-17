@@ -4,6 +4,7 @@ namespace App\Http\Requests\Order;
 
 use App\Enums\OrderPaymentMethod;
 use App\Enums\OrderStatus;
+use App\Http\Requests\Concerns\AcceptsBooleanStrings;
 use App\Http\Support\CsvExport;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,6 +12,8 @@ use Illuminate\Validation\Rule;
 
 class ListOrdersRequest extends FormRequest
 {
+    use AcceptsBooleanStrings;
+
     /**
      * @return array<string, mixed>
      */

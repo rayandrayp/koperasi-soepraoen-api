@@ -3,12 +3,15 @@
 namespace App\Http\Requests\SavingsLoanPosting;
 
 use App\Enums\DeductionResult;
+use App\Http\Requests\Concerns\AcceptsBooleanStrings;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class ListSavingsLoanPostingItemsRequest extends FormRequest
 {
+    use AcceptsBooleanStrings;
+
     /**
      * @return array<string, mixed>
      */

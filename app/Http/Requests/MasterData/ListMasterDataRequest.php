@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\MasterData;
 
+use App\Http\Requests\Concerns\AcceptsBooleanStrings;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ListMasterDataRequest extends FormRequest
 {
+    use AcceptsBooleanStrings;
+
     /**
      * @return array<string, mixed>
      */

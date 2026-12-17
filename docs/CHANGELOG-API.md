@@ -2,6 +2,19 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.14.1 — 2026-12-17 (perbaikan bug)
+
+Bentuk kontrak tidak berubah; hanya perilaku API yang diperbaiki. Menjawab permintaan frontend AR-14 dan AR-15.
+
+**Parameter query boolean (AR-14)**
+- Semua 21 parameter query bertipe `boolean` kini menerima `true`/`false`, sesuai serialisasi query OpenAPI. Huruf besar/kecil tidak berpengaruh.
+- Sebelumnya hanya `1`/`0` yang diterima, dan `?active=true` dibalas 422 `VALIDATION_FAILED`.
+- `1`/`0` tetap diterima. Nilai lain, misalnya `yes`, tetap 422.
+
+**Dashboard (AR-15)**
+- `GET /reports/dashboard` tidak lagi membalas 500 saat ada produk aktif dengan stok di bawah stok minimum.
+- Daftar `low_stock.items` tetap diurutkan dari selisih stok terhadap minimum yang paling kecil.
+
 ## 0.14.0 — 2026-12-16 (profil anggota dan total bunga)
 
 Ditambahkan (tidak memutus kontrak). Menjawab permintaan frontend AR-09 dan AR-13.
