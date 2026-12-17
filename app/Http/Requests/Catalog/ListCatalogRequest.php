@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Catalog;
 
+use App\Http\Requests\Concerns\AcceptsBooleanStrings;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ListCatalogRequest extends FormRequest
 {
+    use AcceptsBooleanStrings;
+
     /**
      * @return array<string, mixed>
      */

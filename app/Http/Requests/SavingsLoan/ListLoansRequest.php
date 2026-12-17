@@ -3,11 +3,14 @@
 namespace App\Http\Requests\SavingsLoan;
 
 use App\Enums\LoanStatus;
+use App\Http\Requests\Concerns\AcceptsBooleanStrings;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ListLoansRequest extends FormRequest
 {
+    use AcceptsBooleanStrings;
+
     /**
      * @return array<string, mixed>
      */

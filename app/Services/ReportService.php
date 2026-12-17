@@ -151,7 +151,7 @@ class ReportService
             'low_stock' => [
                 'count' => (clone $lowStock)->count(),
                 /** @var list<array{id: int, sku: string, name: string, stock_on_hand: int, min_stock: int}> */
-                'items' => (clone $lowStock)->orderByRaw('stock_on_hand - min_stock')->orderBy('id')->limit(5)
+                'items' => (clone $lowStock)->orderByRaw('CAST(stock_on_hand AS SIGNED) - CAST(min_stock AS SIGNED)')->orderBy('id')->limit(5)
                     ->get(['id', 'sku', 'name', 'stock_on_hand', 'min_stock'])
                     ->map(fn (Product $p) => ['id' => $p->id, 'sku' => $p->sku, 'name' => $p->name, 'stock_on_hand' => $p->stock_on_hand, 'min_stock' => $p->min_stock])
                     ->all(),

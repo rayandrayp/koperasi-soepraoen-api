@@ -174,6 +174,18 @@ it('menyajikan dashboard admin', function () {
         ->assertJsonPath('data.top_products_30d.0.product_id', $this->kopi->id);
 });
 
+it('memuat dashboard saat stok di bawah minimum (AR-15)', function () {
+    // Kolom stok BIGINT UNSIGNED: pengurutan tidak boleh menghasilkan nilai negatif di MySQL.
+    $hampir = productWithStock(5, ['name' => 'Hampir habis', 'min_stock' => 6]);
+    $kurang = productWithStock(4, ['name' => 'Deterjen Bubuk', 'min_stock' => 10]);
+
+    getReport('dashboard')->assertOk()
+        ->assertJsonPath('data.low_stock.count', 2)
+        ->assertJsonPath('data.low_stock.items.0.id', $kurang->id)
+        ->assertJsonPath('data.low_stock.items.0.stock_on_hand', 4)
+        ->assertJsonPath('data.low_stock.items.1.id', $hampir->id);
+});
+
 it('hanya untuk admin', function (Role $role) {
     $this->actingAs(userWithRole($role));
 

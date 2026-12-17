@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Report;
 
+use App\Http\Requests\Concerns\AcceptsBooleanStrings;
 use App\Http\Support\CsvExport;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StockReportRequest extends FormRequest
 {
+    use AcceptsBooleanStrings;
+
     /**
      * @return array<string, mixed>
      */
