@@ -99,3 +99,17 @@ it('mendeteksi setiap jenis baris anggota bermasalah', function () {
         ->and($errors[10])->toContain('Status harus salah satu dari: aktif, nonaktif')
         ->and($errors[11])->toContain('Unit kerja Gudang Lama nonaktif');
 });
+
+it('menilai tanggal_bergabung dengan hari WIB, bukan UTC (AR-17)', function () {
+    // 18 Des 02.00 WIB = 17 Des 19.00 UTC.
+    $this->travelTo('2026-12-17 19:00:00');
+    $batch = uploadMembers(MEMBER_HEADER.implode("\n", [
+        ',Hari Ini,Farmasi,,2026-12-18,,',
+        ',Besok Saja,Farmasi,,2026-12-19,,',
+    ]));
+
+    $rows = collect($this->getJson("/api/v1/imports/{$batch->id}/rows?per_page=100")->json('data'))->values();
+
+    expect($rows[0]['errors'])->toBe([])
+        ->and(implode(' | ', $rows[1]['errors']))->toContain('Tanggal bergabung tidak boleh melewati 2026-12-18');
+});

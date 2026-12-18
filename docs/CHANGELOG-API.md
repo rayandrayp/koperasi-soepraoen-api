@@ -2,6 +2,15 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.14.2 — 2026-12-18 (perbaikan bug)
+
+Bentuk kontrak tidak berubah; hanya perilaku API yang diperbaiki. Menjawab permintaan frontend AR-17.
+
+**Tanggal bergabung anggota (AR-17)**
+- Berlaku untuk `joined_at` di `POST /members` dan `PATCH /members/{member}`, serta `tanggal_bergabung` di `POST /imports/members`.
+- Batas "paling lambat hari ini" kini dihitung dengan tanggal WIB, sama seperti `purchased_on` dan tanggal di impor lain. Sebelumnya dihitung dengan UTC, sehingga antara pukul 00.00 dan 07.00 WIB tanggal hari itu ditolak.
+- Pesan error kini menyebut tanggalnya, misalnya "Tanggal bergabung tidak boleh melewati 2026-12-18.", bukan "melewati today".
+
 ## 0.14.1 — 2026-12-17 (perbaikan bug)
 
 Bentuk kontrak tidak berubah; hanya perilaku API yang diperbaiki. Menjawab permintaan frontend AR-14 dan AR-15.
