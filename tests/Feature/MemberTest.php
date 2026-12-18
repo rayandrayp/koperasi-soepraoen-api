@@ -86,7 +86,8 @@ it('memvalidasi data anggota sesuai aturan prototype', function (array $override
     'HP terlalu pendek' => [['phone' => '08123'], 'phone'],
     'potong gaji bukan kelipatan 1000' => [['salary_deduction_amount' => 250500], 'salary_deduction_amount'],
     'potong gaji melebihi 2 juta' => [['salary_deduction_amount' => 2001000], 'salary_deduction_amount'],
-    'tanggal bergabung di masa depan' => [['joined_at' => now()->addDay()->toDateString()], 'joined_at'],
+    // Besok menurut hari WIB (aturannya memakai WIB, AR-17); besok UTC bisa sama dengan hari ini WIB.
+    'tanggal bergabung di masa depan' => [fn () => ['joined_at' => now(config('koperasi.timezone'))->addDay()->toDateString()], 'joined_at'],
     'unit kerja tidak ada' => [['work_unit_id' => 999999], 'work_unit_id'],
 ]);
 
