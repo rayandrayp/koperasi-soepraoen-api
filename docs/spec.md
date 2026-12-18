@@ -207,6 +207,7 @@ Tentukan indeks dan constraint (unique barcode, unique nomor struk, unique kode 
 - Penjualan harian/periode (rentang: hari ini, 7 hari, 30 hari, bulan ini, kustom) per hari, per metode bayar, per kasir (pesanan online dihitung sebagai "kanal online"), laba kotor, produk terlaris.
 - Stok saat ini dan stok menipis, kartu stok per produk, rekap shift, saldo anggota & mutasi per anggota, riwayat batch potong gaji, rekonsiliasi saldo, pesanan online.
 - Ekspor CSV: UTF-8, pemisah koma, waktu WIB.
+- Unduhan Excel (`format=xlsx`) dan PDF (`format=pdf`) untuk semua laporan dan daftar yang bisa diekspor, termasuk simpan pinjam. Keduanya berkop koperasi, berisi ringkasan dan total, dan siap cetak A4 (lihat ASUMSI, kontrak 0.15.0).
 
 ### 7.8 Backup dan operasional
 - Backup database otomatis harian (spatie/laravel-backup atau `mysqldump` terjadwal) dengan retensi dan panduan restore yang diuji.

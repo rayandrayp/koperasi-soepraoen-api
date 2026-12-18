@@ -86,7 +86,7 @@ it('mengekspor daftar yang sudah ada dengan format=csv', function () {
 });
 
 it('menolak format tidak dikenal dan ekspor yang terlalu besar', function () {
-    $this->actingAs($this->admin)->getJson('/api/v1/reports/stock?format=xlsx')->assertUnprocessable()->assertJsonValidationErrors('format');
+    $this->actingAs($this->admin)->getJson('/api/v1/reports/stock?format=ods')->assertUnprocessable()->assertJsonValidationErrors('format');
 
     config(['koperasi.export_max_rows' => 1]);
     DB::transaction(fn () => app(StockLedger::class)->record($this->gula, StockMovementType::Adjustment, -1, reason: 'Rusak'));

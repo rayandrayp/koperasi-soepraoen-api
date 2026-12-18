@@ -255,7 +255,7 @@ Keputusan tambahan saat implementasi:
 
 ## Milestone 8 — laporan, ekspor, backup, hardening (disetujui pemilik proyek, 2026-12-11)
 
-- **Ekspor hanya CSV**, tanpa xlsx dan tanpa dependensi baru:
+- **Ekspor hanya CSV**, tanpa xlsx dan tanpa dependensi baru (diganti di kontrak 0.15.0: kini CSV, Excel, dan PDF):
   - UTF-8 dengan BOM agar terbaca rapi di Excel, pemisah koma, waktu WIB `Y-m-d H:i:s`.
   - Berisi seluruh hasil filter (tanpa paginasi), maksimal `EXPORT_MAX_ROWS` (default 50.000) baris.
   - Teks yang diawali `=`, `+`, `-`, `@`, tab, atau CR diberi awalan `'` untuk mencegah injeksi rumus spreadsheet. Angka negatif tetap angka.
@@ -433,6 +433,30 @@ Keputusan tambahan saat implementasi:
 ## Kontrak 0.14.0 — profil anggota dan total bunga (disetujui pemilik proyek, 2026-12-16)
 - **Nomor HP dan tanggal bergabung** ditampilkan ke anggota yang bersangkutan lewat `/me`. Anggota tidak dapat mengubahnya; perubahan tetap lewat admin.
 - **Total bunga** dihitung dari jadwal angsuran bila sudah ada, karena jadwal adalah sumber tagihan (impor pinjaman lama juga membuat jadwal lengkap). Sebelum ada jadwal, dihitung dengan rumus bunga flat yang sama dengan simulasi dan pembuatan jadwal, memakai `interest_rate_bp` yang disalin saat pengajuan.
+
+## Kontrak 0.15.0 — unduhan laporan Excel dan PDF (disetujui pemilik proyek, 2026-12-18)
+- **Keputusan "ekspor hanya CSV" (Milestone 8) diganti.** Pemilik proyek meminta semua laporan dapat diunduh rapi tanpa perlu dirapikan lagi, dengan pilihan PDF dan Excel. CSV tetap ada.
+- **Dependensi baru** (disetujui): `openspout/openspout` ^4.29 untuk Excel dan `dompdf/dompdf` ^3.1 untuk PDF.
+  - Persetujuan menyebut `barryvdh/laravel-dompdf`. Yang dipakai langsung `dompdf/dompdf`, pustaka yang dibungkus paket itu, karena kita tidak memakai facade atau config publish-nya. Dependensinya lebih sedikit.
+  - openspout 4.x dipilih karena 5.x mensyaratkan PHP 8.4, sedangkan proyek ini PHP ^8.3.
+- **Satu definisi laporan untuk tiga format** (`App\Http\Support\Export\Report`). Setiap kolom punya judul CSV, judul tampilan, dan tipe: teks, kode, angka, rupiah, tanggal, tanggal-jam, periode, ya/tidak, atau persen.
+- **CSV tidak berubah**: judul kolom snake_case, nilai mentah, nama berkas, dan batas baris sama seperti sebelumnya, agar pengolahan yang sudah ada tetap jalan. CSV hanya berisi tabel pertama laporan; untuk laporan penjualan itu rincian per hari.
+- **Excel**:
+  - Isi: kop koperasi (`STORE_*`), judul, periode, filter aktif, waktu cetak WIB dan nama pengunduh.
+  - Ringkasan masuk sheet "Ringkasan". Laporan penjualan berisi sheet per hari, per metode bayar, dan per kasir.
+  - Header berwarna dan dibekukan, filter kolom, format `Rp` dan tanggal sebagai angka/tanggal asli (bisa dihitung).
+  - Baris TOTAL memakai `SUBTOTAL(9, …)`, sehingga total ikut menyesuaikan saat kolom difilter. Nilainya dihitung Excel saat berkas dibuka.
+  - Pengaturan cetak: A4 lanskap (kartu stok dan mutasi: tegak), muat selebar halaman, header kolom diulang tiap halaman, dan nomor halaman.
+  - Teks selalu ditulis sebagai sel teks, sehingga nilai berawalan `=` tidak pernah menjadi rumus.
+- **PDF**:
+  - Isi: kop, kotak ringkasan, tabel bernomor dengan header berulang, baris total, catatan, "Halaman x dari y", dan tanda tangan "Dibuat oleh" (nama pengunduh) serta "Mengetahui" (`EXPORT_SIGNER_TITLE`, `EXPORT_SIGNER_NAME`; nama kosong = garis titik-titik untuk ditandatangani).
+  - Kota di atas tanggal tanda tangan: `EXPORT_CITY`.
+  - Tabel dipecah per halaman, karena dompdf melambat tajam pada satu tabel panjang (3.000 baris: 140 detik dan 4,9 GB). Setelah dipecah, 1.000 baris ≈ 34 halaman, sekitar 5 detik, dan 250 MB.
+  - Batas PDF `EXPORT_PDF_MAX_ROWS` (default 1.000 baris); di atas itu 422 dengan saran memakai Excel. Batas memori dinaikkan ke 512 MB selama render bila batas server lebih kecil.
+- **Nilai enum** ditampilkan dengan nama Indonesia di Excel/PDF (mis. `completed` → "Selesai"); CSV tetap nilai mentah.
+- **Ekspor baru simpan pinjam:** `format` di `GET /savings`, `GET /loans`, `GET /members/{member}/savings/transactions`, dan `GET /savings-loans/summary`. Ini memperluas keputusan AR-05: unduhan per kasir dan per metode bayar kini ada di Excel/PDF laporan penjualan.
+- **Daftar potongan dan realisasi tindak lanjut** punya rute baru tanpa `.csv` (`/deduction-list`, `/follow-up`) dengan `format` wajib `csv|xlsx|pdf`. Rute `.csv` lama tetap. Berkas baris bermasalah impor dan potong gaji tetap hanya CSV, karena dipakai untuk diperbaiki lalu diunggah ulang.
+- **`/me/orders`** tetap menerima `format` di kontrak, karena memakai request yang sama dengan `/orders`, tetapi endpoint anggota tidak mengunduh berkas. Ini sama seperti sebelumnya untuk CSV.
 
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.

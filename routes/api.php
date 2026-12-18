@@ -72,7 +72,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/products/{product}/photo', [ProductPhotoController::class, 'store'])->name('products.photo.store');
         Route::delete('/products/{product}/photo', [ProductPhotoController::class, 'destroy'])->name('products.photo.destroy');
 
-        Route::get('/products/{product}/stock-movements', [ProductStockController::class, 'movements'])->name('products.stock-movements');
+        Route::get('/products/{product}/stock-movements', [ProductStockController::class, 'movements'])->middleware('throttle:documents')->name('products.stock-movements');
         Route::post('/products/{product}/stock-adjustments', [ProductStockController::class, 'adjust'])->name('products.stock-adjustments');
 
         Route::apiResource('suppliers', SupplierController::class)->only(['index', 'store', 'update']);
@@ -87,7 +87,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/stocktakes/{stocktake}/cancel', [StocktakeController::class, 'cancel'])->name('stocktakes.cancel');
 
         Route::get('/shifts/current', [CashShiftController::class, 'current'])->name('shifts.current');
-        Route::get('/shifts', [CashShiftController::class, 'index'])->name('shifts.index');
+        Route::get('/shifts', [CashShiftController::class, 'index'])->middleware('throttle:documents')->name('shifts.index');
         Route::post('/shifts', [CashShiftController::class, 'store'])->name('shifts.store');
         Route::get('/shifts/{shift}', [CashShiftController::class, 'show'])->name('shifts.show');
         Route::post('/shifts/{shift}/close', [CashShiftController::class, 'close'])->name('shifts.close');
@@ -104,7 +104,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Saldo anggota (aplikasi anggota).
         Route::get('/me/wallet', [MemberWalletController::class, 'show'])->name('me.wallet');
-        Route::get('/me/wallet/transactions', [MemberWalletController::class, 'transactions'])->name('me.wallet.transactions');
+        Route::get('/me/wallet/transactions', [MemberWalletController::class, 'transactions'])->middleware('throttle:documents')->name('me.wallet.transactions');
         Route::put('/me/wallet/pin', [MemberWalletController::class, 'changePin'])->middleware('throttle:pin')->name('me.wallet.pin');
         Route::post('/me/pay-tokens', [MemberWalletController::class, 'issueToken'])->middleware('throttle:pin')->name('me.pay-tokens.store');
         Route::get('/me/pay-tokens/{payToken}', [MemberWalletController::class, 'showToken'])->name('me.pay-tokens.show');
@@ -123,7 +123,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/me/orders/{order}/cancel', [MemberOrderController::class, 'cancel'])->name('me.orders.cancel');
 
         // Pesanan online (staf).
-        Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('/orders', [OrderController::class, 'index'])->middleware('throttle:documents')->name('orders.index');
         Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::post('/orders/{order}/status', [OrderController::class, 'status'])->name('orders.status');
         Route::post('/orders/{order}/complete', [OrderController::class, 'complete'])->middleware('throttle:sales')->name('orders.complete');
@@ -144,23 +144,23 @@ Route::middleware('auth:sanctum')->group(function () {
         // Saldo anggota (admin).
         Route::get('/wallets/reconciliation', [WalletController::class, 'reconciliation'])->name('wallets.reconciliation');
         Route::get('/members/{member}/wallet', [WalletController::class, 'show'])->name('members.wallet');
-        Route::get('/members/{member}/wallet/transactions', [WalletController::class, 'transactions'])->name('members.wallet.transactions');
+        Route::get('/members/{member}/wallet/transactions', [WalletController::class, 'transactions'])->middleware('throttle:documents')->name('members.wallet.transactions');
         Route::post('/members/{member}/wallet/adjustments', [WalletController::class, 'adjust'])->name('members.wallet.adjustments');
         Route::post('/members/{member}/wallet/reset-pin', [WalletController::class, 'resetPin'])->name('members.wallet.reset-pin');
 
         // Laporan dan dashboard (admin).
         Route::middleware('throttle:reports')->prefix('reports')->name('reports.')->group(function () {
             Route::get('/dashboard', [ReportController::class, 'dashboard'])->name('dashboard');
-            Route::get('/sales', [ReportController::class, 'sales'])->name('sales');
-            Route::get('/sales/products', [ReportController::class, 'products'])->name('sales.products');
-            Route::get('/sales/transactions', [ReportController::class, 'transactions'])->name('sales.transactions');
-            Route::get('/stock', [ReportController::class, 'stock'])->name('stock');
-            Route::get('/wallets', [ReportController::class, 'wallets'])->name('wallets');
+            Route::get('/sales', [ReportController::class, 'sales'])->middleware('throttle:documents')->name('sales');
+            Route::get('/sales/products', [ReportController::class, 'products'])->middleware('throttle:documents')->name('sales.products');
+            Route::get('/sales/transactions', [ReportController::class, 'transactions'])->middleware('throttle:documents')->name('sales.transactions');
+            Route::get('/stock', [ReportController::class, 'stock'])->middleware('throttle:documents')->name('stock');
+            Route::get('/wallets', [ReportController::class, 'wallets'])->middleware('throttle:documents')->name('wallets');
         });
 
         // Top-up saldo potong gaji (admin).
         Route::get('/salary-topups/periods', [SalaryTopupController::class, 'periods'])->name('salary-topups.periods');
-        Route::get('/salary-topups', [SalaryTopupController::class, 'index'])->name('salary-topups.index');
+        Route::get('/salary-topups', [SalaryTopupController::class, 'index'])->middleware('throttle:documents')->name('salary-topups.index');
         Route::post('/salary-topups', [SalaryTopupController::class, 'store'])->name('salary-topups.store');
         Route::get('/salary-topups/{salaryTopup}', [SalaryTopupController::class, 'show'])->name('salary-topups.show');
         Route::get('/salary-topups/{salaryTopup}/items', [SalaryTopupController::class, 'items'])->name('salary-topups.items');
@@ -180,13 +180,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me/loans/{loan}', [MemberSavingsLoanController::class, 'loan'])->name('me.loans.show');
 
         // Simpan pinjam (admin).
-        Route::get('/savings-loans/summary', [SavingsController::class, 'summary'])->name('savings-loans.summary');
-        Route::get('/savings', [SavingsController::class, 'index'])->name('savings.index');
+        Route::get('/savings-loans/summary', [SavingsController::class, 'summary'])->middleware('throttle:documents')->name('savings-loans.summary');
+        Route::get('/savings', [SavingsController::class, 'index'])->middleware('throttle:documents')->name('savings.index');
         Route::get('/members/{member}/savings', [SavingsController::class, 'show'])->name('members.savings');
-        Route::get('/members/{member}/savings/transactions', [SavingsController::class, 'transactions'])->name('members.savings.transactions');
+        Route::get('/members/{member}/savings/transactions', [SavingsController::class, 'transactions'])->middleware('throttle:documents')->name('members.savings.transactions');
         Route::post('/members/{member}/savings/sukarela', [SavingsController::class, 'deposit'])->name('members.savings.sukarela');
         Route::post('/savings-transactions/{savingsTransaction}/reverse', [SavingsController::class, 'reverse'])->name('savings-transactions.reverse');
-        Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
+        Route::get('/loans', [LoanController::class, 'index'])->middleware('throttle:documents')->name('loans.index');
         Route::get('/loans/{loan}', [LoanController::class, 'show'])->name('loans.show');
         Route::post('/loans/{loan}/approve', [LoanController::class, 'approve'])->name('loans.approve');
         Route::post('/loans/{loan}/reject', [LoanController::class, 'reject'])->name('loans.reject');
@@ -203,6 +203,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/savings-loan-postings/{savingsLoanPosting}/issues', [SavingsLoanPostingController::class, 'issues'])->name('savings-loan-postings.issues');
         Route::get('/savings-loan-postings/{savingsLoanPosting}/deduction-list.csv', [SavingsLoanPostingController::class, 'deductionList'])->name('savings-loan-postings.deduction-list');
         Route::get('/savings-loan-postings/{savingsLoanPosting}/follow-up.csv', [SavingsLoanPostingController::class, 'followUp'])->name('savings-loan-postings.follow-up');
+        Route::get('/savings-loan-postings/{savingsLoanPosting}/deduction-list', [SavingsLoanPostingController::class, 'deductionListDocument'])->middleware('throttle:documents')->name('savings-loan-postings.deduction-list.document');
+        Route::get('/savings-loan-postings/{savingsLoanPosting}/follow-up', [SavingsLoanPostingController::class, 'followUpDocument'])->middleware('throttle:documents')->name('savings-loan-postings.follow-up.document');
         Route::post('/savings-loan-postings/{savingsLoanPosting}/realization', [SavingsLoanPostingController::class, 'realization'])->name('savings-loan-postings.realization');
         Route::post('/savings-loan-postings/{savingsLoanPosting}/post', [SavingsLoanPostingController::class, 'post'])->name('savings-loan-postings.post');
         Route::post('/savings-loan-postings/{savingsLoanPosting}/cancel', [SavingsLoanPostingController::class, 'cancel'])->name('savings-loan-postings.cancel');
@@ -214,7 +216,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
         Route::middleware('throttle:reports')->group(function () {
             Route::get('/audit-logs/actions', [AuditLogController::class, 'actions'])->name('audit-logs.actions');
-            Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+            Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('throttle:documents')->name('audit-logs.index');
         });
 
         Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');

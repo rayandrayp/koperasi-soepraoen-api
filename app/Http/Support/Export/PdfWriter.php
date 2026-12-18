@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Http\Support\Export;
+
+use Dompdf\Dompdf;
+use Dompdf\Options;
+use Illuminate\Http\Response;
+
+/**
+ * PDF A4 (lanskap untuk tabel lebar): kop koperasi, judul, periode/filter, ringkasan, tabel dengan header yang
+ * berulang di setiap halaman, baris total, catatan, tanda tangan, serta "Halaman x dari y" di kaki halaman.
+ */
+final class PdfWriter
+{
+    public function download(Report $report): Response
+    {
+        return new Response($this->render($report), 200, [
+            'Content-Type' => ExportFormat::Pdf->contentType(),
+            'Content-Disposition' => 'attachment; filename="'.$report->documentFilename(ExportFormat::Pdf).'"',
+        ]);
+    }
+
+    public function render(Report $report): string
+    {
+        // 1.000 baris ≈ 35 halaman ≈ 250 MB dan beberapa detik di dompdf; beri ruang bila batas server lebih kecil.
+        if ($this->bytes((string) ini_get('memory_limit')) < 512 * 1024 * 1024 && ini_get('memory_limit') !== '-1') {
+            @ini_set('memory_limit', '512M');
+        }
+        @set_time_limit(120);
+
+        $fontCache = storage_path('framework/cache/dompdf');
+        if (! is_dir($fontCache)) {
+            @mkdir($fontCache, 0775, true);
+        }
+
+        $options = new Options;
+        $options->setDefaultFont('DejaVu Sans');
+        $options->setIsRemoteEnabled(false);
+        $options->setIsPhpEnabled(false);
+        $options->setIsJavascriptEnabled(false);
+        $options->setFontCache($fontCache);
+        $options->setTempDir(sys_get_temp_dir());
+        $options->setChroot([base_path()]);
+        $options->setDpi(96);
+
+        $pdf = new Dompdf($options);
+        $pdf->setPaper('A4', $report->landscape ? 'landscape' : 'portrait');
+        $pdf->loadHtml(view('exports.report', $this->viewData($report))->render(), 'UTF-8');
+        $pdf->addInfo('Title', $report->title);
+        $pdf->addInfo('Author', ReportExport::letterhead()['cooperative']);
+        $pdf->render();
+
+        $canvas = $pdf->getCanvas();
+        $font = $pdf->getFontMetrics()->getFont('DejaVu Sans') ?? 'Helvetica';
+        $width = $canvas->get_width();
+        $height = $canvas->get_height();
+        $footer = ReportExport::letterhead()['cooperative'].' — '.$report->title;
+        $canvas->page_text(28, $height - 24, $footer, $font, 7, [0.37, 0.42, 0.39]);
+        $canvas->page_text($width - 110, $height - 24, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $font, 7, [0.37, 0.42, 0.39]);
+
+        return (string) $pdf->output();
+    }
+
+    private function bytes(string $value): int
+    {
+        $number = (int) $value;
+
+        return match (strtolower(substr(trim($value), -1))) {
+            'g' => $number * 1024 ** 3,
+            'm' => $number * 1024 ** 2,
+            'k' => $number * 1024,
+            default => $number,
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function viewData(Report $report): array
+    {
+        $tables = [];
+
+        foreach ($report->tables as $table) {
+            $columns = $table->documentColumns();
+            $rows = [];
+            $totals = array_fill(0, count($columns), 0);
+
+            // Lebar alami tiap kolom (karakter): isi terpanjang, minimal kata terpanjang di judulnya.
+            $natural = array_map(fn (Column $c) => max(array_map('mb_strlen', explode(' ', $c->label))), $columns);
+
+            foreach ($table->items() as $item) {
+                $cells = [];
+                foreach ($columns as $i => $column) {
+                    $raw = ($column->value)($item);
+                    $typed = Formatter::typed($raw, $column->type);
+                    // Nol di kolom rupiah ditulis "–" agar angka yang berarti mudah terlihat.
+                    $text = $column->type === ColumnType::Money && $typed === 0 ? '–' : Formatter::display($raw, $column->type);
+                    $cells[] = $text;
+                    $natural[$i] = max($natural[$i], mb_strlen($text));
+                    if ($column->total && is_numeric($typed)) {
+                        $totals[$i] += $typed;
+                    }
+                }
+                $rows[] = $cells;
+            }
+
+            foreach ($columns as $i => $column) {
+                if ($column->total && $rows !== []) {
+                    $natural[$i] = max($natural[$i], mb_strlen(Formatter::display((int) round($totals[$i]), $column->type)));
+                }
+            }
+
+            // Teks bebas dibatasi agar tidak memakan tempat kolom angka; teks panjang dibungkus.
+            $weights = array_map(fn (Column $c, int $n) => match (true) {
+                $c->wrap => min(max($n, 12), 36),
+                $c->type === ColumnType::Text => min(max($n, 6), 26),
+                $c->type === ColumnType::Code => min($n, 20),
+                default => $n,
+            } + 2.5, $columns, $natural);
+            $sum = array_sum($weights) ?: 1;
+            $hasWrap = array_filter($columns, fn (Column $c) => $c->wrap) !== [];
+            // Tabel dipecah per halaman: dompdf melambat tajam pada satu tabel panjang. Ukuran potongan dibuat
+            // longgar agar satu potongan muat satu halaman; header kolom diulang di setiap halaman.
+            $perPage = (int) floor(($report->landscape ? 30 : 46) * ($hasWrap ? 0.6 : 1));
+            $firstPage = max(6, $perPage - ($report->summary !== [] ? 12 : 6) - (count($tables) * 8));
+
+            $tables[] = [
+                'title' => $table->title,
+                'widths' => array_map(fn (float $w) => round($w / $sum * 97, 2), $weights),
+                'chunks' => $rows === [] ? [[]] : array_merge(
+                    [array_slice($rows, 0, $firstPage, true)],
+                    array_chunk(array_slice($rows, $firstPage, null, true), $perPage, true),
+                ),
+                'emptyText' => $table->emptyText,
+                'columns' => array_map(fn (Column $c) => [
+                    'label' => $c->label,
+                    'align' => match (true) {
+                        $c->type->isNumeric() => 'num',
+                        in_array($c->type, [ColumnType::Date, ColumnType::DateTime, ColumnType::Period, ColumnType::Boolean], true) => 'mid',
+                        default => $c->wrap ? 'wrap' : 'txt',
+                    },
+                    'nowrap' => ! $c->wrap && ! in_array($c->type, [ColumnType::Text, ColumnType::Code], true),
+                ], $columns),
+                'rows' => $rows,
+                'totals' => $table->hasTotals() && $rows !== [] ? array_map(
+                    fn (Column $c, int|float $sum) => $c->total ? Formatter::display((int) round($sum), $c->type === ColumnType::BasisPoints ? ColumnType::Integer : $c->type) : null,
+                    $columns,
+                    $totals,
+                ) : null,
+            ];
+        }
+
+        $head = ReportExport::letterhead();
+        $now = Formatter::now();
+
+        return [
+            'report' => $report,
+            'head' => $head,
+            'tables' => $tables,
+            'summary' => array_map(fn (array $s) => ['label' => $s['label'], 'value' => Formatter::display($s['value'], $s['type'])], $report->summary),
+            'printedAt' => $now->format('d/m/Y H:i').' WIB',
+            'signDate' => ($head['city'] !== '' ? $head['city'].', ' : '').Formatter::longDate($now->toDateString()),
+            'landscape' => $report->landscape,
+            'compact' => max(array_map(fn (array $t) => count($t['columns']), $tables) ?: [0]) > 12,
+        ];
+    }
+}

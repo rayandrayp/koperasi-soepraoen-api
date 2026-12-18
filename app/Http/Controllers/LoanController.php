@@ -9,24 +9,33 @@ use App\Exceptions\BusinessException;
 use App\Http\OpenApi\IdempotencyKeyHeader;
 use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\SavingsLoan\ApproveLoanRequest;
-use App\Http\Requests\SavingsLoan\ListLoansRequest;
+use App\Http\Requests\SavingsLoan\ExportLoansRequest;
 use App\Http\Requests\SavingsLoan\PayLoanInstallmentRequest;
 use App\Http\Requests\SavingsLoan\PayoffLoanRequest;
 use App\Http\Requests\SavingsLoan\RejectLoanRequest;
 use App\Http\Resources\LoanPaymentResource;
 use App\Http\Resources\LoanResource;
+use App\Http\Support\Export\Column;
+use App\Http\Support\Export\ColumnType;
+use App\Http\Support\Export\Formatter;
+use App\Http\Support\Export\Labels;
+use App\Http\Support\Export\Report;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use App\Http\Support\LocalDate;
 use App\Models\Loan;
+use App\Models\LoanInstallment;
 use App\Models\User;
 use App\Services\LoanCalculator;
 use App\Services\LoanService;
 use App\Services\SavingsLoanPeriods;
 use Dedoc\Scramble\Attributes\Response;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Pinjaman anggota (admin): pengajuan, pencairan, angsuran tunai, dan pelunasan dipercepat.
@@ -41,7 +50,7 @@ class LoanController extends Controller
     /**
      * Daftar pinjaman
      */
-    public function index(ListLoansRequest $request): AnonymousResourceCollection
+    public function index(ExportLoansRequest $request): AnonymousResourceCollection|HttpResponse
     {
         Gate::authorize('viewAny', Loan::class);
 
@@ -63,7 +72,47 @@ class LoanController extends Controller
                 ->where('number', 'like', mb_strtoupper($search).'%')
                 ->orWhereHas('member', fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('member_number', 'like', mb_strtoupper($search).'%'))));
 
-        return LoanResource::collection(ListQuery::sort($query, $request, '-submitted_at')->paginate(ListQuery::perPage($request)));
+        $query = ListQuery::sort($query, $request, '-submitted_at');
+
+        if ($format = ReportExport::requested($request)) {
+            return $this->listReport($query, $request, $cutoff)->download($request, $format);
+        }
+
+        return LoanResource::collection($query->paginate(ListQuery::perPage($request)));
+    }
+
+    /**
+     * @param  Builder<Loan>  $query
+     */
+    private function listReport(Builder $query, ExportLoansRequest $request, string $cutoff): Report
+    {
+        $unpaid = fn (Loan $l) => $l->installments->filter(fn (LoanInstallment $i) => $i->paid_at === null);
+        $overdue = fn (Loan $l) => $unpaid($l)->filter(fn (LoanInstallment $i) => $i->period < $cutoff);
+        $statuses = array_map(fn (string $s) => Labels::value(LoanStatus::class, $s), $request->statuses());
+
+        return Report::make('Laporan Pinjaman Anggota', 'pinjaman.csv')
+            ->filter('Diputuskan sejak', $request->filled('decided_from') ? Formatter::longDate($request->string('decided_from')->value()) : null)
+            ->filter('Status', $statuses === [] ? null : implode(', ', $statuses))
+            ->filter('Menunggak', $request->has('overdue') ? ($request->boolean('overdue') ? 'Ya' : 'Tidak') : null)
+            ->filter('Cari', $request->filled('q') ? $request->string('q')->value() : null)
+            ->table('Pinjaman', [
+                Column::code('nomor', 'No. pinjaman', fn (Loan $l) => $l->number)->width(15),
+                Column::code('no_anggota', 'No. anggota', fn (Loan $l) => $l->member->member_number)->width(12),
+                Column::text('nama', 'Nama anggota', fn (Loan $l) => $l->member->name)->width(22),
+                Column::text('status', 'Status', fn (Loan $l) => $l->status)->width(13),
+                Column::date('diajukan', 'Diajukan', fn (Loan $l) => $l->submitted_at),
+                Column::money('pokok', 'Pokok pinjaman', fn (Loan $l) => $l->amount)->withTotal(),
+                Column::integer('tenor', 'Tenor (bln)', fn (Loan $l) => $l->tenor)->width(8),
+                Column::make('bunga_per_bulan', 'Bunga/bln', ColumnType::BasisPoints, fn (Loan $l) => $l->interest_rate_bp),
+                Column::money('angsuran_per_bulan', 'Angsuran/bln', fn (Loan $l) => $l->installments->first()?->total() ?? 0),
+                Column::integer('angsuran_dibayar', 'Sudah dibayar (x)', fn (Loan $l) => $l->installments->count() - $unpaid($l)->count())->width(9),
+                // Hanya pinjaman berjalan yang punya sisa pokok; pengajuan/ditolak belum (atau tidak) dicairkan.
+                Column::money('sisa_pokok', 'Sisa pokok', fn (Loan $l) => $l->status === LoanStatus::Active ? $l->amount - $l->principal_paid : 0)->withTotal(),
+                Column::integer('tunggakan_kali', 'Tunggakan (x)', fn (Loan $l) => $overdue($l)->count())->width(9),
+                Column::money('tunggakan', 'Nominal tunggakan', fn (Loan $l) => $overdue($l)->sum(fn (LoanInstallment $i) => $i->total()))->withTotal(),
+                Column::date('lunas', 'Lunas', fn (Loan $l) => $l->paid_off_at),
+            ], $query)
+            ->note('Sisa pokok hanya dihitung untuk pinjaman berjalan; pengajuan, ditolak, dan lunas ditulis 0. Tunggakan = angsuran belum dibayar yang periodenya sudah lewat atau sudah diposting. Bunga flat per bulan dari pokok pinjaman.');
     }
 
     /**

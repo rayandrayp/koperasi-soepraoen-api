@@ -15,6 +15,7 @@ use App\Services\LoanService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use OpenSpout\Reader\XLSX\Reader;
 
 beforeEach(function () {
     $this->travelTo('2026-12-11 03:00:00');
@@ -361,4 +362,35 @@ it('hanya admin yang mengelola potong gaji simpan pinjam', function () {
         uploadRealization($id, realizationCsv([]))->assertForbidden();
         postPosting($id, 0)->assertForbidden();
     }
+});
+
+it('mengunduh daftar potongan dan realisasi tindak lanjut sebagai Excel, PDF, atau CSV', function () {
+    $a = memberWithSavings(1000000);
+    postingLoanFor($a);
+    $this->actingAs($this->admin);
+    $id = createPosting()->assertCreated()->json('data.id');
+
+    $response = $this->get("/api/v1/savings-loan-postings/{$id}/deduction-list?format=xlsx")
+        ->assertOk()
+        ->assertDownload('Daftar Potongan Gaji Simpan Pinjam 2026-12.xlsx');
+    $reader = new Reader;
+    $reader->open($response->baseResponse->getFile()->getPathname());
+    $rows = [];
+    foreach ($reader->getSheetIterator() as $sheet) {
+        foreach ($sheet->getRowIterator() as $row) {
+            $rows[] = $row->toArray();
+        }
+    }
+    $reader->close();
+    expect(collect($rows)->firstWhere(0, $a->member_number))->toBe([$a->member_number, $a->name, $a->workUnit->name, 50000, 112000, 162000])
+        ->and(collect($rows)->firstWhere(0, 'TOTAL'))->not->toBeNull();
+
+    $this->get("/api/v1/savings-loan-postings/{$id}/deduction-list?format=pdf")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    $this->get("/api/v1/savings-loan-postings/{$id}/follow-up?format=pdf")->assertOk()->assertDownload('Realisasi Potong Gaji Perlu Tindak Lanjut 2026-12.pdf');
+
+    // CSV lewat rute baru sama dengan berkas .csv lama.
+    expect(csvRows($this->get("/api/v1/savings-loan-postings/{$id}/deduction-list?format=csv")->assertOk()))
+        ->toBe(postingCsvRows($this->get("/api/v1/savings-loan-postings/{$id}/deduction-list.csv")->assertOk()));
+
+    $this->getJson("/api/v1/savings-loan-postings/{$id}/deduction-list")->assertUnprocessable()->assertJsonValidationErrors('format');
 });

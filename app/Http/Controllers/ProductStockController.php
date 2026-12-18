@@ -3,10 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Enums\StockAdjustmentReason;
+use App\Enums\StockMovementType;
 use App\Http\Requests\Stock\ListStockMovementsRequest;
 use App\Http\Requests\Stock\StoreStockAdjustmentRequest;
 use App\Http\Resources\StockMovementResource;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\Column;
+use App\Http\Support\Export\ColumnType;
+use App\Http\Support\Export\Labels;
+use App\Http\Support\Export\Report;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use App\Http\Support\LocalDate;
 use App\Models\Product;
@@ -16,7 +21,7 @@ use App\Services\StockAdjustmentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class ProductStockController extends Controller
 {
@@ -27,7 +32,7 @@ class ProductStockController extends Controller
      *
      * Semua mutasi stok produk, terbaru di atas. `stock_after` = stok setelah mutasi.
      */
-    public function movements(ListStockMovementsRequest $request, Product $product): AnonymousResourceCollection|StreamedResponse
+    public function movements(ListStockMovementsRequest $request, Product $product): AnonymousResourceCollection|Response
     {
         Gate::authorize('manageStock', $product);
 
@@ -40,16 +45,24 @@ class ProductStockController extends Controller
 
         $query = ListQuery::sort($query, $request, '-created_at');
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery($query, "kartu-stok-{$product->sku}.csv", [
-                'waktu' => fn (StockMovement $m) => $m->created_at,
-                'tipe' => fn (StockMovement $m) => $m->type,
-                'jumlah' => fn (StockMovement $m) => $m->quantity,
-                'stok_setelah' => fn (StockMovement $m) => $m->stock_after,
-                'referensi' => fn (StockMovement $m) => $m->reference_type === null ? null : "{$m->reference_type}#{$m->reference_id}",
-                'alasan' => fn (StockMovement $m) => $m->reason,
-                'oleh' => fn (StockMovement $m) => $m->user?->name,
-            ]);
+        if ($format = ReportExport::requested($request)) {
+            return Report::make('Kartu Stok '.$product->name, "kartu-stok-{$product->sku}.csv")
+                ->dates($request->filled('from') ? $request->string('from')->value() : null, $request->filled('to') ? $request->string('to')->value() : null)
+                ->filter('SKU', $product->sku)
+                ->filter('Tipe', $request->filled('type') ? Labels::value(StockMovementType::class, $request->string('type')->value()) : null)
+                ->summary('Stok fisik saat ini', $product->stock_on_hand, ColumnType::Integer)
+                ->table('Kartu stok', [
+                    Column::dateTime('waktu', 'Waktu', fn (StockMovement $m) => $m->created_at),
+                    Column::text('tipe', 'Tipe', fn (StockMovement $m) => $m->type)->width(16),
+                    Column::integer('jumlah', 'Jumlah', fn (StockMovement $m) => $m->quantity)->withTotal(),
+                    Column::integer('stok_setelah', 'Stok setelah', fn (StockMovement $m) => $m->stock_after),
+                    Column::code('referensi', 'Referensi', fn (StockMovement $m) => $m->reference_type === null ? null : "{$m->reference_type}#{$m->reference_id}")->width(20),
+                    Column::text('alasan', 'Alasan', fn (StockMovement $m) => $m->reason)->width(26)->wrap(),
+                    Column::text('oleh', 'Oleh', fn (StockMovement $m) => $m->user?->name)->width(16),
+                ], $query)
+                ->note('Jumlah positif = stok masuk, negatif = stok keluar.')
+                ->portrait()
+                ->download($request, $format);
         }
 
         return StockMovementResource::collection($query->paginate(ListQuery::perPage($request)));

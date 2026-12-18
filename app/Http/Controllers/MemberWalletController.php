@@ -10,7 +10,7 @@ use App\Http\Resources\PayTokenResource;
 use App\Http\Resources\PosBillScanResource;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionResource;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\WalletTransactionQuery;
 use App\Models\Member;
 use App\Models\PosBill;
@@ -22,7 +22,7 @@ use App\Services\WalletPinService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Saldo milik anggota yang sedang masuk (aplikasi anggota).
@@ -48,12 +48,12 @@ class MemberWalletController extends Controller
     /**
      * Mutasi saldo saya
      */
-    public function transactions(ListWalletTransactionsRequest $request): AnonymousResourceCollection|StreamedResponse
+    public function transactions(ListWalletTransactionsRequest $request): AnonymousResourceCollection|Response
     {
         $member = $this->member($request);
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery(WalletTransactionQuery::query($member->wallet, $request), 'mutasi-saldo.csv', WalletTransactionQuery::csvColumns());
+        if ($format = ReportExport::requested($request)) {
+            return WalletTransactionQuery::report($member, $request, 'mutasi-saldo.csv')->download($request, $format);
         }
 
         return WalletTransactionResource::collection(WalletTransactionQuery::paginate($member->wallet, $request));

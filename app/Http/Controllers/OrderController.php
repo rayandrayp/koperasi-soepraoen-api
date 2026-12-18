@@ -2,20 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderPaymentMethod;
 use App\Enums\OrderStatus;
 use App\Http\Requests\Order\AdvanceOrderRequest;
 use App\Http\Requests\Order\CancelOrderRequest;
 use App\Http\Requests\Order\CompleteOrderRequest;
 use App\Http\Requests\Order\ListOrdersRequest;
 use App\Http\Resources\OrderResource;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\Column;
+use App\Http\Support\Export\Labels;
+use App\Http\Support\Export\Report;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\OrderQuery;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\OrderService;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Pemrosesan pesanan online oleh staf toko.
@@ -27,27 +31,34 @@ class OrderController extends Controller
     /**
      * Daftar pesanan
      */
-    public function index(ListOrdersRequest $request): AnonymousResourceCollection|StreamedResponse
+    public function index(ListOrdersRequest $request): AnonymousResourceCollection|Response
     {
         Gate::authorize('viewAny', Order::class);
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery(OrderQuery::filter(Order::query()->with(['member', 'sale']), $request, search: true), 'pesanan.csv', [
-                'nomor' => fn (Order $o) => $o->number,
-                'dibuat' => fn (Order $o) => $o->created_at,
-                'no_anggota' => fn (Order $o) => $o->member->member_number,
-                'nama' => fn (Order $o) => $o->member->name,
-                'metode_bayar' => fn (Order $o) => $o->payment_method,
-                'status' => fn (Order $o) => $o->effectiveStatus(),
-                'total' => fn (Order $o) => $o->total,
-                'dibayar' => fn (Order $o) => $o->paid_at,
-                'selesai' => fn (Order $o) => $o->completed_at,
-                'struk' => fn (Order $o) => $o->sale?->number,
-                'dibatalkan' => fn (Order $o) => $o->cancelled_at,
-                'alasan_batal' => fn (Order $o) => $o->cancel_reason,
-                'refund_saldo' => fn (Order $o) => $o->wallet_refunded,
-                'refund_tunai_qris' => fn (Order $o) => $o->qris_refunded_cash,
-            ]);
+        if ($format = ReportExport::requested($request)) {
+            return Report::make('Laporan Pesanan Online', 'pesanan.csv')
+                ->dates($request->filled('from') ? $request->string('from')->value() : null, $request->filled('to') ? $request->string('to')->value() : null)
+                ->filter('Cari', $request->filled('q') ? $request->string('q')->value() : null)
+                ->filter('Status', $request->filled('status') ? Labels::value(OrderStatus::class, $request->string('status')->value()) : null)
+                ->filter('Metode bayar', $request->filled('payment_method') ? Labels::value(OrderPaymentMethod::class, $request->string('payment_method')->value()) : null)
+                ->filter('Berjalan', $request->has('active') ? ($request->boolean('active') ? 'Ya' : 'Tidak') : null)
+                ->table('Pesanan', [
+                    Column::code('nomor', 'No. pesanan', fn (Order $o) => $o->number),
+                    Column::dateTime('dibuat', 'Dibuat', fn (Order $o) => $o->created_at),
+                    Column::code('no_anggota', 'No. anggota', fn (Order $o) => $o->member->member_number)->width(12),
+                    Column::text('nama', 'Nama anggota', fn (Order $o) => $o->member->name)->width(22),
+                    Column::text('metode_bayar', 'Metode bayar', fn (Order $o) => $o->payment_method)->width(13),
+                    Column::text('status', 'Status', fn (Order $o) => $o->effectiveStatus())->width(16),
+                    Column::money('total', 'Total', fn (Order $o) => $o->total)->withTotal(),
+                    Column::dateTime('dibayar', 'Dibayar', fn (Order $o) => $o->paid_at),
+                    Column::dateTime('selesai', 'Selesai', fn (Order $o) => $o->completed_at),
+                    Column::code('struk', 'No. struk', fn (Order $o) => $o->sale?->number),
+                    Column::dateTime('dibatalkan', 'Dibatalkan', fn (Order $o) => $o->cancelled_at),
+                    Column::text('alasan_batal', 'Alasan batal', fn (Order $o) => $o->cancel_reason)->width(22)->wrap(),
+                    Column::money('refund_saldo', 'Refund saldo', fn (Order $o) => $o->wallet_refunded)->withTotal(),
+                    Column::money('refund_tunai_qris', 'Refund tunai (QRIS)', fn (Order $o) => $o->qris_refunded_cash)->withTotal(),
+                ], OrderQuery::filter(Order::query()->with(['member', 'sale']), $request, search: true))
+                ->download($request, $format);
         }
 
         return OrderResource::collection(OrderQuery::paginate(Order::query()->with(['member', 'items']), $request, search: true));

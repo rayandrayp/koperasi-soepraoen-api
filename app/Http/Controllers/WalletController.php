@@ -9,7 +9,7 @@ use App\Http\Requests\Wallet\ReconciliationRequest;
 use App\Http\Requests\Wallet\StoreWalletAdjustmentRequest;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionResource;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\LocalDate;
 use App\Http\Support\WalletTransactionQuery;
 use App\Models\Member;
@@ -21,11 +21,11 @@ use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
+
 /**
  * Pengelolaan saldo anggota oleh admin. Tidak ada top-up tunai/online dan tidak ada penarikan.
  */
-use Symfony\Component\HttpFoundation\StreamedResponse;
-
 class WalletController extends Controller
 {
     public function __construct(
@@ -46,12 +46,12 @@ class WalletController extends Controller
     /**
      * Mutasi saldo anggota
      */
-    public function transactions(ListWalletTransactionsRequest $request, Member $member): AnonymousResourceCollection|StreamedResponse
+    public function transactions(ListWalletTransactionsRequest $request, Member $member): AnonymousResourceCollection|HttpResponse
     {
         Gate::authorize('view', Wallet::class);
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery(WalletTransactionQuery::query($member->wallet, $request), "mutasi-saldo-{$member->member_number}.csv", WalletTransactionQuery::csvColumns());
+        if ($format = ReportExport::requested($request)) {
+            return WalletTransactionQuery::report($member, $request, "mutasi-saldo-{$member->member_number}.csv")->download($request, $format);
         }
 
         return WalletTransactionResource::collection(WalletTransactionQuery::paginate($member->wallet, $request));

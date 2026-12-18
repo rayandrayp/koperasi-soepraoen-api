@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Report;
 
 use App\Http\Requests\Concerns\AcceptsBooleanStrings;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -24,7 +24,7 @@ class StockReportRequest extends FormRequest
             'is_active' => ['sometimes', 'boolean'],
             /** Hanya produk dengan stok fisik ≤ stok minimum. */
             'low_stock' => ['sometimes', 'boolean'],
-            ...CsvExport::rules(),
+            ...ReportExport::rules(),
             ...ListQuery::rules(['name', 'sku', 'stock_on_hand', 'stock_value']),
         ];
     }

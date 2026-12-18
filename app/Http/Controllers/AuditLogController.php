@@ -4,15 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AuditLog\ListAuditLogsRequest;
 use App\Http\Resources\AuditLogResource;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\Column;
+use App\Http\Support\Export\Report;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use App\Http\Support\LocalDate;
 use App\Models\AuditLog;
+use App\Models\User;
 use App\Support\AuditSubject;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class AuditLogController extends Controller
 {
@@ -23,7 +26,7 @@ class AuditLogController extends Controller
      * yang diakhiri titik (`wallet.`). `auditable_type` memakai nama pendek yang sama dengan
      * `auditable.type` di respons. Membuka audit log tidak ikut dicatat.
      */
-    public function index(ListAuditLogsRequest $request): AnonymousResourceCollection|StreamedResponse
+    public function index(ListAuditLogsRequest $request): AnonymousResourceCollection|Response
     {
         Gate::authorize('viewAny', AuditLog::class);
 
@@ -43,17 +46,23 @@ class AuditLogController extends Controller
 
         $query = ListQuery::sort($query, $request, '-created_at');
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery($query, 'audit-log.csv', [
-                'waktu' => fn (AuditLog $log) => $log->created_at,
-                'aksi' => fn (AuditLog $log) => $log->action,
-                'pengguna' => fn (AuditLog $log) => $log->user?->username,
-                'objek' => fn (AuditLog $log) => AuditSubject::alias($log->auditable_type),
-                'objek_id' => fn (AuditLog $log) => $log->auditable_id,
-                'nilai_lama' => fn (AuditLog $log) => $log->old_values === null ? null : json_encode($log->old_values, JSON_UNESCAPED_UNICODE),
-                'nilai_baru' => fn (AuditLog $log) => $log->new_values === null ? null : json_encode($log->new_values, JSON_UNESCAPED_UNICODE),
-                'ip' => fn (AuditLog $log) => $log->ip_address,
-            ]);
+        if ($format = ReportExport::requested($request)) {
+            return Report::make('Log Audit', 'audit-log.csv')
+                ->dates($request->filled('from') ? $request->string('from')->value() : null, $request->filled('to') ? $request->string('to')->value() : null)
+                ->filter('Aksi', $action !== '' ? $action : null)
+                ->filter('Pengguna', $request->filled('user_id') ? (string) User::query()->whereKey($request->integer('user_id'))->value('username') : null)
+                ->filter('Objek', $request->filled('auditable_type') ? $request->string('auditable_type')->value().' #'.$request->integer('auditable_id') : null)
+                ->table('Log audit', [
+                    Column::dateTime('waktu', 'Waktu', fn (AuditLog $log) => $log->created_at),
+                    Column::code('aksi', 'Aksi', fn (AuditLog $log) => $log->action)->width(24),
+                    Column::code('pengguna', 'Pengguna', fn (AuditLog $log) => $log->user?->username)->width(14),
+                    Column::code('objek', 'Objek', fn (AuditLog $log) => AuditSubject::alias($log->auditable_type))->width(14),
+                    Column::integer('objek_id', 'ID objek', fn (AuditLog $log) => $log->auditable_id)->width(9),
+                    Column::text('nilai_lama', 'Nilai lama', fn (AuditLog $log) => $log->old_values === null ? null : json_encode($log->old_values, JSON_UNESCAPED_UNICODE))->width(40)->wrap(),
+                    Column::text('nilai_baru', 'Nilai baru', fn (AuditLog $log) => $log->new_values === null ? null : json_encode($log->new_values, JSON_UNESCAPED_UNICODE))->width(40)->wrap(),
+                    Column::code('ip', 'Alamat IP', fn (AuditLog $log) => $log->ip_address)->width(14),
+                ], $query)
+                ->download($request, $format);
         }
 
         return AuditLogResource::collection($query->paginate(ListQuery::perPage($request)));

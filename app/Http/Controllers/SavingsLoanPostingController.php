@@ -2,18 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DeductionResult;
 use App\Http\OpenApi\IdempotencyKeyHeader;
 use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\SavingsLoanPosting\ListSavingsLoanPostingItemsRequest;
 use App\Http\Requests\SavingsLoanPosting\ListSavingsLoanPostingsRequest;
+use App\Http\Requests\SavingsLoanPosting\PostingDocumentRequest;
 use App\Http\Requests\SavingsLoanPosting\PostSavingsLoanPostingRequest;
 use App\Http\Requests\SavingsLoanPosting\StoreSavingsLoanPostingRequest;
 use App\Http\Requests\SavingsLoanPosting\UploadRealizationRequest;
 use App\Http\Resources\SavingsLoanPostingIssueResource;
 use App\Http\Resources\SavingsLoanPostingItemResource;
 use App\Http\Resources\SavingsLoanPostingResource;
+use App\Http\Support\Export\Column;
+use App\Http\Support\Export\ExportFormat;
+use App\Http\Support\Export\Formatter;
+use App\Http\Support\Export\Report;
 use App\Http\Support\ListQuery;
 use App\Models\SavingsLoanPosting;
+use App\Models\SavingsLoanPostingItem;
 use App\Models\User;
 use App\Services\LoanCalculator;
 use App\Services\SalaryTopupService;
@@ -228,6 +235,71 @@ class SavingsLoanPostingController extends Controller
         $posting = $this->postings->cancel($savingsLoanPosting);
 
         return new SavingsLoanPostingResource($posting->load(self::RELATIONS));
+    }
+
+    /**
+     * Daftar potongan (Excel/PDF/CSV)
+     *
+     * Daftar potongan gaji simpan pinjam per anggota untuk bagian keuangan, dengan kop, total, dan tanda tangan.
+     * Isi sama dengan `deduction-list.csv`.
+     */
+    public function deductionListDocument(PostingDocumentRequest $request, SavingsLoanPosting $savingsLoanPosting): Response
+    {
+        Gate::authorize('view', $savingsLoanPosting);
+        $period = $savingsLoanPosting->period;
+
+        return Report::make('Daftar Potongan Gaji Simpan Pinjam', "daftar-potongan-simpan-pinjam-{$period}.csv")
+            ->periodText('Periode potong gaji '.Formatter::period($period), $period)
+            ->portrait()
+            ->table('Daftar potongan', [
+                Column::period('periode', 'Periode', fn () => $period)->csvOnly(),
+                Column::code('no_anggota', 'No. anggota', fn (SavingsLoanPostingItem $i) => $i->member->member_number)->width(13),
+                Column::text('nama', 'Nama anggota', fn (SavingsLoanPostingItem $i) => $i->member->name)->width(26),
+                Column::text('unit_kerja', 'Unit kerja', fn (SavingsLoanPostingItem $i) => $i->member->workUnit->name)->width(18),
+                Column::money('simpanan_wajib', 'Simpanan wajib', fn (SavingsLoanPostingItem $i) => $i->wajib_amount)->withTotal(),
+                Column::money('angsuran', 'Angsuran pinjaman', fn (SavingsLoanPostingItem $i) => $i->installment_amount)->withTotal(),
+                Column::money('total_potong', 'Total potong', fn (SavingsLoanPostingItem $i) => $i->total_amount)->withTotal(),
+            ], $this->postings->itemsForExport($savingsLoanPosting)->all())
+            ->download($request, ExportFormat::from($request->string('format')->value()));
+    }
+
+    /**
+     * Realisasi perlu tindak lanjut (Excel/PDF/CSV)
+     *
+     * Anggota yang tidak terpotong penuh, dana belum teralokasi, dan baris berkas realisasi yang tidak cocok.
+     * Isi sama dengan `follow-up.csv`.
+     */
+    public function followUpDocument(PostingDocumentRequest $request, SavingsLoanPosting $savingsLoanPosting): Response
+    {
+        Gate::authorize('view', $savingsLoanPosting);
+        $period = $savingsLoanPosting->period;
+        $rows = [];
+
+        foreach ($this->postings->itemsForExport($savingsLoanPosting) as $item) {
+            if ($item->status === null || ($item->status === DeductionResult::Full && $item->unallocated === 0)) {
+                continue;
+            }
+            $rows[] = [null, $item->member->member_number, $item->member->name, $item->total_amount, $item->deducted ?? 0, $item->unallocated, $item->status->label(), $item->note];
+        }
+        foreach ($savingsLoanPosting->issues as $issue) {
+            $rows[] = [$issue->row_number, $issue->member_number, $issue->name, null, $issue->raw_amount, $issue->amount ?? 0, $issue->issue->label(), $issue->note];
+        }
+
+        return Report::make('Realisasi Potong Gaji Perlu Tindak Lanjut', "realisasi-perlu-tindak-lanjut-{$period}.csv")
+            ->periodText('Periode potong gaji '.Formatter::period($period), $period)
+            ->table('Perlu tindak lanjut', [
+                Column::period('periode', 'Periode', fn () => $period)->csvOnly(),
+                Column::integer('baris', 'Baris berkas', fn (array $r) => $r[0])->width(8),
+                Column::code('no_anggota', 'No. anggota', fn (array $r) => $r[1])->width(13),
+                Column::text('nama', 'Nama', fn (array $r) => $r[2])->width(24),
+                Column::money('total_potong', 'Seharusnya dipotong', fn (array $r) => $r[3])->withTotal(),
+                Column::money('terpotong', 'Terpotong', fn (array $r) => $r[4])->withTotal(),
+                Column::money('belum_teralokasi', 'Belum teralokasi', fn (array $r) => $r[5])->withTotal(),
+                Column::text('status', 'Status', fn (array $r) => $r[6])->width(20),
+                Column::text('keterangan', 'Keterangan', fn (array $r) => $r[7])->width(30)->wrap(),
+            ], $rows, 'Tidak ada yang perlu ditindaklanjuti.')
+            ->note('Baris berkas terisi untuk baris realisasi yang tidak cocok dengan daftar potongan.')
+            ->download($request, ExportFormat::from($request->string('format')->value()));
     }
 
     private static function csv(string $content, string $filename): Response

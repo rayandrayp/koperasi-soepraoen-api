@@ -5,7 +5,7 @@ namespace App\Http\Requests\Order;
 use App\Enums\OrderPaymentMethod;
 use App\Enums\OrderStatus;
 use App\Http\Requests\Concerns\AcceptsBooleanStrings;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -33,7 +33,7 @@ class ListOrdersRequest extends FormRequest
             'from' => ['sometimes', 'date_format:Y-m-d'],
             /** Tanggal pesanan sampai (Y-m-d, zona waktu toko). */
             'to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:from'],
-            ...CsvExport::rules(),
+            ...ReportExport::rules(),
             ...ListQuery::rules(['created_at', 'total', 'number']),
         ];
     }

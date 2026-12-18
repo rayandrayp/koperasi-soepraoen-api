@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CashShiftStatus;
 use App\Enums\Role;
 use App\Http\Requests\Shift\CloseShiftRequest;
 use App\Http\Requests\Shift\ListShiftsRequest;
 use App\Http\Requests\Shift\OpenShiftRequest;
 use App\Http\Resources\CashShiftResource;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\Column;
+use App\Http\Support\Export\Labels;
+use App\Http\Support\Export\Report;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use App\Http\Support\LocalDate;
 use App\Models\CashShift;
@@ -17,7 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class CashShiftController extends Controller
 {
@@ -28,7 +32,7 @@ class CashShiftController extends Controller
      *
      * Kasir hanya melihat shift miliknya; admin melihat semua dan dapat memfilter `user_id`.
      */
-    public function index(ListShiftsRequest $request): AnonymousResourceCollection|StreamedResponse
+    public function index(ListShiftsRequest $request): AnonymousResourceCollection|Response
     {
         Gate::authorize('viewAny', CashShift::class);
 
@@ -45,20 +49,26 @@ class CashShiftController extends Controller
 
         $query = ListQuery::sort($query, $request, '-opened_at');
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery($query, 'shift.csv', [
-                'id' => fn (CashShift $s) => $s->id,
-                'kasir' => fn (CashShift $s) => $s->user->name,
-                'status' => fn (CashShift $s) => $s->status,
-                'dibuka' => fn (CashShift $s) => $s->opened_at,
-                'ditutup' => fn (CashShift $s) => $s->closed_at,
-                'ditutup_oleh' => fn (CashShift $s) => $s->closer?->name,
-                'kas_awal' => fn (CashShift $s) => $s->opening_cash,
-                'kas_seharusnya' => fn (CashShift $s) => $s->expected_cash,
-                'kas_fisik' => fn (CashShift $s) => $s->counted_cash,
-                'selisih' => fn (CashShift $s) => $s->cash_difference,
-                'catatan' => fn (CashShift $s) => $s->closing_note,
-            ]);
+        if ($format = ReportExport::requested($request)) {
+            return Report::make('Laporan Shift Kasir', 'shift.csv')
+                ->dates($request->filled('from') ? $request->string('from')->value() : null, $request->filled('to') ? $request->string('to')->value() : null)
+                ->filter('Kasir', $userId !== null ? (string) User::query()->whereKey($userId)->value('name') : null)
+                ->filter('Status', $request->filled('status') ? Labels::value(CashShiftStatus::class, $request->string('status')->value()) : null)
+                ->table('Shift', [
+                    Column::integer('id', 'ID', fn (CashShift $s) => $s->id)->width(7),
+                    Column::text('kasir', 'Kasir', fn (CashShift $s) => $s->user->name)->width(18),
+                    Column::text('status', 'Status', fn (CashShift $s) => $s->status)->width(9),
+                    Column::dateTime('dibuka', 'Dibuka', fn (CashShift $s) => $s->opened_at),
+                    Column::dateTime('ditutup', 'Ditutup', fn (CashShift $s) => $s->closed_at),
+                    Column::text('ditutup_oleh', 'Ditutup oleh', fn (CashShift $s) => $s->closer?->name)->width(16),
+                    Column::money('kas_awal', 'Kas awal', fn (CashShift $s) => $s->opening_cash)->withTotal(),
+                    Column::money('kas_seharusnya', 'Kas seharusnya', fn (CashShift $s) => $s->expected_cash)->withTotal(),
+                    Column::money('kas_fisik', 'Kas fisik', fn (CashShift $s) => $s->counted_cash)->withTotal(),
+                    Column::money('selisih', 'Selisih', fn (CashShift $s) => $s->cash_difference)->withTotal(),
+                    Column::text('catatan', 'Catatan', fn (CashShift $s) => $s->closing_note)->width(28)->wrap(),
+                ], $query)
+                ->note('Selisih = kas fisik − kas seharusnya; negatif berarti kas kurang.')
+                ->download($request, $format);
         }
 
         return CashShiftResource::collection($query->paginate(ListQuery::perPage($request)));
