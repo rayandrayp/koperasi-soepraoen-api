@@ -185,3 +185,15 @@ it('menampilkan saldo anggota di daftar dan detail', function () {
     $this->getJson('/api/v1/members')->assertOk()->assertJsonPath('data.0.balance', 25000);
     $this->getJson("/api/v1/members/{$member->id}")->assertOk()->assertJsonPath('data.balance', 25000);
 });
+
+it('menilai tanggal bergabung dengan hari WIB, bukan UTC (AR-17)', function () {
+    // 18 Des 02.00 WIB = 17 Des 19.00 UTC.
+    $this->travelTo('2026-12-17 19:00:00');
+    $this->actingAs(userWithRole(Role::Admin));
+
+    $this->postJson('/api/v1/members', memberPayload(['joined_at' => '2026-12-18']))->assertCreated();
+
+    $this->postJson('/api/v1/members', memberPayload(['name' => 'Rina Wati', 'joined_at' => '2026-12-19']))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.joined_at.0', 'Tanggal bergabung tidak boleh melewati 2026-12-18.');
+});

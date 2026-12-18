@@ -46,7 +46,7 @@ class MemberImporter implements Importer
                 'nama' => ['required', ...MemberRules::NAME],
                 'unit_kerja' => ['required', 'string', 'max:100'],
                 'no_hp' => MemberRules::PHONE,
-                'tanggal_bergabung' => ['required', ...MemberRules::JOINED_AT],
+                'tanggal_bergabung' => ['required', ...MemberRules::joinedAt()],
                 'potong_gaji' => MemberRules::SALARY_DEDUCTION,
                 'status' => ['in:aktif,nonaktif'],
             ]);
