@@ -11,7 +11,11 @@ use App\Http\Requests\SalaryTopup\ListSalaryTopupsRequest;
 use App\Http\Requests\SalaryTopup\StoreSalaryTopupRequest;
 use App\Http\Resources\SalaryTopupBatchResource;
 use App\Http\Resources\SalaryTopupItemResource;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\Column;
+use App\Http\Support\Export\Formatter;
+use App\Http\Support\Export\Labels;
+use App\Http\Support\Export\Report;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use App\Models\SalaryTopupBatch;
 use App\Models\User;
@@ -21,7 +25,6 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Top-up saldo potong gaji bulanan (admin).
@@ -70,7 +73,7 @@ class SalaryTopupController extends Controller
     /**
      * Riwayat batch top-up
      */
-    public function index(ListSalaryTopupsRequest $request): AnonymousResourceCollection|StreamedResponse
+    public function index(ListSalaryTopupsRequest $request): AnonymousResourceCollection|Response
     {
         Gate::authorize('viewAny', SalaryTopupBatch::class);
 
@@ -81,23 +84,27 @@ class SalaryTopupController extends Controller
 
         $query = ListQuery::sort($query, $request, '-created_at');
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery($query, 'riwayat-potong-gaji.csv', [
-                'id' => fn (SalaryTopupBatch $b) => $b->id,
-                'periode' => fn (SalaryTopupBatch $b) => $b->period,
-                'label' => fn (SalaryTopupBatch $b) => $b->label,
-                'status' => fn (SalaryTopupBatch $b) => $b->status,
-                'berkas' => fn (SalaryTopupBatch $b) => $b->original_filename,
-                'baris_valid' => fn (SalaryTopupBatch $b) => $b->valid_rows,
-                'baris_bermasalah' => fn (SalaryTopupBatch $b) => $b->invalid_rows,
-                'total_kredit' => fn (SalaryTopupBatch $b) => $b->total_credit,
-                'total_bermasalah' => fn (SalaryTopupBatch $b) => $b->total_invalid_amount,
-                'dana_diterima' => fn (SalaryTopupBatch $b) => $b->funds_received,
-                'diunggah_oleh' => fn (SalaryTopupBatch $b) => $b->creator->name,
-                'diunggah' => fn (SalaryTopupBatch $b) => $b->created_at,
-                'dikonfirmasi_oleh' => fn (SalaryTopupBatch $b) => $b->confirmer?->name,
-                'dikonfirmasi' => fn (SalaryTopupBatch $b) => $b->confirmed_at,
-            ]);
+        if ($format = ReportExport::requested($request)) {
+            return Report::make('Riwayat Isi Saldo Potong Gaji', 'riwayat-potong-gaji.csv')
+                ->filter('Periode', $request->filled('period') ? Formatter::period($request->string('period')->value()) : null)
+                ->filter('Status', $request->filled('status') ? Labels::value(SalaryTopupStatus::class, $request->string('status')->value()) : null)
+                ->table('Riwayat potong gaji', [
+                    Column::integer('id', 'ID', fn (SalaryTopupBatch $b) => $b->id)->width(7),
+                    Column::period('periode', 'Periode', fn (SalaryTopupBatch $b) => $b->period),
+                    Column::text('label', 'Label', fn (SalaryTopupBatch $b) => $b->label)->width(14),
+                    Column::text('status', 'Status', fn (SalaryTopupBatch $b) => $b->status)->width(12),
+                    Column::text('berkas', 'Berkas', fn (SalaryTopupBatch $b) => $b->original_filename)->width(24)->wrap(),
+                    Column::integer('baris_valid', 'Baris valid', fn (SalaryTopupBatch $b) => $b->valid_rows)->withTotal(),
+                    Column::integer('baris_bermasalah', 'Baris bermasalah', fn (SalaryTopupBatch $b) => $b->invalid_rows)->withTotal(),
+                    Column::money('total_kredit', 'Total dikreditkan', fn (SalaryTopupBatch $b) => $b->total_credit)->withTotal(),
+                    Column::money('total_bermasalah', 'Nominal bermasalah', fn (SalaryTopupBatch $b) => $b->total_invalid_amount)->withTotal(),
+                    Column::money('dana_diterima', 'Dana diterima', fn (SalaryTopupBatch $b) => $b->funds_received)->withTotal(),
+                    Column::text('diunggah_oleh', 'Diunggah oleh', fn (SalaryTopupBatch $b) => $b->creator->name)->width(16),
+                    Column::dateTime('diunggah', 'Diunggah', fn (SalaryTopupBatch $b) => $b->created_at),
+                    Column::text('dikonfirmasi_oleh', 'Dikonfirmasi oleh', fn (SalaryTopupBatch $b) => $b->confirmer?->name)->width(16),
+                    Column::dateTime('dikonfirmasi', 'Dikonfirmasi', fn (SalaryTopupBatch $b) => $b->confirmed_at),
+                ], $query)
+                ->download($request, $format);
         }
 
         return SalaryTopupBatchResource::collection($query->paginate(ListQuery::perPage($request)));

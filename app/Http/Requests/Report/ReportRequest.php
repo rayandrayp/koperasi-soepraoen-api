@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Report;
 
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use App\Http\Support\ReportRange;
 use Carbon\CarbonImmutable;
@@ -21,7 +21,7 @@ class ReportRequest extends FormRequest
     {
         return [
             ...ReportRange::rules(),
-            ...CsvExport::rules(),
+            ...ReportExport::rules(),
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:'.ListQuery::MAX_PER_PAGE],
             'page' => ['sometimes', 'integer', 'min:1'],
         ];

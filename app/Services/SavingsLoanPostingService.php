@@ -564,7 +564,7 @@ class SavingsLoanPostingService
     /**
      * @return Collection<int, SavingsLoanPostingItem>
      */
-    private function itemsForExport(SavingsLoanPosting $posting): Collection
+    public function itemsForExport(SavingsLoanPosting $posting): Collection
     {
         return $posting->items()->with('member.workUnit')
             ->join('members', 'members.id', '=', 'savings_loan_posting_items.member_id')

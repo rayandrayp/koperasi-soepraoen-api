@@ -2,6 +2,40 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.15.0 — 2026-12-18 (unduhan Excel dan PDF)
+
+Ditambahkan (tidak memutus kontrak). CSV yang sudah ada tidak berubah: kolom, nilai, dan nama berkasnya sama.
+
+**`format` kini `json|csv|xlsx|pdf`** di semua endpoint yang sebelumnya menerima `format=csv`:
+- Laporan: `GET /reports/sales`, `/reports/sales/products`, `/reports/sales/transactions`, `/reports/stock`, `/reports/wallets`.
+- Daftar: `GET /orders`, `/shifts`, `/audit-logs`, `/salary-topups`, `/products/{product}/stock-movements`, `/members/{member}/wallet/transactions`, `/me/wallet/transactions`.
+- `xlsx` mengembalikan `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`; `pdf` mengembalikan `application/pdf`.
+- Nama berkas Excel/PDF mudah dibaca, mis. `Laporan Penjualan 2026-12-01 sd 2026-12-18.xlsx`. Nama berkas CSV tetap seperti sebelumnya.
+- Laporan penjualan Excel/PDF memuat ringkasan, per hari, per metode bayar, dan per kasir. CSV-nya tetap per hari.
+
+**Ekspor baru simpan pinjam** (`format=json|csv|xlsx|pdf`):
+- `GET /savings` (simpanan per anggota dengan total dan plafon).
+- `GET /loans` (pinjaman dengan sisa pokok dan tunggakan, mengikuti filter daftar). Sisa pokok hanya terisi untuk pinjaman berjalan; selain itu 0.
+- `GET /members/{member}/savings/transactions` (mutasi simpanan).
+- `GET /savings-loans/summary` (ringkasan simpan pinjam).
+
+**Rute baru** dengan `format` wajib `csv|xlsx|pdf`:
+- `GET /savings-loan-postings/{savingsLoanPosting}/deduction-list`: daftar potongan.
+- `GET /savings-loan-postings/{savingsLoanPosting}/follow-up`: realisasi perlu tindak lanjut.
+- Rute `.csv` yang lama tetap ada.
+
+**Batas baris**
+- Excel dan CSV: 50.000 baris.
+- PDF: 1.000 baris (`EXPORT_PDF_MAX_ROWS`).
+- Di atas batas, API membalas 422 `VALIDATION_FAILED` dengan pesan yang menyarankan Excel atau mempersempit filter.
+- Unduhan `xlsx` dan `pdf` dibatasi 10 per menit per pengguna di semua endpoint di atas; di atas itu API membalas 429. JSON dan CSV tidak terkena batas ini.
+
+**Konfigurasi baru (opsional)**
+- `EXPORT_PDF_MAX_ROWS`.
+- `EXPORT_CITY`: kota di atas tanda tangan PDF.
+- `EXPORT_SIGNER_TITLE`: default "Ketua Koperasi".
+- `EXPORT_SIGNER_NAME`: kosong = garis tanda tangan tanpa nama.
+
 ## 0.14.2 — 2026-12-18 (perbaikan bug)
 
 Bentuk kontrak tidak berubah; hanya perilaku API yang diperbaiki. Menjawab permintaan frontend AR-17.

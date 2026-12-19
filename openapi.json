@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.14.2",
+        "version": "0.15.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -140,12 +140,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -321,6 +323,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -330,6 +343,11 @@
                                     "enum": [
                                         "chunked"
                                     ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
                                 }
                             },
                             "X-Request-Id": {
@@ -695,12 +713,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -876,6 +896,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -887,6 +918,26 @@
                                     ]
                                 }
                             },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
                             "X-Request-Id": {
                                 "$ref": "#/components/headers/X-Request-Id"
                             }
@@ -3080,6 +3131,20 @@
                                 "-overdue_amount"
                             ]
                         }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -3218,6 +3283,51 @@
                                         "links",
                                         "meta"
                                     ]
+                                }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
                                 }
                             }
                         },
@@ -4643,12 +4753,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -5843,12 +5955,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -6024,6 +6138,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -6035,6 +6160,26 @@
                                     ]
                                 }
                             },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
                             "X-Request-Id": {
                                 "$ref": "#/components/headers/X-Request-Id"
                             }
@@ -6429,12 +6574,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -6614,6 +6761,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -6625,6 +6783,26 @@
                                     ]
                                 }
                             },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
                             "X-Request-Id": {
                                 "$ref": "#/components/headers/X-Request-Id"
                             }
@@ -8101,12 +8279,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -8282,6 +8462,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -8293,6 +8484,26 @@
                                     ]
                                 }
                             },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
                             "X-Request-Id": {
                                 "$ref": "#/components/headers/X-Request-Id"
                             }
@@ -9377,7 +9588,7 @@
         "/reports/sales": {
             "get": {
                 "operationId": "reports.sales",
-                "description": "Ringkasan (transaksi, subtotal, diskon, total, HPP, laba kotor, void/retur), per hari, per metode bayar, dan per\nkasir (pesanan online sebagai kanal `online`). `format=csv` mengunduh rincian per hari.",
+                "description": "Ringkasan (transaksi, subtotal, diskon, total, HPP, laba kotor, void/retur), per hari, per metode bayar, dan per\nkasir (pesanan online sebagai kanal `online`). `format=csv` mengunduh rincian per hari; `xlsx`/`pdf` memuat ringkasan, per hari, per metode bayar, dan per kasir.",
                 "summary": "Laporan penjualan",
                 "tags": [
                     "Report"
@@ -9419,12 +9630,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -9666,6 +9879,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -9675,6 +9899,11 @@
                                     "enum": [
                                         "chunked"
                                     ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
                                 }
                             },
                             "X-Request-Id": {
@@ -9751,12 +9980,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -9879,6 +10110,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -9888,6 +10130,11 @@
                                     "enum": [
                                         "chunked"
                                     ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
                                 }
                             },
                             "X-Request-Id": {
@@ -9964,12 +10211,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -10190,6 +10439,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -10199,6 +10459,11 @@
                                     "enum": [
                                         "chunked"
                                     ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
                                 }
                             },
                             "X-Request-Id": {
@@ -10274,12 +10539,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -10456,6 +10723,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -10465,6 +10743,11 @@
                                     "enum": [
                                         "chunked"
                                     ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
                                 }
                             },
                             "X-Request-Id": {
@@ -10541,12 +10824,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -10716,6 +11001,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -10725,6 +11021,11 @@
                                     "enum": [
                                         "chunked"
                                     ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
                                 }
                             },
                             "X-Request-Id": {
@@ -10857,12 +11158,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -11040,6 +11343,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -11051,6 +11365,26 @@
                                     ]
                                 }
                             },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
                             "X-Request-Id": {
                                 "$ref": "#/components/headers/X-Request-Id"
                             }
@@ -12439,10 +12773,26 @@
         "/savings-loans/summary": {
             "get": {
                 "operationId": "savings-loans.summary",
-                "description": "Total simpanan per jenis, pinjaman beredar, tagihan angsuran bulan berjalan, tunggakan, dan pengajuan yang menunggu.",
+                "description": "Total simpanan per jenis, pinjaman beredar, tagihan angsuran bulan berjalan, tunggakan, dan pengajuan yang menunggu.\n`format=xlsx|pdf|csv` mengunduh ringkasan yang sama sebagai laporan.",
                 "summary": "Ringkasan simpan pinjam",
                 "tags": [
                     "Savings"
+                ],
+                "parameters": [
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
+                            ]
+                        }
+                    }
                 ],
                 "responses": {
                     "200": {
@@ -12553,6 +12903,51 @@
                                         "data"
                                     ]
                                 }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
                             }
                         },
                         "headers": {
@@ -12566,6 +12961,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -12622,6 +13020,20 @@
                                 "name",
                                 "-member_number",
                                 "-name"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     }
@@ -12763,6 +13175,51 @@
                                         "meta"
                                     ]
                                 }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
                             }
                         },
                         "headers": {
@@ -12894,6 +13351,20 @@
                             "enum": [
                                 "created_at",
                                 "-created_at"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     }
@@ -13034,6 +13505,51 @@
                                         "links",
                                         "meta"
                                     ]
+                                }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
                                 }
                             }
                         },
@@ -14062,6 +14578,214 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}/deduction-list": {
+            "get": {
+                "operationId": "savings-loan-postings.deduction-list.document",
+                "description": "Daftar potongan gaji simpan pinjam per anggota untuk bagian keuangan, dengan kop, total, dan tanda tangan.\nIsi sama dengan `deduction-list.csv`.",
+                "summary": "Daftar potongan (Excel/PDF/CSV)",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "required": true,
+                        "description": "`xlsx` (Excel rapi siap kirim/cetak), `pdf` (A4 dengan kop dan tanda tangan), atau `csv`.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "csv",
+                                "xlsx",
+                                "pdf"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/savings-loan-postings/{savingsLoanPosting}/follow-up": {
+            "get": {
+                "operationId": "savings-loan-postings.follow-up.document",
+                "description": "Anggota yang tidak terpotong penuh, dana belum teralokasi, dan baris berkas realisasi yang tidak cocok.\nIsi sama dengan `follow-up.csv`.",
+                "summary": "Realisasi perlu tindak lanjut (Excel/PDF/CSV)",
+                "tags": [
+                    "SavingsLoanPosting"
+                ],
+                "parameters": [
+                    {
+                        "name": "savingsLoanPosting",
+                        "in": "path",
+                        "required": true,
+                        "description": "The savings loan posting ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "required": true,
+                        "description": "`xlsx` (Excel rapi siap kirim/cetak), `pdf` (A4 dengan kop dan tanda tangan), atau `csv`.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "csv",
+                                "xlsx",
+                                "pdf"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -16531,12 +17255,14 @@
                     {
                         "name": "format",
                         "in": "query",
-                        "description": "`csv` untuk mengunduh seluruh hasil filter sebagai CSV (UTF-8, koma, waktu WIB; maksimal 50.000 baris).",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "json",
-                                "csv"
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -16712,6 +17438,17 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "headers": {
@@ -16723,6 +17460,26 @@
                                     ]
                                 }
                             },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
                             "X-Request-Id": {
                                 "$ref": "#/components/headers/X-Request-Id"
                             }

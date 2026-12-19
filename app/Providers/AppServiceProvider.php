@@ -110,6 +110,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(20)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('loans', fn (Request $request) => Limit::perMinute(10)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('reports', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
+        // Unduhan Excel/PDF dirender di server (PDF bisa ratusan MB memori): dibatasi per pengguna. JSON/CSV tidak.
+        RateLimiter::for('documents', fn (Request $request) => in_array($request->query('format'), ['xlsx', 'pdf'], true)
+            ? Limit::perMinute(10)->by((string) $request->user()?->getAuthIdentifier())
+            : Limit::none());
         RateLimiter::for('qris', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by((string) $request->ip()));
 

@@ -2,23 +2,35 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MemberStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\SaleSource;
 use App\Enums\SaleStatus;
 use App\Http\Requests\Report\ReportRequest;
 use App\Http\Requests\Report\StockReportRequest;
 use App\Http\Requests\Report\TransactionReportRequest;
 use App\Http\Requests\Report\WalletReportRequest;
-use App\Http\Support\CsvExport;
+use App\Http\Support\Export\Column;
+use App\Http\Support\Export\ColumnType;
+use App\Http\Support\Export\ExportFormat;
+use App\Http\Support\Export\Formatter;
+use App\Http\Support\Export\Labels;
+use App\Http\Support\Export\Report;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
+use App\Models\Category;
 use App\Models\Member;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SalePayment;
+use App\Models\User;
+use App\Models\WorkUnit;
 use App\Services\ReportService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Laporan dan dashboard admin. Penjualan bersih = transaksi `completed` pada tanggalnya (WIB); void/retur
@@ -45,22 +57,15 @@ class ReportController extends Controller
      * Laporan penjualan
      *
      * Ringkasan (transaksi, subtotal, diskon, total, HPP, laba kotor, void/retur), per hari, per metode bayar, dan per
-     * kasir (pesanan online sebagai kanal `online`). `format=csv` mengunduh rincian per hari.
+     * kasir (pesanan online sebagai kanal `online`). `format=csv` mengunduh rincian per hari; `xlsx`/`pdf` memuat ringkasan, per hari, per metode bayar, dan per kasir.
      */
-    public function sales(ReportRequest $request): JsonResponse|StreamedResponse
+    public function sales(ReportRequest $request): JsonResponse|Response
     {
         $this->authorizeAdmin();
         $report = $this->reports->sales($request->range());
 
-        if (CsvExport::requested($request)) {
-            /** @var list<array{date: string, transactions: int, total: int, gross_profit: int}> $days */
-            $days = $report['by_day'];
-
-            return CsvExport::download(
-                "penjualan-{$report['range']['from']}-{$report['range']['to']}.csv",
-                ['tanggal', 'transaksi', 'total', 'laba_kotor'],
-                array_map(fn (array $day) => [$day['date'], $day['transactions'], $day['total'], $day['gross_profit']], $days),
-            );
+        if ($format = ReportExport::requested($request)) {
+            return $this->salesExport($report)->download($request, $format);
         }
 
         return response()->json(['data' => $report]);
@@ -71,7 +76,7 @@ class ReportController extends Controller
      *
      * Per produk dalam rentang: qty, omzet, HPP, laba kotor; urut qty terbanyak.
      */
-    public function products(ReportRequest $request): JsonResponse|StreamedResponse
+    public function products(ReportRequest $request): JsonResponse|Response
     {
         $this->authorizeAdmin();
         $range = $request->range();
@@ -91,17 +96,20 @@ class ReportController extends Controller
             ];
         };
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::download(
-                "produk-terlaris-{$range->from}-{$range->to}.csv",
-                ['sku', 'nama', 'qty', 'transaksi', 'omzet', 'hpp', 'laba_kotor'],
-                (function () use ($query, $map) {
-                    foreach ($query->cursor() as $row) {
-                        $line = $map($row);
-                        yield [$line['sku'], $line['name'], $line['quantity'], $line['transactions'], $line['revenue'], $line['cost'], $line['gross_profit']];
-                    }
-                })(),
-            );
+        if ($format = ReportExport::requested($request)) {
+            return Report::make('Laporan Produk Terlaris', "produk-terlaris-{$range->from}-{$range->to}.csv")
+                ->range($range)
+                ->table('Produk terlaris', [
+                    Column::code('sku', 'SKU', fn (object $r) => $map($r)['sku']),
+                    Column::text('nama', 'Nama produk', fn (object $r) => $map($r)['name'])->width(34),
+                    Column::integer('qty', 'Qty terjual', fn (object $r) => $map($r)['quantity'])->withTotal(),
+                    Column::integer('transaksi', 'Transaksi', fn (object $r) => $map($r)['transactions']),
+                    Column::money('omzet', 'Omzet', fn (object $r) => $map($r)['revenue'])->withTotal(),
+                    Column::money('hpp', 'HPP', fn (object $r) => $map($r)['cost'])->withTotal(),
+                    Column::money('laba_kotor', 'Laba kotor', fn (object $r) => $map($r)['gross_profit'])->withTotal(),
+                ], $query)
+                ->note('Hanya transaksi selesai; transaksi void/retur tidak dihitung. HPP = harga beli saat transaksi × qty.')
+                ->download($request, $format);
         }
 
         $page = $query->paginate(ListQuery::perPage($request));
@@ -119,7 +127,7 @@ class ReportController extends Controller
      *
      * Semua penjualan dalam rentang (filter `status`, `source`, `cashier_id`) dengan rincian metode bayar dan laba kotor.
      */
-    public function transactions(TransactionReportRequest $request): JsonResponse|StreamedResponse
+    public function transactions(TransactionReportRequest $request): JsonResponse|Response
     {
         $this->authorizeAdmin();
         $range = $request->range();
@@ -136,24 +144,33 @@ class ReportController extends Controller
 
         $paid = fn (Sale $sale, string $method) => (int) $sale->payments->first(fn (SalePayment $p) => $p->method->value === $method)?->amount;
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery($query, "transaksi-{$range->from}-{$range->to}.csv", [
-                'nomor' => fn (Sale $s) => $s->number,
-                'waktu' => fn (Sale $s) => $s->completed_at,
-                'sumber' => fn (Sale $s) => $s->source,
-                'status' => fn (Sale $s) => $s->status,
-                'kasir' => fn (Sale $s) => $s->cashier->name,
-                'no_anggota' => fn (Sale $s) => $s->member?->member_number,
-                'pesanan' => fn (Sale $s) => $s->order?->number,
-                'subtotal' => fn (Sale $s) => $s->subtotal,
-                'diskon' => fn (Sale $s) => $s->discount_amount,
-                'total' => fn (Sale $s) => $s->total,
-                'tunai' => fn (Sale $s) => $paid($s, 'cash'),
-                'qris' => fn (Sale $s) => $paid($s, 'qris'),
-                'saldo' => fn (Sale $s) => $paid($s, 'wallet'),
-                'hpp' => fn (Sale $s) => (int) $s->getAttribute('cost'),
-                'laba_kotor' => fn (Sale $s) => $s->status === SaleStatus::Completed ? $s->total - (int) $s->getAttribute('cost') : 0,
-            ]);
+        if ($format = ReportExport::requested($request)) {
+            $profit = fn (Sale $s) => $s->status === SaleStatus::Completed ? $s->total - (int) $s->getAttribute('cost') : 0;
+
+            return Report::make('Laporan Transaksi Penjualan', "transaksi-{$range->from}-{$range->to}.csv")
+                ->range($range)
+                ->filter('Status', $request->filled('status') ? Labels::value(SaleStatus::class, $request->string('status')->value()) : null)
+                ->filter('Sumber', $request->filled('source') ? Labels::value(SaleSource::class, $request->string('source')->value()) : null)
+                ->filter('Kasir', $request->filled('cashier_id') ? (string) User::query()->whereKey($request->integer('cashier_id'))->value('name') : null)
+                ->table('Transaksi', [
+                    Column::code('nomor', 'No. struk', fn (Sale $s) => $s->number),
+                    Column::dateTime('waktu', 'Waktu', fn (Sale $s) => $s->completed_at),
+                    Column::text('sumber', 'Sumber', fn (Sale $s) => $s->source)->width(9),
+                    Column::text('status', 'Status', fn (Sale $s) => $s->status)->width(9),
+                    Column::text('kasir', 'Kasir', fn (Sale $s) => $s->cashier->name)->width(16),
+                    Column::code('no_anggota', 'No. anggota', fn (Sale $s) => $s->member?->member_number)->width(12),
+                    Column::code('pesanan', 'No. pesanan', fn (Sale $s) => $s->order?->number),
+                    Column::money('subtotal', 'Subtotal', fn (Sale $s) => $s->subtotal)->withTotal(),
+                    Column::money('diskon', 'Diskon', fn (Sale $s) => $s->discount_amount)->withTotal(),
+                    Column::money('total', 'Total', fn (Sale $s) => $s->total)->withTotal(),
+                    Column::money('tunai', 'Tunai', fn (Sale $s) => $paid($s, 'cash'))->withTotal(),
+                    Column::money('qris', 'QRIS', fn (Sale $s) => $paid($s, 'qris'))->withTotal(),
+                    Column::money('saldo', 'Saldo', fn (Sale $s) => $paid($s, 'wallet'))->withTotal(),
+                    Column::money('hpp', 'HPP', fn (Sale $s) => (int) $s->getAttribute('cost'))->withTotal(),
+                    Column::money('laba_kotor', 'Laba kotor', $profit)->withTotal(),
+                ], $query)
+                ->note('Laba kotor transaksi void/retur ditulis 0. Baris total menjumlahkan semua transaksi yang tampil.')
+                ->download($request, $format);
         }
 
         $page = $query->paginate(ListQuery::perPage($request));
@@ -193,7 +210,7 @@ class ReportController extends Controller
      * yang tercatat pada `valuation.as_of`, bukan posisi atau harga pada tanggal lampau. CSV memuat keterangan yang
      * sama di kolom `dasar_nilai`.
      */
-    public function stock(StockReportRequest $request): JsonResponse|StreamedResponse
+    public function stock(StockReportRequest $request): JsonResponse|Response
     {
         $this->authorizeAdmin();
         $search = $request->string('q')->trim()->value();
@@ -212,21 +229,32 @@ class ReportController extends Controller
         $query->withReservedQuantity()->selectRaw('purchase_price * stock_on_hand AS stock_value');
         $query = ListQuery::sort($query, $request, 'name');
         $columns = [
-            'sku' => fn (Product $p) => $p->sku,
-            'nama' => fn (Product $p) => $p->name,
-            'kategori' => fn (Product $p) => $p->category->name,
-            'satuan' => fn (Product $p) => $p->unit->name,
-            'stok_fisik' => fn (Product $p) => $p->stock_on_hand,
-            'stok_tersedia' => fn (Product $p) => $p->stockAvailable(),
-            'stok_minimum' => fn (Product $p) => $p->min_stock,
-            'harga_beli' => fn (Product $p) => $p->purchase_price,
-            'nilai_persediaan' => fn (Product $p) => (int) $p->getAttribute('stock_value'),
-            'menipis' => fn (Product $p) => $p->min_stock > 0 && $p->stock_on_hand <= $p->min_stock,
-            'dasar_nilai' => fn () => $valuationNote,
+            Column::code('sku', 'SKU', fn (Product $p) => $p->sku),
+            Column::text('nama', 'Nama produk', fn (Product $p) => $p->name)->width(32),
+            Column::text('kategori', 'Kategori', fn (Product $p) => $p->category->name)->width(16),
+            Column::text('satuan', 'Satuan', fn (Product $p) => $p->unit->name)->width(9),
+            Column::integer('stok_fisik', 'Stok fisik', fn (Product $p) => $p->stock_on_hand)->withTotal(),
+            Column::integer('stok_tersedia', 'Stok tersedia', fn (Product $p) => $p->stockAvailable())->withTotal(),
+            Column::integer('stok_minimum', 'Stok min.', fn (Product $p) => $p->min_stock),
+            Column::money('harga_beli', 'Harga beli', fn (Product $p) => $p->purchase_price),
+            Column::money('nilai_persediaan', 'Nilai persediaan', fn (Product $p) => (int) $p->getAttribute('stock_value'))->withTotal(),
+            Column::boolean('menipis', 'Menipis', fn (Product $p) => $p->min_stock > 0 && $p->stock_on_hand <= $p->min_stock),
+            Column::text('dasar_nilai', 'Dasar nilai', fn () => $valuationNote)->csvOnly(),
         ];
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery($query, 'stok-'.$asOf->format('Y-m-d').'.csv', $columns);
+        if ($format = ReportExport::requested($request)) {
+            return Report::make('Laporan Stok dan Nilai Persediaan', 'stok-'.$asOf->format('Y-m-d').'.csv')
+                ->periodText('Posisi '.Formatter::longDate($asOf->toDateString()).' pukul '.$asOf->format('H:i').' WIB', $asOf->format('Y-m-d'))
+                ->filter('Cari', $search !== '' ? $search : null)
+                ->filter('Kategori', $request->filled('category_id') ? (string) Category::query()->whereKey($request->integer('category_id'))->value('name') : null)
+                ->filter('Status produk', $request->has('is_active') && ! $request->boolean('is_active') ? 'Nonaktif' : null)
+                ->filter('Hanya stok menipis', $request->boolean('low_stock') ? 'Ya' : null)
+                ->summary('Jumlah produk', (int) ($totals->products ?? 0), ColumnType::Integer)
+                ->summary('Total stok fisik', (int) ($totals->stock ?? 0), ColumnType::Integer)
+                ->summary('Nilai persediaan', (int) ($totals->value ?? 0))
+                ->table('Stok', $columns, $query)
+                ->note('Nilai persediaan = '.$valuationNote.'. Stok tersedia = stok fisik dikurangi pesanan online yang belum diambil.')
+                ->download($request, $format);
         }
 
         $page = $query->paginate(ListQuery::perPage($request));
@@ -265,7 +293,7 @@ class ReportController extends Controller
      *
      * Saldo saat ini per anggota serta total masuk dan keluar dalam rentang. `totals` dihitung dari seluruh hasil filter.
      */
-    public function wallets(WalletReportRequest $request): JsonResponse|StreamedResponse
+    public function wallets(WalletReportRequest $request): JsonResponse|Response
     {
         $this->authorizeAdmin();
         $range = $request->range();
@@ -289,22 +317,38 @@ class ReportController extends Controller
             ->orderBy('members.member_number');
 
         $columns = [
-            'no_anggota' => fn (Member $m) => $m->member_number,
-            'nama' => fn (Member $m) => $m->name,
-            'unit_kerja' => fn (Member $m) => $m->workUnit->name,
-            'status' => fn (Member $m) => $m->status,
-            'masuk' => fn (Member $m) => (int) $m->getAttribute('credit'),
-            'keluar' => fn (Member $m) => (int) $m->getAttribute('debit'),
-            'saldo' => fn (Member $m) => (int) $m->getAttribute('balance'),
+            Column::code('no_anggota', 'No. anggota', fn (Member $m) => $m->member_number),
+            Column::text('nama', 'Nama anggota', fn (Member $m) => $m->name)->width(28),
+            Column::text('unit_kerja', 'Unit kerja', fn (Member $m) => $m->workUnit->name)->width(20),
+            Column::text('status', 'Status', fn (Member $m) => $m->status)->width(10),
+            Column::money('masuk', 'Masuk', fn (Member $m) => (int) $m->getAttribute('credit'))->withTotal(),
+            Column::money('keluar', 'Keluar', fn (Member $m) => (int) $m->getAttribute('debit'))->withTotal(),
+            Column::money('saldo', 'Saldo saat ini', fn (Member $m) => (int) $m->getAttribute('balance'))->withTotal(),
         ];
 
-        if (CsvExport::requested($request)) {
-            return CsvExport::fromQuery($query, "saldo-anggota-{$range->from}-{$range->to}.csv", $columns);
+        if (($format = ReportExport::requested($request)) === ExportFormat::Csv) {
+            return Report::make('Laporan Saldo Anggota', "saldo-anggota-{$range->from}-{$range->to}.csv")->table('Saldo anggota', $columns, $query)->download($request, $format);
         }
 
         $totals = DB::query()->fromSub((clone $query)->reorder()->toBase(), 'r')
             ->selectRaw('COUNT(*) AS members, COALESCE(SUM(balance), 0) AS balance, COALESCE(SUM(credit), 0) AS credit, COALESCE(SUM(debit), 0) AS debit')
             ->first();
+
+        if ($format !== null) {
+            return Report::make('Laporan Saldo Anggota', "saldo-anggota-{$range->from}-{$range->to}.csv")
+                ->range($range)
+                ->filter('Cari', $search !== '' ? $search : null)
+                ->filter('Status', $request->filled('status') ? Labels::value(MemberStatus::class, $request->string('status')->value()) : null)
+                ->filter('Unit kerja', $request->filled('work_unit_id') ? (string) WorkUnit::query()->whereKey($request->integer('work_unit_id'))->value('name') : null)
+                ->summary('Jumlah anggota', (int) ($totals->members ?? 0), ColumnType::Integer)
+                ->summary('Saldo masuk (periode)', (int) ($totals->credit ?? 0))
+                ->summary('Saldo keluar (periode)', (int) ($totals->debit ?? 0))
+                ->summary('Saldo beredar saat ini', (int) ($totals->balance ?? 0))
+                ->table('Saldo anggota', $columns, $query)
+                ->note('Masuk dan keluar dihitung dalam periode laporan; saldo adalah posisi saat laporan dibuat.')
+                ->download($request, $format);
+        }
+
         $page = $query->paginate(ListQuery::perPage($request));
 
         return response()->json([
@@ -328,6 +372,50 @@ class ReportController extends Controller
             ],
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $report  hasil ReportService::sales()
+     */
+    private function salesExport(array $report): Report
+    {
+        /** @var array{from: string, to: string} $range */
+        $range = $report['range'];
+        /** @var array{transactions: int, subtotal: int, discount: int, total: int, cost: int, gross_profit: int, voided: array{count: int, total: int}, returned: array{count: int, total: int}} $summary */
+        $summary = $report['summary'];
+        /** @var array{cashiers: list<array{cashier: array{id: int, name: string}, transactions: int, total: int}>, online: array{transactions: int, total: int}} $channels */
+        $channels = $report['by_channel'];
+        $channelRows = array_map(fn (array $c) => ['name' => 'Kasir: '.$c['cashier']['name'], 'transactions' => $c['transactions'], 'total' => $c['total']], $channels['cashiers']);
+        $channelRows[] = ['name' => 'Pesanan online', 'transactions' => $channels['online']['transactions'], 'total' => $channels['online']['total']];
+
+        return Report::make('Laporan Penjualan', "penjualan-{$range['from']}-{$range['to']}.csv")
+            ->dates($range['from'], $range['to'])
+            ->summary('Jumlah transaksi', $summary['transactions'], ColumnType::Integer)
+            ->summary('Subtotal', $summary['subtotal'])
+            ->summary('Diskon', $summary['discount'])
+            ->summary('Penjualan bersih', $summary['total'])
+            ->summary('HPP', $summary['cost'])
+            ->summary('Laba kotor', $summary['gross_profit'])
+            ->summary('Void ('.$summary['voided']['count'].' transaksi)', $summary['voided']['total'])
+            ->summary('Retur ('.$summary['returned']['count'].' transaksi)', $summary['returned']['total'])
+            ->table('Per hari', [
+                Column::date('tanggal', 'Tanggal', fn (array $d) => $d['date']),
+                Column::integer('transaksi', 'Transaksi', fn (array $d) => $d['transactions'])->withTotal(),
+                Column::money('total', 'Penjualan bersih', fn (array $d) => $d['total'])->withTotal(),
+                Column::money('laba_kotor', 'Laba kotor', fn (array $d) => $d['gross_profit'])->withTotal(),
+            ], $report['by_day'])
+            ->table('Per metode bayar', [
+                Column::text(null, 'Metode bayar', fn (array $m) => PaymentMethod::from($m['method'])),
+                Column::integer(null, 'Transaksi', fn (array $m) => $m['transactions']),
+                Column::money(null, 'Nominal', fn (array $m) => $m['amount'])->withTotal(),
+            ], $report['by_payment_method'])
+            ->table('Per kasir', [
+                Column::text(null, 'Kanal', fn (array $c) => $c['name'])->width(30),
+                Column::integer(null, 'Transaksi', fn (array $c) => $c['transactions'])->withTotal(),
+                Column::money(null, 'Penjualan bersih', fn (array $c) => $c['total'])->withTotal(),
+            ], $channelRows)
+            ->note('Penjualan bersih = transaksi selesai pada tanggalnya (WIB). Void dan retur dikeluarkan dari penjualan dan ditampilkan terpisah.')
+            ->note('Laba kotor = penjualan bersih − harga beli saat transaksi × qty. Satu transaksi dapat dibayar dengan lebih dari satu metode.');
     }
 
     private function authorizeAdmin(): void

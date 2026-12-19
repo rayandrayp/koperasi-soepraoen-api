@@ -114,8 +114,21 @@ return [
         'password' => env('ADMIN_PASSWORD'),
     ],
 
-    // Batas baris satu unduhan CSV; lebih dari ini diminta mempersempit filter.
+    // Batas baris satu unduhan CSV/Excel; lebih dari ini diminta mempersempit filter.
     'export_max_rows' => (int) env('EXPORT_MAX_ROWS', 50000),
+
+    /*
+    | Unduhan laporan Excel/PDF. Kop memakai identitas `store` di atas.
+    | - pdf_max_rows: batas baris PDF (PDF dirender di server; data besar sebaiknya Excel).
+    | - city: kota di atas tanda tangan ("Malang, 18 Desember 2026"); kosong = tanpa kota.
+    | - signer_title / signer_name: kolom "Mengetahui" di PDF; nama kosong = garis tanda tangan tanpa nama.
+    */
+    'export' => [
+        'pdf_max_rows' => (int) env('EXPORT_PDF_MAX_ROWS', 1000),
+        'city' => env('EXPORT_CITY', ''),
+        'signer_title' => env('EXPORT_SIGNER_TITLE', 'Ketua Koperasi'),
+        'signer_name' => env('EXPORT_SIGNER_NAME', ''),
+    ],
 
     // Password semua akun DemoSeeder (lokal/staging saja; seeder ditolak di production).
     'demo_password' => env('DEMO_PASSWORD', 'demo12345'),
