@@ -118,6 +118,24 @@ class LoanCalculator
     }
 
     /**
+     * Angsuran per bulan (angsuran pertama). Dari jadwal bila sudah ada; sebelum disetujui (atau bila ditolak):
+     * perkiraan dengan rumus yang sama saat persetujuan, memakai bunga yang disalin saat pengajuan (AR-16).
+     * Perkiraan bisa berbeda bila aturan pembulatan pokok diubah sebelum pinjaman disetujui.
+     */
+    public function monthlyInstallment(Loan $loan): int
+    {
+        /** @var LoanInstallment|null $first */
+        $first = $loan->installments->first();
+        if ($first !== null) {
+            return $first->total();
+        }
+
+        $principals = $this->splitPrincipal($loan->amount, $loan->tenor);
+
+        return $principals === null ? 0 : $principals[0] + self::percentOf($loan->amount, $loan->interest_rate_bp);
+    }
+
+    /**
      * Jadwal angsuran mulai $firstPeriod.
      *
      * @param  list<int>  $principals

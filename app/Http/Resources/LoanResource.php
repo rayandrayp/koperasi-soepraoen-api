@@ -52,8 +52,13 @@ class LoanResource extends JsonResource
             'purpose' => $this->purpose,
             /** `submitted` (menunggu persetujuan), `active` (berjalan), `paid_off` (lunas), `rejected` (ditolak). */
             'status' => $this->status,
-            /** Angsuran per bulan (angsuran pertama; angsuran terakhir bisa sedikit berbeda karena pembulatan). 0 sebelum disetujui. */
-            'monthly_installment' => $first?->total() ?? 0,
+            /**
+             * Angsuran per bulan (angsuran pertama; angsuran terakhir bisa sedikit berbeda karena pembulatan). Sebelum disetujui
+             * (atau bila ditolak): perkiraan dengan rumus yang sama dengan simulasi, memakai bunga yang disalin saat pengajuan.
+             *
+             * @var int
+             */
+            'monthly_installment' => app(LoanCalculator::class)->monthlyInstallment($this->resource),
             /**
              * Total bunga sepanjang tenor. Dari jadwal angsuran bila sudah ada; sebelum disetujui (atau bila ditolak):
              * bunga per bulan × tenor dengan bunga yang disalin saat pengajuan.

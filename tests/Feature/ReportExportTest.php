@@ -259,6 +259,11 @@ it('menghitung sisa pokok hanya untuk pinjaman berjalan dan menulis filter tangg
     expect($byNumber[$activeLoan->number][$column])->toBe('1200000')
         ->and($byNumber[$pendingLoan->number][$column])->toBe('0');
 
+    // Angsuran/bln pengajuan = perkiraan bila disetujui (AR-16): 900000 / 6 + bunga 1%.
+    $monthly = array_search('angsuran_per_bulan', $rows[0], true);
+    expect($byNumber[$pendingLoan->number][$monthly])->toBe('159000')
+        ->and($byNumber[$activeLoan->number][$monthly])->toBe((string) $activeLoan->fresh()?->installments()->first()?->total());
+
     $sheets = xlsxSheets($this->get('/api/v1/loans?format=xlsx&decided_from=2026-12-01')->assertOk());
     $cells = collect($sheets['Pinjaman'])->flatten();
     expect($cells->contains('Filter: Diputuskan sejak: 1 Desember 2026'))->toBeTrue()
