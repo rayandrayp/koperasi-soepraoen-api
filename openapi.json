@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.15.0",
+        "version": "0.15.1",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -19255,7 +19255,7 @@
                     },
                     "monthly_installment": {
                         "type": "integer",
-                        "description": "Angsuran per bulan (angsuran pertama; angsuran terakhir bisa sedikit berbeda karena pembulatan). 0 sebelum disetujui."
+                        "description": "Angsuran per bulan (angsuran pertama; angsuran terakhir bisa sedikit berbeda karena pembulatan). Sebelum disetujui\n(atau bila ditolak): perkiraan dengan rumus yang sama dengan simulasi, memakai bunga yang disalin saat pengajuan."
                     },
                     "total_interest": {
                         "type": "integer",

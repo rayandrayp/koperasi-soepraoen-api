@@ -2,6 +2,17 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.15.1 — 2026-12-19 (perkiraan angsuran pengajuan, AR-16)
+
+Diubah nilainya (tidak memutus kontrak; bentuk respons sama).
+
+- `monthly_installment` di `LoanResource` (`GET /loans`, `/loans/{loan}`, `/me/loans`, `/me/loans/{loan}`, dan respons ajukan/setujui/tolak) kini terisi untuk pinjaman `submitted` dan `rejected`. Sebelumnya 0.
+  - Nilainya perkiraan angsuran pertama bila disetujui: pokok angsuran pertama (dibulatkan ke atas seperti jadwal) + bunga flat dari `interest_rate_bp` yang disalin saat pengajuan. Sama dengan `monthly` di `GET /loan-simulation` pada saat pengajuan.
+  - Untuk pinjaman berjalan dan lunas tetap angsuran pertama dari jadwal.
+  - Perkiraan bisa berbeda dari jadwal hanya bila aturan pembulatan pokok diubah sebelum pinjaman disetujui.
+- Kolom `angsuran_per_bulan` di unduhan `GET /loans?format=csv|xlsx|pdf` memakai nilai yang sama.
+- FE boleh berhenti menghitung angsuran pengajuan dari simulasi.
+
 ## 0.15.0 — 2026-12-18 (unduhan Excel dan PDF)
 
 Ditambahkan (tidak memutus kontrak). CSV yang sudah ada tidak berubah: kolom, nilai, dan nama berkasnya sama.

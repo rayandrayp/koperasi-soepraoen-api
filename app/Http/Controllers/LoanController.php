@@ -104,7 +104,7 @@ class LoanController extends Controller
                 Column::money('pokok', 'Pokok pinjaman', fn (Loan $l) => $l->amount)->withTotal(),
                 Column::integer('tenor', 'Tenor (bln)', fn (Loan $l) => $l->tenor)->width(8),
                 Column::make('bunga_per_bulan', 'Bunga/bln', ColumnType::BasisPoints, fn (Loan $l) => $l->interest_rate_bp),
-                Column::money('angsuran_per_bulan', 'Angsuran/bln', fn (Loan $l) => $l->installments->first()?->total() ?? 0),
+                Column::money('angsuran_per_bulan', 'Angsuran/bln', fn (Loan $l) => $this->calculator->monthlyInstallment($l)),
                 Column::integer('angsuran_dibayar', 'Sudah dibayar (x)', fn (Loan $l) => $l->installments->count() - $unpaid($l)->count())->width(9),
                 // Hanya pinjaman berjalan yang punya sisa pokok; pengajuan/ditolak belum (atau tidak) dicairkan.
                 Column::money('sisa_pokok', 'Sisa pokok', fn (Loan $l) => $l->status === LoanStatus::Active ? $l->amount - $l->principal_paid : 0)->withTotal(),
@@ -112,7 +112,7 @@ class LoanController extends Controller
                 Column::money('tunggakan', 'Nominal tunggakan', fn (Loan $l) => $overdue($l)->sum(fn (LoanInstallment $i) => $i->total()))->withTotal(),
                 Column::date('lunas', 'Lunas', fn (Loan $l) => $l->paid_off_at),
             ], $query)
-            ->note('Sisa pokok hanya dihitung untuk pinjaman berjalan; pengajuan, ditolak, dan lunas ditulis 0. Tunggakan = angsuran belum dibayar yang periodenya sudah lewat atau sudah diposting. Bunga flat per bulan dari pokok pinjaman.');
+            ->note('Sisa pokok hanya dihitung untuk pinjaman berjalan; pengajuan, ditolak, dan lunas ditulis 0. Angsuran/bln pengajuan dan pinjaman ditolak adalah perkiraan bila disetujui. Tunggakan = angsuran belum dibayar yang periodenya sudah lewat atau sudah diposting. Bunga flat per bulan dari pokok pinjaman.');
     }
 
     /**

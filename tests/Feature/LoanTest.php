@@ -84,7 +84,7 @@ it('anggota mengajukan pinjaman secara idempoten dalam batas plafon', function (
         ->assertJsonPath('data.interest_rate_bp', 100)
         ->assertJsonPath('data.admin_fee', 50000)
         ->assertJsonPath('data.net_disbursed', 4950000)
-        ->assertJsonPath('data.monthly_installment', 0)
+        ->assertJsonPath('data.monthly_installment', 466700)
         ->assertJsonPath('data.disbursement', null);
 
     applyLoan(5000000, 12, 'pengajuan-0001')->assertOk()->assertHeader('Idempotent-Replayed', 'true');
@@ -164,6 +164,33 @@ it('pengajuan yang ditolak membuka kesempatan mengajukan lagi', function () {
 
     $this->actingAs($this->member->user);
     applyLoan(2000000, 6)->assertCreated()->assertJsonPath('data.number', 'PJM-2612-002');
+});
+
+it('menampilkan perkiraan angsuran per bulan untuk pengajuan dan pinjaman ditolak (AR-16)', function () {
+    $this->actingAs($this->member->user);
+    $simulated = $this->getJson('/api/v1/loan-simulation?amount=5000000&tenor=12')->assertOk()->json('data.monthly');
+    expect($simulated)->toBe(466700);
+    $id = applyLoan(5000000, 12)->assertCreated()->assertJsonPath('data.monthly_installment', $simulated)->json('data.id');
+
+    // Aturan bunga berubah setelah pengajuan: perkiraan tetap memakai bunga yang disalin saat pengajuan.
+    config(['koperasi.savings_loan.interest_rate_bp' => 200]);
+
+    $this->actingAs($this->admin);
+    $this->getJson('/api/v1/loans?status=submitted')->assertJsonPath('data.0.monthly_installment', $simulated);
+    $this->postJson("/api/v1/loans/{$id}/approve", ['disbursement_method' => 'cash'])
+        ->assertOk()
+        ->assertJsonPath('data.monthly_installment', $simulated)
+        ->assertJsonPath('data.next_installment.amount', $simulated);
+
+    $other = memberWithSavings(1000000);
+    $this->actingAs($other->user);
+    $rejected = applyLoan(900000, 6)->assertCreated()->json('data.id');
+    $this->actingAs($this->admin);
+    $this->postJson("/api/v1/loans/{$rejected}/reject", ['reason' => 'Dana belum tersedia'])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'rejected')
+        // Diajukan setelah bunga naik ke 2%: 900000 / 6 + 18000.
+        ->assertJsonPath('data.monthly_installment', 168000);
 });
 
 it('tidak mencairkan pinjaman anggota yang sudah nonaktif', function () {
