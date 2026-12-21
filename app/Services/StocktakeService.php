@@ -45,7 +45,7 @@ class StocktakeService
     {
         return DB::transaction(function () use ($stocktake, $counts, $user) {
             $locked = $this->lockDraft($stocktake);
-            $stock = Product::query()->whereIn('id', array_column($counts, 'product_id'))->pluck('stock_on_hand', 'id');
+            $products = Product::query()->whereIn('id', array_column($counts, 'product_id'))->get(['id', 'stock_on_hand', 'purchase_price', 'selling_price'])->keyBy('id');
 
             foreach ($counts as $count) {
                 if ($count['counted_quantity'] === null) {
@@ -54,12 +54,16 @@ class StocktakeService
                     continue;
                 }
 
-                $system = (int) $stock[$count['product_id']];
+                /** @var Product $product */
+                $product = $products[$count['product_id']];
+                $system = $product->stock_on_hand;
 
                 $locked->items()->updateOrCreate(['product_id' => $count['product_id']], [
                     'system_quantity' => $system,
                     'counted_quantity' => $count['counted_quantity'],
                     'difference' => $count['counted_quantity'] - $system,
+                    'unit_cost' => $product->purchase_price,
+                    'unit_price' => $product->selling_price,
                     'counted_by' => $user->id,
                     'counted_at' => now(),
                 ]);

@@ -46,6 +46,17 @@ final class ReportRange
         };
     }
 
+    /** Satu bulan kalender (`YYYY-MM`) dalam zona toko. */
+    public static function month(string $period): self
+    {
+        $start = CarbonImmutable::createFromFormat('!Y-m', $period, (string) config('koperasi.timezone'));
+        if (! $start instanceof CarbonImmutable) {
+            throw new \InvalidArgumentException("Periode tidak valid: {$period}");
+        }
+
+        return new self($start->toDateString(), $start->endOfMonth()->toDateString());
+    }
+
     public static function lastDays(int $days): self
     {
         $today = CarbonImmutable::now((string) config('koperasi.timezone'))->startOfDay();

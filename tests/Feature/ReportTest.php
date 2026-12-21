@@ -102,7 +102,8 @@ it('mengurutkan produk terlaris dengan omzet dan laba', function () {
         ->assertOk()
         ->assertJsonPath('meta.total', 2)
         ->assertJsonPath('data.0', [
-            'product_id' => $this->kopi->id, 'sku' => 'KOPI-1', 'name' => 'Kopi sachet',
+            'product_id' => $this->kopi->id, 'sku' => 'KOPI-1', 'barcodes' => [], 'name' => 'Kopi sachet',
+            'category' => $this->kopi->category->name, 'unit' => $this->kopi->unit->name,
             'quantity' => 6, 'transactions' => 2, 'revenue' => 15000, 'cost' => 12000, 'gross_profit' => 3000,
         ])
         ->assertJsonPath('data.1.quantity', 2)

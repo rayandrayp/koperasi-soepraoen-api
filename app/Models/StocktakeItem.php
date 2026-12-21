@@ -13,6 +13,8 @@ use Illuminate\Support\Carbon;
  * @property int $system_quantity
  * @property int $counted_quantity
  * @property int $difference
+ * @property int $unit_cost HPP (harga beli) saat hitungan diisi
+ * @property int $unit_price HPJ (harga jual) saat hitungan diisi
  * @property int $counted_by
  * @property Carbon $counted_at
  * @property-read Product $product
@@ -32,6 +34,8 @@ class StocktakeItem extends Model
             'system_quantity' => 'integer',
             'counted_quantity' => 'integer',
             'difference' => 'integer',
+            'unit_cost' => 'integer',
+            'unit_price' => 'integer',
             'counted_at' => 'datetime',
         ];
     }

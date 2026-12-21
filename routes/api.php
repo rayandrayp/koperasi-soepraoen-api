@@ -30,6 +30,7 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SavingsController;
 use App\Http\Controllers\SavingsLoanPostingController;
 use App\Http\Controllers\StocktakeController;
+use App\Http\Controllers\StoreReportController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
 use App\Http\Controllers\UserController;
@@ -77,11 +78,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::apiResource('suppliers', SupplierController::class)->only(['index', 'store', 'update']);
 
-        Route::apiResource('purchases', PurchaseController::class)->only(['index', 'store', 'show']);
+        Route::get('/purchases', [PurchaseController::class, 'index'])->middleware('throttle:documents')->name('purchases.index');
+        Route::apiResource('purchases', PurchaseController::class)->only(['store', 'show']);
         Route::post('/purchases/{purchase}/void', [PurchaseController::class, 'void'])->name('purchases.void');
 
         Route::apiResource('stocktakes', StocktakeController::class)->only(['index', 'store', 'show']);
         Route::get('/stocktakes/{stocktake}/items', [StocktakeController::class, 'items'])->name('stocktakes.items');
+        Route::get('/stocktakes/{stocktake}/worksheet', [StocktakeController::class, 'worksheet'])->middleware('throttle:documents')->name('stocktakes.worksheet');
         Route::put('/stocktakes/{stocktake}/items', [StocktakeController::class, 'count'])->name('stocktakes.count');
         Route::post('/stocktakes/{stocktake}/confirm', [StocktakeController::class, 'confirm'])->name('stocktakes.confirm');
         Route::post('/stocktakes/{stocktake}/cancel', [StocktakeController::class, 'cancel'])->name('stocktakes.cancel');
@@ -156,6 +159,9 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/sales/transactions', [ReportController::class, 'transactions'])->middleware('throttle:documents')->name('sales.transactions');
             Route::get('/stock', [ReportController::class, 'stock'])->middleware('throttle:documents')->name('stock');
             Route::get('/wallets', [ReportController::class, 'wallets'])->middleware('throttle:documents')->name('wallets');
+            Route::get('/member-purchases', [StoreReportController::class, 'memberPurchases'])->middleware('throttle:documents')->name('member-purchases');
+            Route::get('/monthly', [StoreReportController::class, 'monthly'])->middleware('throttle:documents')->name('monthly');
+            Route::get('/stocktakes', [StoreReportController::class, 'stocktakes'])->middleware('throttle:documents')->name('stocktakes');
         });
 
         // Top-up saldo potong gaji (admin).

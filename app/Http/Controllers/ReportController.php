@@ -87,7 +87,10 @@ class ReportController extends Controller
             return [
                 'product_id' => (int) $r['product_id'],
                 'sku' => (string) $r['sku'],
+                'barcodes' => $r['barcodes'] === null ? [] : explode(', ', (string) $r['barcodes']),
                 'name' => (string) $r['name'],
+                'category' => (string) $r['category'],
+                'unit' => (string) $r['unit'],
                 'quantity' => (int) $r['quantity'],
                 'transactions' => (int) $r['transactions'],
                 'revenue' => (int) $r['revenue'],
@@ -97,25 +100,40 @@ class ReportController extends Controller
         };
 
         if ($format = ReportExport::requested($request)) {
-            return Report::make('Laporan Produk Terlaris', "produk-terlaris-{$range->from}-{$range->to}.csv")
+            $totals = DB::query()->fromSub((clone $query)->reorder(), 'r')
+                ->selectRaw('COALESCE(SUM(quantity), 0) AS quantity, COALESCE(SUM(revenue), 0) AS revenue, COALESCE(SUM(cost), 0) AS cost')
+                ->first();
+            $revenue = (int) ($totals->revenue ?? 0);
+            $cost = (int) ($totals->cost ?? 0);
+
+            return Report::make('Laporan Barang Terjual', "produk-terlaris-{$range->from}-{$range->to}.csv")
+                ->portrait()
                 ->range($range)
-                ->table('Produk terlaris', [
-                    Column::code('sku', 'SKU', fn (object $r) => $map($r)['sku']),
-                    Column::text('nama', 'Nama produk', fn (object $r) => $map($r)['name'])->width(34),
-                    Column::integer('qty', 'Qty terjual', fn (object $r) => $map($r)['quantity'])->withTotal(),
-                    Column::integer('transaksi', 'Transaksi', fn (object $r) => $map($r)['transactions']),
-                    Column::money('omzet', 'Omzet', fn (object $r) => $map($r)['revenue'])->withTotal(),
-                    Column::money('hpp', 'HPP', fn (object $r) => $map($r)['cost'])->withTotal(),
-                    Column::money('laba_kotor', 'Laba kotor', fn (object $r) => $map($r)['gross_profit'])->withTotal(),
+                ->summary('Total Penjualan (HPJ)', $revenue)
+                ->summary('Modal (HPP)', $cost)
+                ->summary('Jasa (Laba)', $revenue - $cost)
+                ->summary('Qty', (int) ($totals->quantity ?? 0), ColumnType::Integer)
+                ->table('Barang terjual', [
+                    Column::code('sku', 'Kode Barang', fn (object $r) => $map($r)['sku']),
+                    Column::text('nama', 'Nama Barang', fn (object $r) => $map($r)['name'])->width(30),
+                    Column::code('barcode', 'Barcode', fn (object $r) => implode(', ', $map($r)['barcodes']))->wrap(),
+                    Column::text('kategori', 'Kategori', fn (object $r) => $map($r)['category'])->width(14),
+                    Column::integer('qty', 'Qty', fn (object $r) => $map($r)['quantity'])->withTotal(),
+                    Column::text('satuan', 'Satuan', fn (object $r) => $map($r)['unit'])->width(9),
+                    Column::integer('transaksi', 'Transaksi', fn (object $r) => $map($r)['transactions'])->csvOnly(),
+                    Column::money('hpp', 'Total HPP', fn (object $r) => $map($r)['cost'])->withTotal(),
+                    Column::money('omzet', 'Total HPJ', fn (object $r) => $map($r)['revenue'])->withTotal(),
+                    Column::money('laba_kotor', 'Total Jasa', fn (object $r) => $map($r)['gross_profit'])->withTotal(),
                 ], $query)
-                ->note('Hanya transaksi selesai; transaksi void/retur tidak dihitung. HPP = harga beli saat transaksi × qty.')
+                ->csvOrder('sku', 'nama', 'qty', 'transaksi', 'omzet', 'hpp', 'laba_kotor')
+                ->note('Hanya transaksi selesai; void/retur tidak dihitung. HPJ = penjualan setelah diskon; HPP = harga beli saat transaksi × qty; Jasa = HPJ − HPP.')
                 ->download($request, $format);
         }
 
         $page = $query->paginate(ListQuery::perPage($request));
 
         return response()->json([
-            /** @var list<array{product_id: int, sku: string, name: string, quantity: int, transactions: int, revenue: int, cost: int, gross_profit: int}> */
+            /** @var list<array{product_id: int, sku: string, barcodes: list<string>, name: string, category: string, unit: string, quantity: int, transactions: int, revenue: int, cost: int, gross_profit: int}> */
             'data' => array_map($map, $page->items()),
             'range' => $range->toArray(),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
@@ -146,30 +164,49 @@ class ReportController extends Controller
 
         if ($format = ReportExport::requested($request)) {
             $profit = fn (Sale $s) => $s->status === SaleStatus::Completed ? $s->total - (int) $s->getAttribute('cost') : 0;
+            $methods = [PaymentMethod::Wallet, PaymentMethod::Cash, PaymentMethod::Qris];
+            $paymentText = fn (Sale $s) => implode(' + ', array_map(
+                fn (PaymentMethod $m) => Labels::of($m),
+                array_values(array_filter($methods, fn (PaymentMethod $m) => $paid($s, $m->value) > 0)),
+            ));
+            $byStatus = (clone $query)->reorder()->toBase()->cloneWithout(['columns'])->cloneWithoutBindings(['select'])->groupBy('status')
+                ->selectRaw('status, COUNT(*) AS count, COALESCE(SUM(total), 0) AS total')->get()->keyBy('status');
+            $statusCount = fn (SaleStatus $s) => (int) ($byStatus->get($s->value)->count ?? 0);
+            $statusTotal = fn (SaleStatus $s) => (int) ($byStatus->get($s->value)->total ?? 0);
 
-            return Report::make('Laporan Transaksi Penjualan', "transaksi-{$range->from}-{$range->to}.csv")
+            return Report::make('Laporan Riwayat Transaksi Penjualan', "transaksi-{$range->from}-{$range->to}.csv")
+                ->portrait()
+                ->signer('Petugas/Kasir')
+                ->approver()
                 ->range($range)
                 ->filter('Status', $request->filled('status') ? Labels::value(SaleStatus::class, $request->string('status')->value()) : null)
                 ->filter('Sumber', $request->filled('source') ? Labels::value(SaleSource::class, $request->string('source')->value()) : null)
                 ->filter('Kasir', $request->filled('cashier_id') ? (string) User::query()->whereKey($request->integer('cashier_id'))->value('name') : null)
+                ->summary('Jumlah transaksi', array_sum(array_map($statusCount, SaleStatus::cases())), ColumnType::Integer)
+                ->summary('Penjualan selesai', $statusTotal(SaleStatus::Completed))
+                ->summary('Void ('.$statusCount(SaleStatus::Voided).' transaksi)', $statusTotal(SaleStatus::Voided))
+                ->summary('Retur ('.$statusCount(SaleStatus::Returned).' transaksi)', $statusTotal(SaleStatus::Returned))
                 ->table('Transaksi', [
-                    Column::code('nomor', 'No. struk', fn (Sale $s) => $s->number),
-                    Column::dateTime('waktu', 'Waktu', fn (Sale $s) => $s->completed_at),
-                    Column::text('sumber', 'Sumber', fn (Sale $s) => $s->source)->width(9),
-                    Column::text('status', 'Status', fn (Sale $s) => $s->status)->width(9),
+                    Column::code('nomor', 'ID Transaksi', fn (Sale $s) => $s->number),
+                    Column::dateTime('waktu', 'Tanggal', fn (Sale $s) => $s->completed_at),
+                    Column::text('pelanggan', 'Pelanggan', fn (Sale $s) => $s->member->name ?? 'Umum')->width(22),
                     Column::text('kasir', 'Kasir', fn (Sale $s) => $s->cashier->name)->width(16),
-                    Column::code('no_anggota', 'No. anggota', fn (Sale $s) => $s->member?->member_number)->width(12),
-                    Column::code('pesanan', 'No. pesanan', fn (Sale $s) => $s->order?->number),
-                    Column::money('subtotal', 'Subtotal', fn (Sale $s) => $s->subtotal)->withTotal(),
-                    Column::money('diskon', 'Diskon', fn (Sale $s) => $s->discount_amount)->withTotal(),
+                    Column::text('pembayaran', 'Pembayaran', $paymentText)->width(16),
                     Column::money('total', 'Total', fn (Sale $s) => $s->total)->withTotal(),
-                    Column::money('tunai', 'Tunai', fn (Sale $s) => $paid($s, 'cash'))->withTotal(),
-                    Column::money('qris', 'QRIS', fn (Sale $s) => $paid($s, 'qris'))->withTotal(),
-                    Column::money('saldo', 'Saldo', fn (Sale $s) => $paid($s, 'wallet'))->withTotal(),
-                    Column::money('hpp', 'HPP', fn (Sale $s) => (int) $s->getAttribute('cost'))->withTotal(),
-                    Column::money('laba_kotor', 'Laba kotor', $profit)->withTotal(),
+                    Column::text('status', 'Status', fn (Sale $s) => $s->status)->width(9),
+                    Column::text('sumber', 'Sumber', fn (Sale $s) => $s->source)->csvOnly(),
+                    Column::code('no_anggota', 'No. anggota', fn (Sale $s) => $s->member?->member_number)->csvOnly(),
+                    Column::code('pesanan', 'No. pesanan', fn (Sale $s) => $s->order?->number)->csvOnly(),
+                    Column::money('subtotal', 'Subtotal', fn (Sale $s) => $s->subtotal)->csvOnly(),
+                    Column::money('diskon', 'Diskon', fn (Sale $s) => $s->discount_amount)->csvOnly(),
+                    Column::money('tunai', 'Tunai', fn (Sale $s) => $paid($s, 'cash'))->csvOnly(),
+                    Column::money('qris', 'QRIS', fn (Sale $s) => $paid($s, 'qris'))->csvOnly(),
+                    Column::money('saldo', 'Saldo', fn (Sale $s) => $paid($s, 'wallet'))->csvOnly(),
+                    Column::money('hpp', 'HPP', fn (Sale $s) => (int) $s->getAttribute('cost'))->csvOnly(),
+                    Column::money('laba_kotor', 'Laba kotor', $profit)->csvOnly(),
                 ], $query)
-                ->note('Laba kotor transaksi void/retur ditulis 0. Baris total menjumlahkan semua transaksi yang tampil.')
+                ->csvOrder('nomor', 'waktu', 'sumber', 'status', 'kasir', 'no_anggota', 'pesanan', 'subtotal', 'diskon', 'total', 'tunai', 'qris', 'saldo', 'hpp', 'laba_kotor')
+                ->note('Baris total menjumlahkan semua transaksi yang tampil, termasuk void/retur; penjualan selesai ada di ringkasan.')
                 ->download($request, $format);
         }
 
@@ -218,7 +255,7 @@ class ReportController extends Controller
         $valuationNote = 'stok fisik × harga beli saat laporan dibuat ('.$asOf->format('Y-m-d H:i').' WIB)';
 
         $query = Product::query()
-            ->with(['category', 'unit'])
+            ->with(['category', 'unit', 'barcodes' => fn ($q) => $q->orderBy('id')])
             ->where('products.is_active', $request->has('is_active') ? $request->boolean('is_active') : true)
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', '%'.addcslashes($search, '%_\\').'%')->orWhere('sku', $search)))
             ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
@@ -229,21 +266,23 @@ class ReportController extends Controller
         $query->withReservedQuantity()->selectRaw('purchase_price * stock_on_hand AS stock_value');
         $query = ListQuery::sort($query, $request, 'name');
         $columns = [
-            Column::code('sku', 'SKU', fn (Product $p) => $p->sku),
-            Column::text('nama', 'Nama produk', fn (Product $p) => $p->name)->width(32),
+            Column::code('sku', 'Kode', fn (Product $p) => $p->sku),
+            Column::code('barcode', 'Barcode', fn (Product $p) => self::barcodes($p))->wrap(),
+            Column::text('nama', 'Nama Barang', fn (Product $p) => $p->name)->width(32),
             Column::text('kategori', 'Kategori', fn (Product $p) => $p->category->name)->width(16),
+            Column::integer('stok_fisik', 'Stok', fn (Product $p) => $p->stock_on_hand)->withTotal(),
             Column::text('satuan', 'Satuan', fn (Product $p) => $p->unit->name)->width(9),
-            Column::integer('stok_fisik', 'Stok fisik', fn (Product $p) => $p->stock_on_hand)->withTotal(),
-            Column::integer('stok_tersedia', 'Stok tersedia', fn (Product $p) => $p->stockAvailable())->withTotal(),
-            Column::integer('stok_minimum', 'Stok min.', fn (Product $p) => $p->min_stock),
-            Column::money('harga_beli', 'Harga beli', fn (Product $p) => $p->purchase_price),
-            Column::money('nilai_persediaan', 'Nilai persediaan', fn (Product $p) => (int) $p->getAttribute('stock_value'))->withTotal(),
-            Column::boolean('menipis', 'Menipis', fn (Product $p) => $p->min_stock > 0 && $p->stock_on_hand <= $p->min_stock),
+            Column::money('harga_beli', 'HPP', fn (Product $p) => $p->purchase_price),
+            Column::money('harga_jual', 'HPJ', fn (Product $p) => $p->selling_price),
+            Column::money('nilai_persediaan', 'Nominal HPP', fn (Product $p) => (int) $p->getAttribute('stock_value'))->withTotal(),
+            Column::integer('stok_tersedia', 'Stok tersedia', fn (Product $p) => $p->stockAvailable())->csvOnly(),
+            Column::integer('stok_minimum', 'Stok min.', fn (Product $p) => $p->min_stock)->csvOnly(),
+            Column::boolean('menipis', 'Menipis', fn (Product $p) => $p->min_stock > 0 && $p->stock_on_hand <= $p->min_stock)->csvOnly(),
             Column::text('dasar_nilai', 'Dasar nilai', fn () => $valuationNote)->csvOnly(),
         ];
 
         if ($format = ReportExport::requested($request)) {
-            return Report::make('Laporan Stok dan Nilai Persediaan', 'stok-'.$asOf->format('Y-m-d').'.csv')
+            return Report::make('Daftar Persediaan Barang Toko Primer', 'stok-'.$asOf->format('Y-m-d').'.csv')
                 ->periodText('Posisi '.Formatter::longDate($asOf->toDateString()).' pukul '.$asOf->format('H:i').' WIB', $asOf->format('Y-m-d'))
                 ->portrait()
                 ->filter('Cari', $search !== '' ? $search : null)
@@ -251,20 +290,22 @@ class ReportController extends Controller
                 ->filter('Status produk', $request->has('is_active') && ! $request->boolean('is_active') ? 'Nonaktif' : null)
                 ->filter('Hanya stok menipis', $request->boolean('low_stock') ? 'Ya' : null)
                 ->summary('Jumlah produk', (int) ($totals->products ?? 0), ColumnType::Integer)
-                ->summary('Total stok fisik', (int) ($totals->stock ?? 0), ColumnType::Integer)
-                ->summary('Nilai persediaan', (int) ($totals->value ?? 0))
-                ->table('Stok', $columns, $query)
-                ->note('Nilai persediaan = '.$valuationNote.'. Stok tersedia = stok fisik dikurangi pesanan online yang belum diambil.')
+                ->summary('Total stok', (int) ($totals->stock ?? 0), ColumnType::Integer)
+                ->summary('Total nominal HPP', (int) ($totals->value ?? 0))
+                ->table('Persediaan', $columns, $query)
+                ->csvOrder('sku', 'nama', 'kategori', 'satuan', 'stok_fisik', 'stok_tersedia', 'stok_minimum', 'harga_beli', 'nilai_persediaan', 'menipis', 'dasar_nilai')
+                ->note('Stok = stok fisik. HPP = harga beli, HPJ = harga jual saat laporan dibuat. Nominal HPP = '.$valuationNote.'.')
                 ->download($request, $format);
         }
 
         $page = $query->paginate(ListQuery::perPage($request));
 
         return response()->json([
-            /** @var list<array{id: int, sku: string, name: string, category: string, unit: string, stock_on_hand: int, stock_available: int, min_stock: int, purchase_price: int, stock_value: int, is_low_stock: bool}> */
+            /** @var list<array{id: int, sku: string, barcodes: list<string>, name: string, category: string, unit: string, stock_on_hand: int, stock_available: int, min_stock: int, purchase_price: int, selling_price: int, stock_value: int, is_low_stock: bool}> */
             'data' => array_map(fn (Product $p) => [
                 'id' => $p->id,
                 'sku' => $p->sku,
+                'barcodes' => $p->barcodes->pluck('barcode')->values()->all(),
                 'name' => $p->name,
                 'category' => $p->category->name,
                 'unit' => $p->unit->name,
@@ -272,6 +313,7 @@ class ReportController extends Controller
                 'stock_available' => $p->stockAvailable(),
                 'min_stock' => $p->min_stock,
                 'purchase_price' => $p->purchase_price,
+                'selling_price' => $p->selling_price,
                 'stock_value' => (int) $p->getAttribute('stock_value'),
                 'is_low_stock' => $p->min_stock > 0 && $p->stock_on_hand <= $p->min_stock,
             ], $page->items()),
@@ -418,6 +460,12 @@ class ReportController extends Controller
             ], $channelRows)
             ->note('Penjualan bersih = transaksi selesai pada tanggalnya (WIB). Void dan retur dikeluarkan dari penjualan dan ditampilkan terpisah.')
             ->note('Laba kotor = penjualan bersih − harga beli saat transaksi × qty. Satu transaksi dapat dibayar dengan lebih dari satu metode.');
+    }
+
+    /** Semua barcode produk, dipisah koma (produk boleh punya lebih dari satu barcode). */
+    private static function barcodes(Product $product): string
+    {
+        return $product->barcodes->pluck('barcode')->implode(', ');
     }
 
     private function authorizeAdmin(): void

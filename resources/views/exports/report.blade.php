@@ -104,12 +104,34 @@
     @foreach ($table['chunks'] as $chunk)
     <table class="data{{ $loop->first ? '' : ' cont' }}">
         <thead>
-            <tr>
-                <th style="width: 4%">No</th>
-                @foreach ($table['columns'] as $i => $column)
-                    <th style="width: {{ $table['widths'][$i] }}%">{{ $column['label'] }}</th>
-                @endforeach
-            </tr>
+            @if ($table['groups'] === null)
+                <tr>
+                    <th style="width: 4%">No</th>
+                    @foreach ($table['columns'] as $i => $column)
+                        <th style="width: {{ $table['widths'][$i] }}%">{{ $column['label'] }}</th>
+                    @endforeach
+                </tr>
+            @else
+                <tr>
+                    <th rowspan="2" style="width: 4%">No</th>
+                    @foreach ($table['groups'] as $group)
+                        @if ($group['label'] === null)
+                            <th rowspan="2" style="width: {{ $table['widths'][$group['start']] }}%">{{ $table['columns'][$group['start']]['label'] }}</th>
+                        @else
+                            <th colspan="{{ $group['span'] }}">{{ mb_strtoupper($group['label']) }}</th>
+                        @endif
+                    @endforeach
+                </tr>
+                <tr>
+                    @foreach ($table['groups'] as $group)
+                        @if ($group['label'] !== null)
+                            @for ($i = $group['start']; $i < $group['start'] + $group['span']; $i++)
+                                <th style="width: {{ $table['widths'][$i] }}%">{{ $table['columns'][$i]['label'] }}</th>
+                            @endfor
+                        @endif
+                    @endforeach
+                </tr>
+            @endif
         </thead>
         <tbody>
             @forelse ($chunk as $index => $row)
@@ -160,7 +182,11 @@
         <td>
             @if ($sign['approver'] !== null)
                 <div>&nbsp;</div>
-                <div>Mengetahui,</div>
+                @if ($sign['approver_lead'] !== '')
+                    <div>{{ $sign['approver_lead'] }}</div>
+                @else
+                    <div>&nbsp;</div>
+                @endif
                 <div>{{ $sign['approver'] }}</div>
                 <div class="space"></div>
                 <div>( .................................... )</div>

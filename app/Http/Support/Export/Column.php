@@ -10,6 +10,12 @@ use Closure;
  */
 final class Column
 {
+    /** Judul kelompok di atas beberapa kolom berurutan (kepala tabel dua baris), mis. "Mutasi Stok Barang". */
+    public ?string $group = null;
+
+    /** Tampil di Excel (dan CSV) tetapi tidak di PDF, mis. Jatuh Tempo di riwayat belanja PUSKOPAD. */
+    public bool $excelOnly = false;
+
     /**
      * @param  Closure(mixed): mixed  $value
      */
@@ -90,6 +96,20 @@ final class Column
     public function csvOnly(): self
     {
         $this->inDocument = false;
+
+        return $this;
+    }
+
+    public function group(string $title): self
+    {
+        $this->group = $title;
+
+        return $this;
+    }
+
+    public function excelOnly(): self
+    {
+        $this->excelOnly = true;
 
         return $this;
     }

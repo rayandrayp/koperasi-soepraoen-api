@@ -44,6 +44,8 @@ final class Report
 
     private ?string $approverTitle = null;
 
+    private string $approverLead = 'Mengetahui,';
+
     private ?string $periodSlug = null;
 
     private function __construct(
@@ -120,6 +122,18 @@ final class Report
         return $this;
     }
 
+    /** Kunci urutan kolom CSV tabel terakhir (lihat Table::$csvOrder). */
+    public function csvOrder(string ...$names): self
+    {
+        $last = array_key_last($this->tables);
+        if ($last === null) {
+            throw new \LogicException('csvOrder() dipanggil sebelum table().');
+        }
+        $this->tables[$last]->csvOrder = array_values($names);
+
+        return $this;
+    }
+
     public function portrait(): self
     {
         $this->landscape = false;
@@ -145,16 +159,20 @@ final class Report
         return $this;
     }
 
-    /** Tambah blok "Mengetahui, <jabatan> ( ...... )" di kiri tanda tangan. Bawaan: jabatan pengurus. */
-    public function approver(?string $title = null): self
+    /**
+     * Tambah blok "<lead> <jabatan> ( ...... )" di kiri tanda tangan. Bawaan: "Mengetahui," dan jabatan pengurus.
+     * `lead` kosong = tanpa baris pembuka (mis. blok "Petugas," pada lembar kerja opname).
+     */
+    public function approver(?string $title = null, string $lead = 'Mengetahui,'): self
     {
         $this->approverTitle = $title ?? ReportExport::boardTitle();
+        $this->approverLead = $lead;
 
         return $this;
     }
 
     /**
-     * @return array{place_date: string, title: string, name: string, approver: ?string}
+     * @return array{place_date: string, title: string, name: string, approver: ?string, approver_lead: string}
      */
     public function signature(): array
     {
@@ -165,6 +183,7 @@ final class Report
             'title' => $this->signerTitle ?? $head['signer_title'],
             'name' => $this->signerName ?? $head['signer_name'],
             'approver' => $this->approverTitle,
+            'approver_lead' => $this->approverLead,
         ];
     }
 

@@ -2,6 +2,38 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.17.0 — 2026-12-21 (laporan toko format PUSKOPAD, E2)
+
+Kolom Excel/PDF laporan toko kini sama dengan laporan PUSKOPAD. Ada empat endpoint baru dan beberapa field JSON tambahan. Tidak ada field yang dihapus. Rincian keputusan di `docs/ASUMSI.md`, bagian E2.
+
+**Baru**
+- `GET /reports/member-purchases`: Rekapitulasi Belanja Anggota. Filter rentang (`range`/`from`/`to`), `q`, `work_unit_id`, `format`. Isi `data[]`: `member{id, member_number, name, nrp, rank}`, `transactions`, `cash`, `credit`, `coupon`, `wallet`, `transfer` (QRIS), `total`, `service`. Ditambah `totals`, `range`, dan `meta`.
+- `GET /reports/monthly?period=YYYY-MM`: Rekapitulasi Bulanan Toko. Isi `data`: `period`, `transactions`, `sales{total, cash, credit, coupon, wallet, transfer}`, `cost`, `quantity`, `purchases{count, total}`, `service`.
+- `GET /reports/stocktakes`: Riwayat Stok Opname, satu baris per barang dari opname yang dikonfirmasi. Filter rentang tanggal konfirmasi, `stocktake_id`, `has_difference`, `format`.
+- `GET /stocktakes/{stocktake}/worksheet`: lembar kerja Daftar Stok Opname. Berisi semua produk aktif dengan `opening`, `purchased`, `sold`, dan `system_quantity`. Filter `category_id`, `format`.
+- `GET /purchases?format=csv|xlsx|pdf`: Laporan Riwayat Belanja Barang. Unduhan tanpa `status` hanya memuat faktur aktif.
+- Field JSON tambahan:
+  - `GET /reports/stock`: `data[].barcodes`, `data[].selling_price`;
+  - `GET /reports/sales/products`: `data[].barcodes`, `data[].category`, `data[].unit`;
+  - `StocktakeItemResource`: `unit_cost`, `unit_price` (HPP/HPJ saat hitungan diisi).
+
+**Berubah (berkas unduhan)**
+- Judul dan nama berkas:
+  - "Laporan Stok dan Nilai Persediaan" → "Daftar Persediaan Barang Toko Primer";
+  - "Laporan Produk Terlaris" → "Laporan Barang Terjual";
+  - "Laporan Transaksi Penjualan" → "Laporan Riwayat Transaksi Penjualan".
+- Excel/PDF Riwayat Transaksi kini 7 kolom, A4 tegak, dengan tanda tangan Petugas/Kasir dan "Mengetahui, Pengurus Koperasi".
+- Excel/PDF Stok dan Barang Terjual memakai kolom PUSKOPAD: Kode, Barcode, HPP, HPJ, Nominal HPP / Total Jasa.
+- CSV: nama berkas dan urutan kolom lama tidak berubah. Kolom baru ditambahkan di akhir:
+  - stok: `barcode`, `harga_jual`;
+  - produk: `barcode`, `kategori`, `satuan`;
+  - transaksi: `pelanggan`, `pembayaran`.
+- Route `GET /purchases` kini memakai batas laju `documents`, sama seperti daftar lain yang bisa diunduh.
+
+**Yang perlu disesuaikan di frontend**
+- Tambah tombol unduh untuk Riwayat Belanja (`/purchases`), Lembar Kerja Opname, Riwayat Opname, Rekap Belanja Anggota, dan Rekap Bulanan.
+- Perbarui teks yang menyebut judul laporan lama.
+
 ## 0.16.1 — 2026-12-21 (gaya laporan PUSKOPAD, E1)
 
 Skema JSON dan `openapi.json` tidak berubah. Yang berubah hanya tata letak berkas `format=xlsx|pdf`; CSV tetap sama.

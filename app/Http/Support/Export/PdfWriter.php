@@ -88,7 +88,7 @@ final class PdfWriter
         $tables = [];
 
         foreach ($report->tables as $table) {
-            $columns = $table->documentColumns();
+            $columns = $table->documentColumns(ExportFormat::Pdf);
             $rows = [];
             $totals = array_fill(0, count($columns), 0);
 
@@ -148,6 +148,7 @@ final class PdfWriter
                     },
                     'nowrap' => ! $c->wrap && ! in_array($c->type, [ColumnType::Text, ColumnType::Code], true),
                 ], $columns),
+                'groups' => Table::headerGroups($columns),
                 'rows' => $rows,
                 'totals' => $table->hasTotals() && $rows !== [] ? array_map(
                     fn (Column $c, int|float $sum) => $c->total ? Formatter::display((int) round($sum), $c->type === ColumnType::BasisPoints ? ColumnType::Integer : $c->type) : null,

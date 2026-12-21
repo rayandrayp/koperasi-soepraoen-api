@@ -23,6 +23,10 @@ class StocktakeItemResource extends JsonResource
             'counted_quantity' => $this->counted_quantity,
             /** Hitungan − stok sistem; diterapkan sebagai mutasi `stocktake` saat konfirmasi. */
             'difference' => $this->difference,
+            /** HPP (harga beli) saat hitungan diisi. */
+            'unit_cost' => $this->unit_cost,
+            /** HPJ (harga jual) saat hitungan diisi. */
+            'unit_price' => $this->unit_price,
             'counted_at' => $this->counted_at->toIso8601String(),
         ];
     }

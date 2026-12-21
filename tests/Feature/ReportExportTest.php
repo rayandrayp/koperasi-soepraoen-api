@@ -97,35 +97,36 @@ it('mengunduh laporan stok sebagai Excel bergaya PUSKOPAD: kop 3 baris, ringkasa
     $response = $this->get('/api/v1/reports/stock?format=xlsx')
         ->assertOk()
         ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        ->assertDownload('Laporan Stok dan Nilai Persediaan 2026-12-10.xlsx');
+        ->assertDownload('Daftar Persediaan Barang Toko Primer 2026-12-10.xlsx');
 
     $sheets = xlsxSheets($response);
-    expect(array_keys($sheets))->toBe(['Stok']);
+    expect(array_keys($sheets))->toBe(['Persediaan']);
 
-    $rows = $sheets['Stok'];
+    $rows = $sheets['Persediaan'];
     $filled = filledRows($rows);
     expect($rows[0][0])->toBe('Koperasi Soepraoen')
-        ->and($rows[1][0])->toBe('LAPORAN STOK DAN NILAI PERSEDIAAN')
+        ->and($rows[1][0])->toBe('DAFTAR PERSEDIAAN BARANG TOKO PRIMER')
         ->and($rows[2][0])->toBe('Periode: Posisi 10 Desember 2026 pukul 14:30 WIB  |  Tanggal Unduh: 10/12/2026 14:30 WIB oleh Admin Koperasi')
         // Pembaca melewati baris kosong: baris ke-4 dst. langsung ringkasan.
         ->and(array_slice($filled, 3, 3))->toBe([
             ['Jumlah produk', 2],
-            ['Total stok fisik', 25],
-            ['Nilai persediaan', 18 * 10000 + 7 * 62000],
+            ['Total stok', 25],
+            ['Total nominal HPP', 18 * 10000 + 7 * 62000],
         ]);
 
     $header = array_search('No', array_column($rows, 0), true);
-    expect($rows[$header])->toBe(['No', 'SKU', 'Nama produk', 'Kategori', 'Satuan', 'Stok fisik', 'Stok tersedia', 'Stok min.', 'Harga beli', 'Nilai persediaan', 'Menipis']);
+    expect($rows[$header])->toBe(['No', 'Kode', 'Barcode', 'Nama Barang', 'Kategori', 'Stok', 'Satuan', 'HPP', 'HPJ', 'Nominal HPP']);
 
     $data = array_slice($rows, $header + 1, 2);
     // Urut nama: "=HYPERLINK..." lebih dulu. Teks yang diawali "=" tetap teks, bukan rumus.
     expect($data[0][0])->toBe(1)
         ->and($data[1][0])->toBe(2)
         ->and($data[0][1])->toBe('GULA-1')
-        ->and($data[0][2])->toBe('=HYPERLINK("x")')
+        ->and($data[0][3])->toBe('=HYPERLINK("x")')
         ->and($data[0][5])->toBe(18)
-        ->and($data[0][9])->toBe(180000)
-        ->and($data[1][10])->toBe('Tidak');
+        ->and($data[0][7])->toBe(10000)
+        ->and($data[0][8])->toBe(16000)
+        ->and($data[0][9])->toBe(180000);
 
     // Baris total memakai SUBTOTAL agar ikut menyesuaikan saat kolom difilter di Excel.
     $total = $rows[$header + 3];
@@ -149,10 +150,10 @@ it('menggabungkan kop selebar tabel dan memakai pengurus sebagai penanda tangan 
     $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
     $zip->close();
 
-    // No + 10 kolom = A sampai K.
-    expect($sheet)->toContain('<mergeCell ref="A1:K1"/>')
-        ->toContain('<mergeCell ref="A2:K2"/>')
-        ->toContain('<mergeCell ref="A3:K3"/>')
+    // No + 9 kolom = A sampai J.
+    expect($sheet)->toContain('<mergeCell ref="A1:J1"/>')
+        ->toContain('<mergeCell ref="A2:J2"/>')
+        ->toContain('<mergeCell ref="A3:J3"/>')
         ->toContain('orientation="portrait"');
 
     $rows = xlsxSheets($this->get('/api/v1/audit-logs?format=xlsx')->assertOk())['Log audit'];
@@ -245,7 +246,7 @@ it('memasang logo kop PDF hanya bila berkas PNG/JPEG ada', function () {
 });
 
 it('menulis rumus total, format Rupiah, header beku, filter kolom, dan pengaturan cetak di berkas Excel', function () {
-    $response = $this->get('/api/v1/reports/sales/transactions?format=xlsx&range=today')->assertOk();
+    $response = $this->get('/api/v1/reports/wallets?format=xlsx&range=today')->assertOk();
     $file = $response->baseResponse->getFile()->getPathname();
     saveExportSample($file, $response);
 
@@ -294,9 +295,13 @@ it('mengunduh PDF A4 untuk setiap laporan', function (string $url, string $filen
     expect(substr(pdfBody($response), 0, 5))->toBe('%PDF-');
 })->with([
     'penjualan' => ['/api/v1/reports/sales?format=pdf&range=7d', 'Laporan Penjualan 2026-12-04 sd 2026-12-10.pdf'],
-    'produk' => ['/api/v1/reports/sales/products?format=pdf', 'Laporan Produk Terlaris 2026-12-10.pdf'],
-    'transaksi' => ['/api/v1/reports/sales/transactions?format=pdf&status=completed', 'Laporan Transaksi Penjualan 2026-12-10.pdf'],
-    'stok' => ['/api/v1/reports/stock?format=pdf', 'Laporan Stok dan Nilai Persediaan 2026-12-10.pdf'],
+    'produk' => ['/api/v1/reports/sales/products?format=pdf', 'Laporan Barang Terjual 2026-12-10.pdf'],
+    'transaksi' => ['/api/v1/reports/sales/transactions?format=pdf&status=completed', 'Laporan Riwayat Transaksi Penjualan 2026-12-10.pdf'],
+    'stok' => ['/api/v1/reports/stock?format=pdf', 'Daftar Persediaan Barang Toko Primer 2026-12-10.pdf'],
+    'pembelian' => ['/api/v1/purchases?format=pdf', 'Laporan Riwayat Belanja Barang 2026-12-10.pdf'],
+    'rekap anggota' => ['/api/v1/reports/member-purchases?format=pdf', 'Laporan Rekapitulasi Belanja Anggota 2026-12-10.pdf'],
+    'rekap bulanan' => ['/api/v1/reports/monthly?format=pdf&period=2026-12', 'Laporan Rekapitulasi Bulanan Toko 2026-12-01 sd 2026-12-31.pdf'],
+    'riwayat opname' => ['/api/v1/reports/stocktakes?format=pdf', 'Laporan Riwayat Stok Opname 2026-12-10.pdf'],
     'saldo' => ['/api/v1/reports/wallets?format=pdf', 'Laporan Saldo Anggota 2026-12-10.pdf'],
     'shift' => ['/api/v1/shifts?format=pdf', 'Laporan Shift Kasir 2026-12-10.pdf'],
     'pesanan' => ['/api/v1/orders?format=pdf', 'Laporan Pesanan Online 2026-12-10.pdf'],

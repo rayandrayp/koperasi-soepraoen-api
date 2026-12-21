@@ -121,12 +121,96 @@ class ReportService
     {
         return DB::table('sale_items')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->join('products', 'products.id', '=', 'sale_items.product_id')
+            ->join('categories', 'categories.id', '=', 'products.category_id')
             ->where('sales.status', SaleStatus::Completed->value)
             ->whereBetween('sales.completed_at', [$range->startUtc(), $range->endUtc()])
             ->groupBy('sale_items.product_id')
-            ->selectRaw('sale_items.product_id AS product_id, MAX(sale_items.sku) AS sku, MAX(sale_items.name) AS name, SUM(sale_items.quantity) AS quantity, SUM(sale_items.total) AS revenue, SUM(sale_items.unit_cost * sale_items.quantity) AS cost, COUNT(DISTINCT sales.id) AS transactions')
+            ->selectRaw('sale_items.product_id AS product_id, MAX(sale_items.sku) AS sku, MAX(sale_items.name) AS name, MAX(categories.name) AS category, MAX(sale_items.unit_name) AS unit, SUM(sale_items.quantity) AS quantity, SUM(sale_items.total) AS revenue, SUM(sale_items.unit_cost * sale_items.quantity) AS cost, COUNT(DISTINCT sales.id) AS transactions')
+            ->selectRaw("(SELECT GROUP_CONCAT(product_barcodes.barcode ORDER BY product_barcodes.id SEPARATOR ', ') FROM product_barcodes WHERE product_barcodes.product_id = sale_items.product_id) AS barcodes")
             ->orderByDesc('quantity')
             ->orderBy('sale_items.product_id');
+    }
+
+    /**
+     * Rekapitulasi belanja per anggota (format PUSKOPAD): anggota dengan ≥ 1 penjualan selesai dalam rentang, jumlah
+     * transaksi, nominal per metode bayar, total belanja, dan jasa (total item − harga beli snapshot × qty).
+     * Transaksi tanpa anggota tidak masuk. Urut nama.
+     */
+    public function memberPurchases(ReportRange $range, ?string $search = null, ?int $workUnitId = null): QueryBuilder
+    {
+        $completed = fn (QueryBuilder $q) => $q->where('sales.status', SaleStatus::Completed->value)
+            ->whereNotNull('sales.member_id')
+            ->whereBetween('sales.completed_at', [$range->startUtc(), $range->endUtc()]);
+
+        $sales = $completed(DB::table('sales'))
+            ->groupBy('sales.member_id')
+            ->selectRaw('sales.member_id, COUNT(*) AS transactions, SUM(sales.total) AS total');
+
+        $paid = fn (PaymentMethod $m) => "COALESCE(SUM(CASE WHEN sale_payments.method = '{$m->value}' THEN sale_payments.amount END), 0)";
+        $payments = $completed(DB::table('sale_payments')->join('sales', 'sales.id', '=', 'sale_payments.sale_id'))
+            ->groupBy('sales.member_id')
+            ->selectRaw("sales.member_id, {$paid(PaymentMethod::Cash)} AS cash, {$paid(PaymentMethod::Wallet)} AS wallet, {$paid(PaymentMethod::Qris)} AS qris");
+
+        $service = $completed(DB::table('sale_items')->join('sales', 'sales.id', '=', 'sale_items.sale_id'))
+            ->groupBy('sales.member_id')
+            ->selectRaw('sales.member_id, SUM(CAST(sale_items.total AS SIGNED) - CAST(sale_items.unit_cost AS SIGNED) * sale_items.quantity) AS service');
+
+        return DB::table('members')
+            ->joinSub($sales, 's', 's.member_id', '=', 'members.id')
+            ->leftJoinSub($payments, 'p', 'p.member_id', '=', 'members.id')
+            ->leftJoinSub($service, 'j', 'j.member_id', '=', 'members.id')
+            ->when($search !== null && $search !== '', fn (QueryBuilder $q) => $q->where(fn (QueryBuilder $q) => $q
+                ->where('members.member_number', $search)
+                ->orWhere('members.name', 'like', '%'.addcslashes((string) $search, '%_\\').'%')))
+            ->when($workUnitId !== null, fn (QueryBuilder $q) => $q->where('members.work_unit_id', $workUnitId))
+            ->select('members.id', 'members.member_number', 'members.name')
+            ->selectRaw('s.transactions, s.total, COALESCE(p.cash, 0) AS cash, COALESCE(p.wallet, 0) AS wallet, COALESCE(p.qris, 0) AS qris, COALESCE(j.service, 0) AS service')
+            ->orderBy('members.name')
+            ->orderBy('members.id');
+    }
+
+    /**
+     * Rekapitulasi bulanan toko (format PUSKOPAD) untuk periode `YYYY-MM` (zona toko).
+     *
+     * @return array{period: string, transactions: int, sales: array{total: int, cash: int, credit: int, coupon: int, wallet: int, transfer: int}, cost: int, quantity: int, purchases: array{count: int, total: int}, service: int}
+     */
+    public function monthly(string $period): array
+    {
+        $range = ReportRange::month($period);
+        $sales = $this->completedSales($range)->toBase()
+            ->selectRaw('COUNT(*) AS count, COALESCE(SUM(total), 0) AS total')->first();
+        $items = $this->cost($range)->toBase()
+            ->selectRaw('COALESCE(SUM(sale_items.unit_cost * sale_items.quantity), 0) AS cost, COALESCE(SUM(sale_items.quantity), 0) AS quantity')->first();
+        $methods = $this->completedSales($range)->toBase()
+            ->join('sale_payments', 'sale_payments.sale_id', '=', 'sales.id')
+            ->groupBy('sale_payments.method')
+            ->selectRaw('sale_payments.method AS method, SUM(sale_payments.amount) AS amount')
+            ->pluck('amount', 'method');
+        $purchases = DB::table('purchases')
+            ->whereNull('voided_at')
+            ->whereBetween('purchased_on', [$range->from, $range->to])
+            ->selectRaw('COUNT(*) AS count, COALESCE(SUM(total_amount), 0) AS total')->first();
+
+        $total = (int) ($sales->total ?? 0);
+        $cost = (int) ($items->cost ?? 0);
+
+        return [
+            'period' => $period,
+            'transactions' => (int) ($sales->count ?? 0),
+            'sales' => [
+                'total' => $total,
+                'cash' => (int) ($methods[PaymentMethod::Cash->value] ?? 0),
+                'credit' => 0,
+                'coupon' => 0,
+                'wallet' => (int) ($methods[PaymentMethod::Wallet->value] ?? 0),
+                'transfer' => (int) ($methods[PaymentMethod::Qris->value] ?? 0),
+            ],
+            'cost' => $cost,
+            'quantity' => (int) ($items->quantity ?? 0),
+            'purchases' => ['count' => (int) ($purchases->count ?? 0), 'total' => (int) ($purchases->total ?? 0)],
+            'service' => $total - $cost,
+        ];
     }
 
     /**
