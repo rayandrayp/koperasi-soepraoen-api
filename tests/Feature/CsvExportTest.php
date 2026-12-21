@@ -40,8 +40,9 @@ it('menetralkan sel yang bisa dibaca sebagai rumus spreadsheet', function () {
 it('menyertakan dasar nilai persediaan di setiap baris CSV laporan stok', function () {
     $rows = csvRows($this->actingAs($this->admin)->get('/api/v1/reports/stock?format=csv')->assertOk());
 
-    expect(end($rows[0]))->toBe('dasar_nilai')
-        ->and(end($rows[1]))->toBe('stok fisik × harga beli saat laporan dibuat (2026-12-10 23:30 WIB)');
+    // Kolom lama tetap di urutan semula; barcode dan harga_jual (E2) ditambahkan di akhir.
+    expect(array_slice($rows[0], -3))->toBe(['dasar_nilai', 'barcode', 'harga_jual'])
+        ->and($rows[1][array_search('dasar_nilai', $rows[0], true)])->toBe('stok fisik × harga beli saat laporan dibuat (2026-12-10 23:30 WIB)');
 });
 
 it('mengekspor laporan penjualan, produk, transaksi, dan saldo', function () {
@@ -54,12 +55,13 @@ it('mengekspor laporan penjualan, produk, transaksi, dan saldo', function () {
         ->toBe([['tanggal', 'transaksi', 'total', 'laba_kotor'], ['2026-12-10', '1', '32000', '12000']]);
 
     expect(csvRows($this->get('/api/v1/reports/sales/products?format=csv')->assertOk())[1])
-        ->toBe(['GULA-1', "'=HYPERLINK(\"x\")", '2', '1', '32000', '20000', '12000']);
+        ->toBe(['GULA-1', "'=HYPERLINK(\"x\")", '2', '1', '32000', '20000', '12000', '', $this->gula->category->name, $this->gula->unit->name]);
 
     $transactions = csvRows($this->get('/api/v1/reports/sales/transactions?format=csv')->assertOk());
-    expect($transactions[0])->toBe(['nomor', 'waktu', 'sumber', 'status', 'kasir', 'no_anggota', 'pesanan', 'subtotal', 'diskon', 'total', 'tunai', 'qris', 'saldo', 'hpp', 'laba_kotor'])
+    // Kolom lama tetap di urutan semula; kolom baru E2 ditambahkan di akhir.
+    expect($transactions[0])->toBe(['nomor', 'waktu', 'sumber', 'status', 'kasir', 'no_anggota', 'pesanan', 'subtotal', 'diskon', 'total', 'tunai', 'qris', 'saldo', 'hpp', 'laba_kotor', 'pelanggan', 'pembayaran'])
         ->and(array_slice($transactions[1], 1, 4))->toBe(['2026-12-10 23:30:00', 'kasir', 'completed', 'Kasir Satu'])
-        ->and(array_slice($transactions[1], 9))->toBe(['32000', '32000', '0', '0', '20000', '12000']);
+        ->and(array_slice($transactions[1], 9))->toBe(['32000', '32000', '0', '0', '20000', '12000', 'Umum', 'Tunai']);
 
     expect(csvRows($this->get('/api/v1/reports/wallets?format=csv')->assertOk())[1])
         ->toBe([$this->member->member_number, $this->member->name, $this->member->workUnit->name, 'active', '25000', '0', '25000']);

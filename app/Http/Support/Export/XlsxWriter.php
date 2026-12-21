@@ -126,15 +126,11 @@ final class XlsxWriter
             $this->blank($writer);
         }
 
-        $header = $this->row + 1;
-        $writer->addRow((new Row([
-            Cell\StringCell::fromValue('No', $this->style('header')),
-            ...array_map(fn (Column $c) => Cell\StringCell::fromValue($c->label, $this->style('header')), $columns),
-        ]))->setHeight(30));
-        $this->row = $header;
+        $top = $this->row + 1;
+        $header = $this->headerRows($writer, $columns, $top);
 
         $sheet->setSheetView((new SheetView)->setShowGridLines(false)->setFreezeRow($header + 1));
-        $sheet->setPrintTitleRows('$'.$header.':$'.$header);
+        $sheet->setPrintTitleRows('$'.$top.':$'.$header);
 
         $count = 0;
         foreach ($table->items() as $item) {
@@ -168,6 +164,50 @@ final class XlsxWriter
         }
 
         $this->signature($writer, $report, $widths);
+    }
+
+    /**
+     * Kepala tabel: satu baris, atau dua baris bila ada kolom berkelompok (judul kelompok digabung mendatar di baris
+     * atas; No dan kolom tanpa kelompok digabung tegak). Mengembalikan nomor baris kepala terakhir.
+     *
+     * @param  list<Column>  $columns
+     * @param  int<1, max>  $top
+     * @return int<1, max>
+     */
+    private function headerRows(Writer $writer, array $columns, int $top): int
+    {
+        $groups = Table::headerGroups($columns);
+        $labels = fn () => array_map(fn (Column $c) => Cell\StringCell::fromValue($c->label, $this->style('header')), $columns);
+
+        if ($groups === null) {
+            $writer->addRow((new Row([Cell\StringCell::fromValue('No', $this->style('header')), ...$labels()]))->setHeight(30));
+
+            return $this->row = $top;
+        }
+
+        $upper = [Cell\StringCell::fromValue('No', $this->style('header'))];
+        $lower = [Cell\StringCell::fromValue('', $this->style('header'))];
+        foreach ($groups as $group) {
+            for ($i = $group['start']; $i < $group['start'] + $group['span']; $i++) {
+                $first = $i === $group['start'];
+                $upper[] = Cell\StringCell::fromValue($group['label'] === null ? $columns[$i]->label : ($first ? mb_strtoupper($group['label']) : ''), $this->style('header'));
+                $lower[] = Cell\StringCell::fromValue($group['label'] === null ? '' : $columns[$i]->label, $this->style('header'));
+            }
+        }
+        $writer->addRow((new Row($upper))->setHeight(18));
+        $writer->addRow((new Row($lower))->setHeight(30));
+
+        $this->options->mergeCells(0, $top, 0, $top + 1, $this->sheetIndex);
+        foreach ($groups as $group) {
+            $column = $group['start'] + 1;
+            if ($group['label'] === null) {
+                $this->options->mergeCells($column, $top, $column, $top + 1, $this->sheetIndex);
+            } elseif ($group['span'] > 1) {
+                $this->merge($top, $column, $column + $group['span'] - 1);
+            }
+        }
+
+        return $this->row = $top + 1;
     }
 
     /**
@@ -275,7 +315,7 @@ final class XlsxWriter
         }
 
         $lines = [
-            ['Mengetahui,', $sign['place_date'], 'sign', 15],
+            [$sign['approver_lead'], $sign['place_date'], 'sign', 15],
             [$sign['approver'] ?? '', $sign['title'].',', 'sign', 15],
             ['', '', 'sign', 48],
             ['( .................................... )', $sign['name'] !== '' ? $sign['name'] : '( .................................... )', 'sign', 15],

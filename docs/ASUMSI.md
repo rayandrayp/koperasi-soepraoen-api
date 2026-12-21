@@ -491,6 +491,59 @@ Rencana: `docs/RENCANA-PUSKOPAD.md` bagian A.3. Menggantikan rincian tampilan Ex
 - **Logo (keputusan 2):** berkas resmi belum diterima. `EXPORT_LOGO_PATH` menunjuk berkas PNG/JPEG di `storage/app` (folder itu tidak masuk git). Berkas tidak ada atau bukan gambar = kop tanpa logo, bukan error. Logo dikirim ke dompdf sebagai data URI.
 - **Identitas PRIMKOP** (nama, alamat, telepon, email, kota) diisi di `.env.example`. Bawaan di `config/koperasi.php` tetap netral agar fixture test stabil. `EXPORT_SIGNER_TITLE` bawaan berubah dari "Ketua Koperasi" ke "Kalak Toko".
 - **Orientasi:** Laporan Stok kini A4 tegak seperti "Daftar Persediaan" PUSKOPAD. Laporan Transaksi Penjualan tetap lanskap karena masih 15 kolom; kolomnya disamakan di E2.
+## E2 — laporan toko format PUSKOPAD (rencana disetujui pemilik proyek, 2026-12-21)
+Rencana: `docs/RENCANA-PUSKOPAD.md` bagian A.4. Kolom Excel/PDF setiap laporan mengikuti `docs/referensi/format-laporan-toko-puskopad.md` kolom demi kolom. Kontrak 0.17.0.
+- **Keputusan 4, cara bayar → kolom PUSKOPAD:**
+  - tunai → Tunai;
+  - QRIS → Transfer;
+  - saldo anggota → kolom tambahan **"Saldo"** di antara Kupon dan Transfer;
+  - Kredit dan Kupon selalu 0 sampai fitur kredit belanja dan kupon dibuat.
+
+  Saldo tidak dimasukkan ke Kupon karena kupon akan menjadi fitur terpisah. Berlaku di Rekap Belanja Anggota dan Rekap Bulanan.
+- **Keputusan 5, Jasa = HPJ − HPP:**
+  - HPJ = total item setelah diskon (Σ `sale_items.total`; diskon transaksi sudah dialokasikan ke item);
+  - HPP = harga beli snapshot × qty.
+
+  Angkanya sama dengan "laba kotor" laporan penjualan. Label "Jasa" hanya dipakai di laporan E2. Perlu dikonfirmasi bahwa PUSKOPAD juga menghitung dari harga setelah diskon.
+- **NRP/NIP sebelum U1** berisi nomor anggota (`SPR-…`); Pangkat "–". Diganti NRP dan pangkat setelah tahap U1. JSON `member.nrp`/`member.rank` tetap null sampai saat itu.
+- **Snapshot HPP/HPJ opname:** `stocktake_items.unit_cost` dan `unit_price` diisi dari produk saat hitungan disimpan, sama seperti stok sistem. Baris opname sebelum migrasi diisi harga produk saat migrasi dijalankan, jadi nilai selisih opname lama memakai harga saat itu.
+- **Pembelian:**
+  - jenis selalu "Primer" (Toko Sekunder belum ada);
+  - metode bayar dan jatuh tempo belum dicatat, jadi ditulis "–";
+  - Nilai Jual (HPJ) memakai harga jual produk **saat laporan dibuat**, karena pembelian tidak menyimpan harga jual;
+  - unduhan tanpa `status` hanya memuat faktur aktif; JSON tetap semua status.
+- **Lembar kerja opname** adalah endpoint baru `GET /stocktakes/{id}/worksheet` berisi semua produk aktif, bukan ekspor `/stocktakes/{id}/items`, karena lembar kerja dicetak sebelum menghitung.
+  - Mutasi dihitung dari awal bulan opname dibuat (WIB) sampai saat cetak.
+  - Bln Lalu = Σ mutasi sebelum awal bulan.
+  - Belanja = pembelian − pembatalan pembelian.
+  - Jual = penjualan − void/retur.
+  - Sisa = stok sistem saat cetak.
+  - Penyesuaian, opname, dan stok awal tidak punya kolom sendiri; catatan kaki menjelaskan selisihnya.
+- **Riwayat stok opname** ada di `GET /reports/stocktakes`, satu baris per barang dari opname yang sudah dikonfirmasi, karena `GET /stocktakes` berisi satu baris per opname. Tanda tangan: "Petugas" di kanan, "Mengetahui / Menyetujui, Kalak Toko / Pengurus Koperasi" di kiri.
+- **Tanda tangan per laporan:**
+
+  | Laporan | Kanan | Kiri |
+  |---|---|---|
+  | Persediaan, Barang Terjual, Riwayat Belanja | Kalak Toko | — |
+  | Riwayat Transaksi | Petugas/Kasir | Mengetahui, Pengurus Koperasi |
+  | Rekap Belanja Anggota, Rekap Bulanan | Kalak Toko | Mengetahui, Pengurus Koperasi |
+  | Lembar Kerja Opname | Penanda tangan: Penanggung Jawab Toko (nama dari `EXPORT_SIGNER_NAME`) | Petugas (tanpa "Mengetahui") |
+- **Orientasi:**
+  - tegak: Persediaan, Lembar Kerja Opname, Barang Terjual, Riwayat Transaksi (kini 7 kolom), Rekap Bulanan;
+  - lanskap: Riwayat Belanja, Riwayat Opname, Rekap Belanja Anggota.
+- **Rekap Bulanan:** kolom Jumlah/Nilai memuat rupiah dan qty sekaligus, jadi ditulis sebagai angka "1.000.000" tanpa "Rp"; satuannya ada di Keterangan. Pembelian/Kulakan = faktur aktif dengan tanggal pembelian di bulan itu, satu baris karena metode bayar pembelian belum dicatat.
+- **Rekap Belanja Anggota:** hanya transaksi selesai milik anggota (kasir dan online). Jumlah dan nilai transaksi tanpa anggota disebut di catatan kaki.
+- **CSV:** kolom lama tetap ada dengan nama dan urutan yang sama. Kolom baru ditambahkan di akhir:
+  - stok: `barcode`, `harga_jual`;
+  - produk: `barcode`, `kategori`, `satuan`;
+  - transaksi: `pelanggan`, `pembayaran`.
+- **Lapisan ekspor:**
+  - `Column::group()` untuk kepala tabel dua baris;
+  - `Column::excelOnly()` untuk kolom yang hanya ada di Excel (Jatuh Tempo);
+  - `Report::approver($title, $lead)` untuk mengganti teks "Mengetahui,";
+  - `Report::csvOrder()` untuk mengunci urutan CSV.
+- **Belum dikerjakan:** format tutup shift A4 PUSKOPAD belum pernah terlihat, jadi Laporan Shift Kasir tetap memakai gaya E1 tanpa perubahan kolom.
+
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.

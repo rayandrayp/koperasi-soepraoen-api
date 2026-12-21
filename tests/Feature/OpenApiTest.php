@@ -88,6 +88,8 @@ it('mendokumentasikan bentuk setiap respons sukses JSON', function () {
         'SalaryTopupItemResource.properties.warnings',
         'ProductResource.properties.barcodes',
         'StoreProductRequest.properties.barcodes',
+        'get /reports/sales/products 200.properties.data.items.properties.barcodes',
+        'get /reports/stock 200.properties.data.items.properties.barcodes',
     ];
 
     expect(array_values(array_diff($found, $textLists)))->toBe([]);

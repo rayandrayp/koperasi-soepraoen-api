@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.16.1",
+        "version": "0.17.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -8610,6 +8610,7 @@
         "/purchases": {
             "get": {
                 "operationId": "purchases.index",
+                "description": "`format=xlsx|pdf|csv` mengunduh Laporan Riwayat Belanja Barang (format PUSKOPAD) dengan filter yang sama;\ntanpa `status`, unduhan hanya memuat pembelian aktif.",
                 "summary": "Daftar pembelian",
                 "tags": [
                     "Purchase"
@@ -8652,11 +8653,26 @@
                     {
                         "name": "status",
                         "in": "query",
+                        "description": "Default semua. Unduhan (`format` csv/xlsx/pdf) tanpa `status` hanya memuat pembelian aktif.",
                         "schema": {
                             "type": "string",
                             "enum": [
                                 "active",
                                 "voided"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
                             ]
                         }
                     },
@@ -8831,6 +8847,51 @@
                                         "links",
                                         "meta"
                                     ]
+                                }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
                                 }
                             }
                         },
@@ -10033,7 +10094,19 @@
                                                     "sku": {
                                                         "type": "string"
                                                     },
+                                                    "barcodes": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
                                                     "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "category": {
+                                                        "type": "string"
+                                                    },
+                                                    "unit": {
                                                         "type": "string"
                                                     },
                                                     "quantity": {
@@ -10055,7 +10128,10 @@
                                                 "required": [
                                                     "product_id",
                                                     "sku",
+                                                    "barcodes",
                                                     "name",
+                                                    "category",
+                                                    "unit",
                                                     "quantity",
                                                     "transactions",
                                                     "revenue",
@@ -10609,6 +10685,12 @@
                                                     "sku": {
                                                         "type": "string"
                                                     },
+                                                    "barcodes": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
                                                     "name": {
                                                         "type": "string"
                                                     },
@@ -10630,6 +10712,9 @@
                                                     "purchase_price": {
                                                         "type": "integer"
                                                     },
+                                                    "selling_price": {
+                                                        "type": "integer"
+                                                    },
                                                     "stock_value": {
                                                         "type": "integer"
                                                     },
@@ -10640,6 +10725,7 @@
                                                 "required": [
                                                     "id",
                                                     "sku",
+                                                    "barcodes",
                                                     "name",
                                                     "category",
                                                     "unit",
@@ -10647,6 +10733,7 @@
                                                     "stock_available",
                                                     "min_stock",
                                                     "purchase_price",
+                                                    "selling_price",
                                                     "stock_value",
                                                     "is_low_stock"
                                                 ]
@@ -15666,6 +15753,236 @@
                 }
             }
         },
+        "/stocktakes/{stocktake}/worksheet": {
+            "get": {
+                "operationId": "stocktakes.worksheet",
+                "description": "Daftar Stok Opname (format PUSKOPAD) untuk dicetak sebelum menghitung: semua produk aktif (filter `category_id`)\ndengan mutasi bulan opname dibuat (WIB) sampai sekarang. `opening` = stok akhir bulan lalu, `purchased` = pembelian\nbersih (dikurangi pembatalan), `sold` = penjualan bersih (dikurangi void/retur), `system_quantity` = stok sistem\nsaat ini. Mutasi lain (penyesuaian, opname, stok awal) tidak berkolom sendiri. `format=xlsx|pdf|csv` mengunduh\nlembar kerja dengan kolom Sisa Fisik kosong.",
+                "summary": "Lembar kerja opname",
+                "tags": [
+                    "Stocktake"
+                ],
+                "parameters": [
+                    {
+                        "name": "stocktake",
+                        "in": "path",
+                        "required": true,
+                        "description": "The stocktake ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "category_id",
+                        "in": "query",
+                        "description": "Hanya produk dalam kategori ini.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "product": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "sku",
+                                                            "name",
+                                                            "unit"
+                                                        ]
+                                                    },
+                                                    "opening": {
+                                                        "type": "integer"
+                                                    },
+                                                    "purchased": {
+                                                        "type": "integer"
+                                                    },
+                                                    "sold": {
+                                                        "type": "integer"
+                                                    },
+                                                    "system_quantity": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "product",
+                                                    "opening",
+                                                    "purchased",
+                                                    "sold",
+                                                    "system_quantity"
+                                                ]
+                                            }
+                                        },
+                                        "period": {
+                                            "type": "object",
+                                            "description": "Awal periode mutasi (awal bulan opname dibuat, WIB) dan waktu data diambil.",
+                                            "properties": {
+                                                "from": {
+                                                    "type": "string"
+                                                },
+                                                "to": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "from",
+                                                "to"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "period",
+                                        "meta"
+                                    ]
+                                }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/stocktakes/{stocktake}/confirm": {
             "post": {
                 "operationId": "stocktakes.confirm",
@@ -15794,6 +16111,849 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/reports/member-purchases": {
+            "get": {
+                "operationId": "reports.member-purchases",
+                "description": "Per anggota dengan \u2265 1 penjualan selesai dalam rentang (kasir dan online): jumlah transaksi, nominal per cara bayar\n(`credit` dan `coupon` selalu 0 sampai fiturnya ada; `transfer` = QRIS), total belanja, dan jasa. Transaksi tanpa\nanggota tidak masuk. `nrp` dan `rank` null sampai data NRP/pangkat anggota tersedia. `totals` dari seluruh hasil filter.",
+                "summary": "Rekapitulasi belanja anggota",
+                "tags": [
+                    "StoreReport"
+                ],
+                "parameters": [
+                    {
+                        "name": "range",
+                        "in": "query",
+                        "description": "`today`, `7d` (7 hari terakhir termasuk hari ini), `30d`, `month` (bulan berjalan), atau `custom` dengan `from`/`to`. Default `today`.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "month",
+                                "custom"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Tanggal mulai (Y-m-d, zona waktu toko); wajib untuk `custom`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Tanggal akhir (Y-m-d, zona waktu toko); wajib untuk `custom`, maksimal 366 hari dari `from`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nomor atau nama anggota.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "work_unit_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "member": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "member_number": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "nrp": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "rank": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "member_number",
+                                                            "name",
+                                                            "nrp",
+                                                            "rank"
+                                                        ]
+                                                    },
+                                                    "transactions": {
+                                                        "type": "integer"
+                                                    },
+                                                    "cash": {
+                                                        "type": "integer"
+                                                    },
+                                                    "credit": {
+                                                        "type": "integer"
+                                                    },
+                                                    "coupon": {
+                                                        "type": "integer"
+                                                    },
+                                                    "wallet": {
+                                                        "type": "integer"
+                                                    },
+                                                    "transfer": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total": {
+                                                        "type": "integer"
+                                                    },
+                                                    "service": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "member",
+                                                    "transactions",
+                                                    "cash",
+                                                    "credit",
+                                                    "coupon",
+                                                    "wallet",
+                                                    "transfer",
+                                                    "total",
+                                                    "service"
+                                                ]
+                                            }
+                                        },
+                                        "range": {
+                                            "type": "object",
+                                            "properties": {
+                                                "from": {
+                                                    "type": "string"
+                                                },
+                                                "to": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "from",
+                                                "to"
+                                            ]
+                                        },
+                                        "totals": {
+                                            "type": "object",
+                                            "properties": {
+                                                "members": {
+                                                    "type": "integer"
+                                                },
+                                                "transactions": {
+                                                    "type": "integer"
+                                                },
+                                                "cash": {
+                                                    "type": "integer"
+                                                },
+                                                "credit": {
+                                                    "type": "integer",
+                                                    "const": 0
+                                                },
+                                                "coupon": {
+                                                    "type": "integer",
+                                                    "const": 0
+                                                },
+                                                "wallet": {
+                                                    "type": "integer"
+                                                },
+                                                "transfer": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "service": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "members",
+                                                "transactions",
+                                                "cash",
+                                                "credit",
+                                                "coupon",
+                                                "wallet",
+                                                "transfer",
+                                                "total",
+                                                "service"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "range",
+                                        "totals",
+                                        "meta"
+                                    ]
+                                }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/reports/monthly": {
+            "get": {
+                "operationId": "reports.monthly",
+                "description": "Penjualan bersih bulan itu beserta rincian cara bayar (`credit` dan `coupon` 0 sampai fiturnya ada; `transfer` =\nQRIS), HPP, qty terjual, pembelian/kulakan (faktur aktif dengan tanggal pembelian di bulan itu), dan jasa\n(penjualan \u2212 HPP). Angka sama dengan laporan penjualan untuk rentang bulan yang sama.",
+                "summary": "Rekapitulasi bulanan toko",
+                "tags": [
+                    "StoreReport"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "description": "Bulan laporan (`YYYY-MM`, zona toko).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "transactions": {
+                                                    "type": "integer"
+                                                },
+                                                "sales": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": "integer"
+                                                        },
+                                                        "cash": {
+                                                            "type": "integer"
+                                                        },
+                                                        "credit": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "coupon": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "wallet": {
+                                                            "type": "integer"
+                                                        },
+                                                        "transfer": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "total",
+                                                        "cash",
+                                                        "credit",
+                                                        "coupon",
+                                                        "wallet",
+                                                        "transfer"
+                                                    ]
+                                                },
+                                                "cost": {
+                                                    "type": "integer"
+                                                },
+                                                "quantity": {
+                                                    "type": "integer"
+                                                },
+                                                "purchases": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "total": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "total"
+                                                    ]
+                                                },
+                                                "service": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "transactions",
+                                                "sales",
+                                                "cost",
+                                                "quantity",
+                                                "purchases",
+                                                "service"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/reports/stocktakes": {
+            "get": {
+                "operationId": "reports.stocktakes",
+                "description": "Satu baris per barang dari opname yang sudah dikonfirmasi dalam rentang tanggal konfirmasi (WIB): stok sistem,\nstok fisik, selisih, HPP/HPJ saat hitungan diisi, nilai selisih, dan petugas penghitung. `totals` dari seluruh hasil filter.",
+                "summary": "Riwayat stok opname",
+                "tags": [
+                    "StoreReport"
+                ],
+                "parameters": [
+                    {
+                        "name": "range",
+                        "in": "query",
+                        "description": "`today`, `7d` (7 hari terakhir termasuk hari ini), `30d`, `month` (bulan berjalan), atau `custom` dengan `from`/`to`. Default `today`.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "month",
+                                "custom"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Tanggal mulai (Y-m-d, zona waktu toko); wajib untuk `custom`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Tanggal akhir (Y-m-d, zona waktu toko); wajib untuk `custom`, maksimal 366 hari dari `from`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "stocktake_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "has_difference",
+                        "in": "query",
+                        "description": "`true` = hanya barang yang selisih, `false` = hanya yang cocok.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "stocktake": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "number": {
+                                                                "type": "string"
+                                                            },
+                                                            "confirmed_at": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "number",
+                                                            "confirmed_at"
+                                                        ]
+                                                    },
+                                                    "product": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "sku",
+                                                            "name"
+                                                        ]
+                                                    },
+                                                    "system_quantity": {
+                                                        "type": "integer"
+                                                    },
+                                                    "counted_quantity": {
+                                                        "type": "integer"
+                                                    },
+                                                    "difference": {
+                                                        "type": "integer"
+                                                    },
+                                                    "unit_cost": {
+                                                        "type": "integer"
+                                                    },
+                                                    "unit_price": {
+                                                        "type": "integer"
+                                                    },
+                                                    "difference_cost": {
+                                                        "type": "integer"
+                                                    },
+                                                    "difference_price": {
+                                                        "type": "integer"
+                                                    },
+                                                    "counted_by": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "stocktake",
+                                                    "product",
+                                                    "system_quantity",
+                                                    "counted_quantity",
+                                                    "difference",
+                                                    "unit_cost",
+                                                    "unit_price",
+                                                    "difference_cost",
+                                                    "difference_price",
+                                                    "counted_by"
+                                                ]
+                                            }
+                                        },
+                                        "range": {
+                                            "type": "object",
+                                            "properties": {
+                                                "from": {
+                                                    "type": "string"
+                                                },
+                                                "to": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "from",
+                                                "to"
+                                            ]
+                                        },
+                                        "totals": {
+                                            "type": "object",
+                                            "properties": {
+                                                "items": {
+                                                    "type": "integer"
+                                                },
+                                                "difference": {
+                                                    "type": "integer"
+                                                },
+                                                "difference_cost": {
+                                                    "type": "integer"
+                                                },
+                                                "difference_price": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "items",
+                                                "difference",
+                                                "difference_cost",
+                                                "difference_price"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "range",
+                                        "totals",
+                                        "meta"
+                                    ]
+                                }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -22236,6 +23396,14 @@
                         "type": "integer",
                         "description": "Hitungan \u2212 stok sistem; diterapkan sebagai mutasi `stocktake` saat konfirmasi."
                     },
+                    "unit_cost": {
+                        "type": "integer",
+                        "description": "HPP (harga beli) saat hitungan diisi."
+                    },
+                    "unit_price": {
+                        "type": "integer",
+                        "description": "HPJ (harga jual) saat hitungan diisi."
+                    },
                     "counted_at": {
                         "type": "string"
                     }
@@ -22245,6 +23413,8 @@
                     "system_quantity",
                     "counted_quantity",
                     "difference",
+                    "unit_cost",
+                    "unit_price",
                     "counted_at"
                 ],
                 "title": "StocktakeItemResource"

@@ -12,6 +12,14 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 final class Table
 {
     /**
+     * Urutan kolom CSV menurut nama kolomnya; kolom yang tidak disebut menyusul sesuai urutan definisi. Dipakai bila
+     * urutan Excel/PDF diubah (mis. mengikuti PUSKOPAD) tetapi urutan CSV lama harus tetap.
+     *
+     * @var list<string>
+     */
+    public array $csvOrder = [];
+
+    /**
      * @param  list<Column>  $columns
      * @param  EloquentBuilder<*>|QueryBuilder|iterable<mixed>  $source
      */
@@ -47,9 +55,39 @@ final class Table
     /**
      * @return list<Column>
      */
-    public function documentColumns(): array
+    public function documentColumns(ExportFormat $format = ExportFormat::Xlsx): array
     {
-        return array_values(array_filter($this->columns, fn (Column $c) => $c->inDocument));
+        return array_values(array_filter(
+            $this->columns,
+            fn (Column $c) => $c->inDocument && ! ($c->excelOnly && $format === ExportFormat::Pdf),
+        ));
+    }
+
+    /**
+     * Kelompok kepala tabel: kolom berurutan dengan `group` yang sama digabung. `label` null = kolom tanpa kelompok
+     * (judulnya menempati dua baris kepala). Null bila tidak ada kolom berkelompok.
+     *
+     * @param  list<Column>  $columns
+     * @return list<array{label: ?string, start: int<0, max>, span: int<1, max>}>|null
+     */
+    public static function headerGroups(array $columns): ?array
+    {
+        if (array_filter($columns, fn (Column $c) => $c->group !== null) === []) {
+            return null;
+        }
+
+        $groups = [];
+        foreach ($columns as $i => $column) {
+            $lastIndex = array_key_last($groups);
+            if ($column->group !== null && $lastIndex !== null && $groups[$lastIndex]['label'] === $column->group) {
+                $groups[$lastIndex]['span']++;
+
+                continue;
+            }
+            $groups[] = ['label' => $column->group, 'start' => $i, 'span' => 1];
+        }
+
+        return $groups;
     }
 
     /**
@@ -57,7 +95,16 @@ final class Table
      */
     public function csvColumns(): array
     {
-        return array_values(array_filter($this->columns, fn (Column $c) => $c->csv !== null));
+        $columns = array_values(array_filter($this->columns, fn (Column $c) => $c->csv !== null));
+        if ($this->csvOrder === []) {
+            return $columns;
+        }
+
+        $rank = array_flip($this->csvOrder);
+        $keyed = array_map(fn (Column $c, int $i) => [$rank[$c->csv] ?? count($rank) + $i, $c], $columns, array_keys($columns));
+        usort($keyed, fn (array $a, array $b) => $a[0] <=> $b[0]);
+
+        return array_column($keyed, 1);
     }
 
     public function hasTotals(): bool
