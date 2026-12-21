@@ -64,7 +64,9 @@ return [
     | - mandatory_monthly: simpanan wajib per bulan (dipotong dari gaji).
     | - interest_rate_bp: bunga flat per bulan dari pokok pinjaman.
     | - admin_fee_bp: biaya administrasi, dipotong saat pencairan.
-    | - plafon = min(plafon_max, total simpanan × plafon_multiplier), dibulatkan ke bawah ke plafon_rounding.
+    | - plafon = min(plafon_max, max(plafon_base, total simpanan × plafon_multiplier dibulatkan ke bawah ke
+    |   plafon_rounding)). plafon_base berlaku untuk semua anggota aktif termasuk yang simpanannya 0 (AR-18);
+    |   nilai di bawah min_amount dianggap min_amount.
     | - principal_rounding: pokok angsuran per bulan dibulatkan ke atas ke kelipatan ini; selisihnya
     |   masuk ke angsuran terakhir.
     | - early_payoff_interest_months: pelunasan dipercepat = sisa pokok + bunga tunggakan + bunga
@@ -80,6 +82,7 @@ return [
         'admin_fee_bp' => (int) env('LOAN_ADMIN_FEE_BP', 100),
         'tenors' => array_map('intval', explode(',', (string) env('LOAN_TENORS', '6,12,18,24,36'))),
         'min_amount' => (int) env('LOAN_MIN_AMOUNT', 500000),
+        'plafon_base' => (int) env('LOAN_PLAFON_BASE', 500000),
         'plafon_multiplier' => (int) env('LOAN_PLAFON_MULTIPLIER', 5),
         'plafon_max' => (int) env('LOAN_PLAFON_MAX', 25000000),
         'plafon_rounding' => (int) env('LOAN_PLAFON_ROUNDING', 100000),

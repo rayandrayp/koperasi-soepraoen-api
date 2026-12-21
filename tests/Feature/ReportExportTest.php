@@ -218,8 +218,16 @@ it('mengunduh laporan simpanan, mutasi simpanan, pinjaman, dan ringkasan simpan 
     $service->approve($loan, DisbursementMethod::Transfer, null, $this->admin);
     $this->actingAs($this->admin);
 
+    $newcomer = memberWithSavings(0);
     $sheets = xlsxSheets($this->get('/api/v1/savings?format=xlsx')->assertOk()->assertDownload('Laporan Simpanan Anggota 2026-12-10.xlsx'));
-    expect(collect($sheets['Simpanan anggota'])->firstWhere(0, $saver->member_number)[6])->toBe(1000000);
+    $savingsRows = collect($sheets['Simpanan anggota']);
+    expect($savingsRows->firstWhere(0, $saver->member_number)[6])->toBe(1000000)
+        ->and($savingsRows->firstWhere(0, $saver->member_number)[8])->toBe(5000000)
+        // Anggota tanpa simpanan tetap mendapat plafon dasar (AR-18).
+        ->and($savingsRows->firstWhere(0, $newcomer->member_number)[8])->toBe(500000)
+        ->and(collect($sheets)->flatten()->contains('Plafon pinjaman = 5 × total simpanan (dibulatkan ke bawah ke Rp 100.000), paling sedikit Rp 500.000 untuk setiap anggota termasuk yang simpanannya 0, paling banyak Rp 25.000.000; menurut aturan pinjaman saat laporan dibuat.'))->toBeTrue();
+    $plafonColumn = array_search('plafon', ($csv = csvRows($this->get('/api/v1/savings?format=csv')->assertOk()))[0], true);
+    expect(collect($csv)->firstWhere(0, $newcomer->member_number)[$plafonColumn])->toBe('500000');
 
     $sheets = xlsxSheets($this->get("/api/v1/members/{$saver->id}/savings/transactions?format=xlsx")->assertOk());
     expect(collect($sheets['Mutasi simpanan'])->flatten()->contains('Simpanan uji'))->toBeTrue();

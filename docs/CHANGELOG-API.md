@@ -2,6 +2,27 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.16.0 — 2026-12-21 (pinjaman tanpa syarat simpanan, AR-18)
+
+Keputusan pengurus 2026-12-21: semua anggota aktif boleh mengajukan pinjaman, termasuk anggota baru yang simpanannya Rp 50.000 atau Rp 0. Pengurus menilai kelayakan saat meninjau pengajuan.
+
+**Ditambahkan**
+- `GET /loan-rules` → `data.loan.plafon_base` (integer, rupiah): plafon setiap anggota aktif berapa pun simpanannya. Diatur lewat `LOAN_PLAFON_BASE` (bawaan Rp 500.000) dan tidak pernah kurang dari `min_amount`.
+
+**Berubah arti (bentuk respons sama)**
+- `plafon` di `SavingsAccountResource` (`GET /me/savings`, `GET /members/{member}/savings`, `GET /savings`), dan kolom `plafon` di ekspor `GET /savings?format=csv|xlsx|pdf`:
+  - Sebelumnya: min(`plafon_max`, total simpanan × `plafon_multiplier` dibulatkan ke bawah ke `plafon_rounding`). Anggota bersimpanan kecil bisa mendapat plafon 0.
+  - Sekarang: min(`plafon_max`, max(`plafon_base`, total simpanan × `plafon_multiplier` dibulatkan ke bawah ke `plafon_rounding`)). Plafon tidak pernah di bawah `plafon_base`.
+  - Contoh dengan aturan bawaan: simpanan Rp 0 atau Rp 50.000 → Rp 500.000; Rp 80.000 → Rp 500.000 (dulu Rp 400.000); Rp 1.000.000 → Rp 5.000.000 (tidak berubah).
+- `loan_eligibility` (`GET /me/savings`, `GET /members/{member}/savings`) tidak lagi menolak karena simpanan. Alasan "Total simpanan belum mencukupi untuk mengajukan pinjaman." dihapus.
+  - `eligible: false` (`LOAN_NOT_ELIGIBLE`) kini hanya untuk anggota nonaktif, atau anggota yang masih punya pengajuan menunggu atau pinjaman berjalan.
+- `POST /me/loans`: `LOAN_NOT_ELIGIBLE` tidak lagi terjadi karena simpanan. Pemeriksaan lain tetap: nominal antara `min_amount` dan `plafon` anggota (`VALIDATION_FAILED` pada `amount`), tenor harus termasuk `tenors`, dan nominal harus bisa dibagi ke tenor.
+
+**Yang perlu disesuaikan di frontend**
+- Teks plafon dan kelayakan di aplikasi anggota. Pesan "simpanan belum mencukupi" tidak akan muncul lagi; rumus plafon bisa ditampilkan dari `plafon_base`, `plafon_multiplier`, dan `plafon_max`.
+- Peringatan "melebihi plafon" di dialog tinjau admin: bandingkan dengan `plafon` dari API, jangan menghitung ulang dari simpanan.
+- Kolom plafon di daftar simpanan, dan data mock (anggota bersimpanan kecil kini berplafon `plafon_base`).
+
 ## 0.15.1 — 2026-12-19 (perkiraan angsuran pengajuan, AR-16)
 
 Diubah nilainya (tidak memutus kontrak; bentuk respons sama).

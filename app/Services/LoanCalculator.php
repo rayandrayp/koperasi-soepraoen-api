@@ -59,12 +59,23 @@ class LoanCalculator
         return (int) config('koperasi.savings_loan.min_amount');
     }
 
+    /**
+     * Plafon setiap anggota aktif, berapa pun simpanannya (AR-18); tidak kurang dari pinjaman minimum.
+     */
+    public function plafonBase(): int
+    {
+        return max($this->minAmount(), (int) config('koperasi.savings_loan.plafon_base'));
+    }
+
+    /**
+     * Plafon = min(plafon_max, max(plafon_base, total simpanan × plafon_multiplier dibulatkan ke bawah ke plafon_rounding)).
+     */
     public function plafon(int $totalSavings): int
     {
         $rounding = max(1, (int) config('koperasi.savings_loan.plafon_rounding'));
-        $plafon = intdiv($totalSavings * (int) config('koperasi.savings_loan.plafon_multiplier'), $rounding) * $rounding;
+        $fromSavings = intdiv($totalSavings * (int) config('koperasi.savings_loan.plafon_multiplier'), $rounding) * $rounding;
 
-        return min((int) config('koperasi.savings_loan.plafon_max'), $plafon);
+        return min((int) config('koperasi.savings_loan.plafon_max'), max($this->plafonBase(), $fromSavings));
     }
 
     /**

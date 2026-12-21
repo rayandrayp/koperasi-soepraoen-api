@@ -136,10 +136,11 @@ it('menampilkan simpanan milik anggota sendiri beserta kelayakan pinjaman', func
         ->assertOk()
         ->assertJsonPath('data.member.id', $member->id)
         ->assertJsonPath('data.balances.sukarela', 80000)
-        ->assertJsonPath('data.plafon', 400000)
-        ->assertJsonPath('data.loan_eligibility.eligible', false)
-        ->assertJsonPath('data.loan_eligibility.code', 'LOAN_NOT_ELIGIBLE')
-        ->assertJsonPath('data.loan_eligibility.reason', 'Total simpanan belum mencukupi untuk mengajukan pinjaman.');
+        // 5 × Rp 80.000 = Rp 400.000, di bawah plafon dasar Rp 500.000 (AR-18).
+        ->assertJsonPath('data.plafon', 500000)
+        ->assertJsonPath('data.loan_eligibility.eligible', true)
+        ->assertJsonPath('data.loan_eligibility.code', null)
+        ->assertJsonPath('data.loan_eligibility.reason', null);
 
     $this->getJson('/api/v1/me/savings/transactions')
         ->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.is_reversed');

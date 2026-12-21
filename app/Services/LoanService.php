@@ -56,10 +56,6 @@ class LoanService
                 : 'Masih ada pinjaman berjalan. Pinjaman baru dapat diajukan setelah lunas.');
         }
 
-        if ($plafon < $this->calculator->minAmount()) {
-            return $deny('Total simpanan belum mencukupi untuk mengajukan pinjaman.');
-        }
-
         return ['eligible' => true, 'code' => null, 'reason' => null, 'plafon' => $plafon];
     }
 
