@@ -468,6 +468,29 @@ Keputusan tambahan saat implementasi:
 - **Plafon dasar tidak dibulatkan** ke `LOAN_PLAFON_ROUNDING`; nilainya dipakai apa adanya dari konfigurasi.
 - **Satu rumus untuk semua tempat** (`LoanCalculator::plafon()`): batas nominal pengajuan, `SavingsAccountResource.plafon`, dan kolom plafon di ekspor `GET /savings`. Catatan di ekspor menuliskan rumus dengan angka aturan saat laporan dibuat.
 
+## E1 — gaya laporan PUSKOPAD (rencana disetujui pemilik proyek, 2026-12-21)
+Rencana: `docs/RENCANA-PUSKOPAD.md` bagian A.3. Menggantikan rincian tampilan Excel/PDF di kontrak 0.15.0; isi, kolom, batas baris, dan CSV tidak berubah.
+- **Gaya PUSKOPAD menjadi gaya semua ekspor Excel dan PDF**, bukan varian tersendiri. Acuan: `docs/referensi/format-laporan-toko-puskopad.md`.
+- **PDF:**
+  - Kop: logo di kiri (bila ada), nama koperasi tebal dan "alamat | Telp. … | Email: …" di tengah, garis hitam di bawahnya. Warna hijau/emas dihapus.
+  - Judul HURUF BESAR rata tengah. Baris info: periode dan filter di kiri; "Tanggal Cetak" dan "Dicetak oleh" di kanan.
+  - Ringkasan berupa tabel kecil "label | nilai" (dua pasang per baris).
+  - Tabel bergaris hitam, kepala kolom #f0f0f0 tebal, tanpa zebra. Baris total berlabel "TOTAL KESELURUHAN".
+  - Tanda tangan di kanan: "Malang, dd Bulan yyyy" / jabatan / ruang / nama tebal bergaris bawah, atau "( ...... )" bila nama kosong. Blok "Dibuat oleh" dihapus; nama pengunduh pindah ke baris info.
+  - Huruf tetap **DejaVu Sans** (keputusan 4): Helvetica/Arial bawaan dompdf tidak dapat menulis karakter di luar Latin-1 di data anggota atau produk.
+  - Ukuran potongan tabel per halaman disesuaikan dengan baris yang lebih tinggi (garis hitam, 8 pt): 38 baris tegak, 24 baris lanskap. Diuji dengan 1.000 baris: tidak ada halaman yang terpotong. Kolom No dilebarkan agar nomor 4 digit tidak terbungkus.
+- **Excel:**
+  - Setiap sheet: baris 1–3 digabung selebar tabel (nama koperasi, judul huruf besar, "Periode … | filter … | Tanggal Unduh … oleh …"), lalu tabel, lalu tanda tangan di kolom kanan.
+  - **Sheet "Ringkasan" dihapus.** Ringkasan dan catatan pindah ke sheet pertama: ringkasan di atas tabel, catatan di bawahnya. Laporan berisi beberapa tabel (penjualan) tetap satu sheet per tabel; kop dan tanda tangan ada di setiap sheet, karena setiap sheet dicetak sendiri.
+  - **Kolom No ditambahkan** di depan tabel, sama dengan PDF dan PUSKOPAD. CSV tidak berubah.
+  - Header dibekukan dan filter kolom **dipertahankan** (keputusan 1), walau PUSKOPAD tidak memakainya, karena tidak terlihat saat dicetak.
+  - Tanpa logo: openspout 4.33 tidak dapat menyisipkan gambar, dan Excel PUSKOPAD juga berisi teks saja.
+  - Label info memakai "Tanggal Unduh" (keputusan 5); PDF memakai "Tanggal Cetak".
+- **Penanda tangan (keputusan 3):** laporan toko (stok, penjualan, produk terlaris, transaksi, shift, pesanan, kartu stok) ditandatangani `EXPORT_SIGNER_TITLE` (bawaan "Kalak Toko") dan `EXPORT_SIGNER_NAME`. Laporan lain (simpanan, pinjaman, ringkasan simpan pinjam, daftar potongan, realisasi, potong gaji saldo, saldo anggota, mutasi saldo, mutasi simpanan, log audit) ditandatangani `EXPORT_APPROVER_TITLE` (bawaan "Pengurus Koperasi") dengan nama "( ...... )".
+  - `Report::approver()` menambah blok "Mengetahui, Pengurus Koperasi ( ...... )" di kiri. Belum dipasang di laporan mana pun; dipakai laporan E2 yang memerlukannya.
+- **Logo (keputusan 2):** berkas resmi belum diterima. `EXPORT_LOGO_PATH` menunjuk berkas PNG/JPEG di `storage/app` (folder itu tidak masuk git). Berkas tidak ada atau bukan gambar = kop tanpa logo, bukan error. Logo dikirim ke dompdf sebagai data URI.
+- **Identitas PRIMKOP** (nama, alamat, telepon, email, kota) diisi di `.env.example`. Bawaan di `config/koperasi.php` tetap netral agar fixture test stabil. `EXPORT_SIGNER_TITLE` bawaan berubah dari "Ketua Koperasi" ke "Kalak Toko".
+- **Orientasi:** Laporan Stok kini A4 tegak seperti "Daftar Persediaan" PUSKOPAD. Laporan Transaksi Penjualan tetap lanskap karena masih 15 kolom; kolomnya disamakan di E2.
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.

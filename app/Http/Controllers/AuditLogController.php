@@ -48,6 +48,7 @@ class AuditLogController extends Controller
 
         if ($format = ReportExport::requested($request)) {
             return Report::make('Log Audit', 'audit-log.csv')
+                ->signer(ReportExport::boardTitle())
                 ->dates($request->filled('from') ? $request->string('from')->value() : null, $request->filled('to') ? $request->string('to')->value() : null)
                 ->filter('Aksi', $action !== '' ? $action : null)
                 ->filter('Pengguna', $request->filled('user_id') ? (string) User::query()->whereKey($request->integer('user_id'))->value('username') : null)

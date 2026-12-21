@@ -132,7 +132,7 @@ Diskon di atas batas, void, dan retur butuh otorisasi admin: kasir mengirim `sup
 |---|---|---|
 | `POS_MAX_DISCOUNT_PERCENT` | 10 | Diskon maksimal tanpa otorisasi admin (persen subtotal) |
 | `POS_RETURN_DAYS` | 7 | Batas hari retur sejak transaksi |
-| `STORE_COOPERATIVE_NAME`, `STORE_NAME`, `STORE_ADDRESS`, `STORE_PHONE` | — | Identitas toko di struk |
+| `STORE_COOPERATIVE_NAME`, `STORE_NAME`, `STORE_ADDRESS`, `STORE_PHONE`, `STORE_EMAIL` | — | Identitas koperasi di struk dan kop laporan |
 
 Nomor struk `TRX-YYYYMMDD-0001` berurutan per hari (WIB) dan aman terhadap beberapa kasir sekaligus.
 
@@ -271,6 +271,16 @@ Tambahkan `format=csv` untuk mengunduh CSV dari:
 - riwayat potong gaji dan pesanan.
 
 CSV memakai UTF-8 dengan BOM, koma, dan waktu WIB, maksimal `EXPORT_MAX_ROWS` baris.
+
+`format=xlsx` dan `format=pdf` menghasilkan laporan bergaya PUSKOPAD: kop, judul huruf besar, tabel bernomor, "TOTAL KESELURUHAN", dan tanda tangan. Pengaturannya:
+
+| Variabel | Default | Arti |
+|---|---|---|
+| `EXPORT_PDF_MAX_ROWS` | 1000 | Batas baris PDF |
+| `EXPORT_LOGO_PATH` | — | Logo PNG/JPEG di kop PDF, relatif terhadap `storage/app` (mis. `branding/logo.png`) |
+| `EXPORT_CITY` | — | Kota di atas tanggal tanda tangan |
+| `EXPORT_SIGNER_TITLE`, `EXPORT_SIGNER_NAME` | Kalak Toko, — | Penanda tangan laporan toko; nama kosong = `( ...... )` |
+| `EXPORT_APPROVER_TITLE` | Pengurus Koperasi | Penanda tangan laporan simpan pinjam, saldo, dan audit |
 
 ## Akun staf dan audit log
 

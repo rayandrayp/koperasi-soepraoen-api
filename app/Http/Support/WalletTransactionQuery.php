@@ -7,6 +7,7 @@ use App\Http\Requests\Wallet\ListWalletTransactionsRequest;
 use App\Http\Support\Export\Column;
 use App\Http\Support\Export\Labels;
 use App\Http\Support\Export\Report;
+use App\Http\Support\Export\ReportExport;
 use App\Models\Member;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
@@ -34,6 +35,7 @@ final class WalletTransactionQuery
         $wallet = $member->wallet;
 
         return Report::make('Mutasi Saldo '.$member->member_number.' '.$member->name, $csvFilename)
+            ->signer(ReportExport::boardTitle())
             ->dates($request->filled('from') ? $request->string('from')->value() : null, $request->filled('to') ? $request->string('to')->value() : null)
             ->filter('Tipe', $request->filled('type') ? Labels::value(WalletTransactionType::class, $request->string('type')->value()) : null)
             ->summary('Saldo saat ini', $wallet->balance)

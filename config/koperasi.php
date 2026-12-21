@@ -9,13 +9,14 @@ return [
     'timezone' => 'Asia/Jakarta',
 
     /*
-    | Identitas toko yang dicetak di struk.
+    | Identitas koperasi yang dicetak di struk dan kop laporan.
     */
     'store' => [
         'cooperative_name' => env('STORE_COOPERATIVE_NAME', 'Koperasi Soepraoen'),
         'name' => env('STORE_NAME', 'Toko Koperasi'),
         'address' => env('STORE_ADDRESS', ''),
         'phone' => env('STORE_PHONE', ''),
+        'email' => env('STORE_EMAIL', ''),
     ],
 
     /*
@@ -121,16 +122,20 @@ return [
     'export_max_rows' => (int) env('EXPORT_MAX_ROWS', 50000),
 
     /*
-    | Unduhan laporan Excel/PDF. Kop memakai identitas `store` di atas.
+    | Unduhan laporan Excel/PDF (gaya PUSKOPAD). Kop memakai identitas `store` di atas.
     | - pdf_max_rows: batas baris PDF (PDF dirender di server; data besar sebaiknya Excel).
+    | - logo_path: logo PNG/JPEG di kop PDF, relatif terhadap storage/app; kosong atau tidak ada = tanpa logo.
     | - city: kota di atas tanda tangan ("Malang, 18 Desember 2026"); kosong = tanpa kota.
-    | - signer_title / signer_name: kolom "Mengetahui" di PDF; nama kosong = garis tanda tangan tanpa nama.
+    | - signer_title / signer_name: penanda tangan laporan toko; nama kosong = "( ...... )" untuk diisi tangan.
+    | - approver_title: penanda tangan laporan di luar toko dan jabatan blok "Mengetahui".
     */
     'export' => [
         'pdf_max_rows' => (int) env('EXPORT_PDF_MAX_ROWS', 1000),
+        'logo_path' => env('EXPORT_LOGO_PATH', ''),
         'city' => env('EXPORT_CITY', ''),
-        'signer_title' => env('EXPORT_SIGNER_TITLE', 'Ketua Koperasi'),
+        'signer_title' => env('EXPORT_SIGNER_TITLE', 'Kalak Toko'),
         'signer_name' => env('EXPORT_SIGNER_NAME', ''),
+        'approver_title' => env('EXPORT_APPROVER_TITLE', 'Pengurus Koperasi'),
     ],
 
     // Password semua akun DemoSeeder (lokal/staging saja; seeder ditolak di production).

@@ -131,6 +131,7 @@ class SavingsController extends Controller
                 ->firstOrFail();
 
             return Report::make('Laporan Simpanan Anggota', 'simpanan-anggota.csv')
+                ->signer(ReportExport::boardTitle())
                 ->periodText('Posisi '.Formatter::longDate(Formatter::now()->toDateString()))
                 ->filter('Cari', $search !== '' ? $search : null)
                 ->filter('Status', $request->filled('status') ? Labels::value(MemberStatus::class, $request->string('status')->value()) : null)
@@ -192,6 +193,7 @@ class SavingsController extends Controller
             $account = $member->savingsAccount;
 
             return Report::make('Mutasi Simpanan '.$member->member_number.' '.$member->name, "mutasi-simpanan-{$member->member_number}.csv")
+                ->signer(ReportExport::boardTitle())
                 ->filter('Jenis', $request->filled('kind') ? Labels::value(SavingKind::class, $request->string('kind')->value()) : null)
                 ->filter('Tipe', $request->filled('type') ? Labels::value(SavingsTransactionType::class, $request->string('type')->value()) : null)
                 ->summary('Simpanan pokok', $account->balance_pokok)
@@ -287,6 +289,7 @@ class SavingsController extends Controller
         ];
 
         return Report::make('Ringkasan Simpan Pinjam', 'ringkasan-simpan-pinjam.csv')
+            ->signer(ReportExport::boardTitle())
             ->periodText('Periode berjalan '.Formatter::period((string) $data['period']).' · posisi '.Formatter::longDate(Formatter::now()->toDateString()), (string) $data['period'])
             ->portrait()
             ->table('Ringkasan simpan pinjam', [

@@ -245,6 +245,7 @@ class ReportController extends Controller
         if ($format = ReportExport::requested($request)) {
             return Report::make('Laporan Stok dan Nilai Persediaan', 'stok-'.$asOf->format('Y-m-d').'.csv')
                 ->periodText('Posisi '.Formatter::longDate($asOf->toDateString()).' pukul '.$asOf->format('H:i').' WIB', $asOf->format('Y-m-d'))
+                ->portrait()
                 ->filter('Cari', $search !== '' ? $search : null)
                 ->filter('Kategori', $request->filled('category_id') ? (string) Category::query()->whereKey($request->integer('category_id'))->value('name') : null)
                 ->filter('Status produk', $request->has('is_active') && ! $request->boolean('is_active') ? 'Nonaktif' : null)
@@ -336,6 +337,7 @@ class ReportController extends Controller
 
         if ($format !== null) {
             return Report::make('Laporan Saldo Anggota', "saldo-anggota-{$range->from}-{$range->to}.csv")
+                ->signer(ReportExport::boardTitle())
                 ->range($range)
                 ->filter('Cari', $search !== '' ? $search : null)
                 ->filter('Status', $request->filled('status') ? Labels::value(MemberStatus::class, $request->string('status')->value()) : null)

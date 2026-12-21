@@ -14,9 +14,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Laporan siap unduh dalam CSV, Excel, atau PDF dari satu definisi.
  *
  * - CSV: tabel pertama saja, judul kolom snake_case dan nilai mentah (stabil untuk diolah mesin).
- * - Excel: kop koperasi, judul, periode, filter, ringkasan, header berwarna yang dibekukan, filter kolom,
- *   format Rupiah/tanggal, baris total dengan rumus SUM, siap cetak A4. Satu sheet per tabel.
- * - PDF: kop, ringkasan, tabel dengan header berulang di tiap halaman, baris total, nomor halaman, dan kolom tanda tangan.
+ * - Excel dan PDF mengikuti gaya laporan PUSKOPAD: kop, judul huruf besar, baris info, ringkasan, tabel bernomor
+ *   bergaris hitam, baris "TOTAL KESELURUHAN", dan tanda tangan di kanan bawah (lihat docs/ASUMSI.md, E1).
+ * - Excel: satu sheet per tabel; ringkasan di atas tabel pertama; header dibekukan dan filter kolom tetap ada.
  */
 final class Report
 {
@@ -37,6 +37,12 @@ final class Report
     public array $notes = [];
 
     public ?string $printedBy = null;
+
+    private ?string $signerTitle = null;
+
+    private ?string $signerName = null;
+
+    private ?string $approverTitle = null;
 
     private ?string $periodSlug = null;
 
@@ -126,6 +132,40 @@ final class Report
         $this->notes[] = $note;
 
         return $this;
+    }
+
+    /**
+     * Ganti penanda tangan bawaan (Kalak Toko dari `.env`). Nama null = "( ...... )" untuk diisi tangan.
+     */
+    public function signer(string $title, ?string $name = null): self
+    {
+        $this->signerTitle = $title;
+        $this->signerName = $name ?? '';
+
+        return $this;
+    }
+
+    /** Tambah blok "Mengetahui, <jabatan> ( ...... )" di kiri tanda tangan. Bawaan: jabatan pengurus. */
+    public function approver(?string $title = null): self
+    {
+        $this->approverTitle = $title ?? ReportExport::boardTitle();
+
+        return $this;
+    }
+
+    /**
+     * @return array{place_date: string, title: string, name: string, approver: ?string}
+     */
+    public function signature(): array
+    {
+        $head = ReportExport::letterhead();
+
+        return [
+            'place_date' => ($head['city'] !== '' ? $head['city'].', ' : '').Formatter::longDate(Formatter::now()->toDateString()),
+            'title' => $this->signerTitle ?? $head['signer_title'],
+            'name' => $this->signerName ?? $head['signer_name'],
+            'approver' => $this->approverTitle,
+        ];
     }
 
     public function documentFilename(ExportFormat $format): string

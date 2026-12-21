@@ -24,23 +24,20 @@ use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Excel siap pakai: kop, judul, periode/filter, header hijau dibekukan dengan filter kolom, format Rupiah dan tanggal,
- * baris total (SUBTOTAL, ikut menyesuaikan saat difilter), dan pengaturan cetak A4 (muat selebar halaman, header
- * berulang, nomor halaman).
+ * Excel bergaya PUSKOPAD. Setiap sheet (satu per tabel):
+ * baris 1–3 digabung selebar tabel (nama koperasi, judul, info periode/filter/tanggal unduh), ringkasan (sheet pertama),
+ * kepala tabel abu bergaris hitam, kolom No, data, "TOTAL KESELURUHAN" (SUBTOTAL, ikut menyesuaikan saat difilter),
+ * catatan (sheet pertama), dan tanda tangan di kanan bawah. Header dibekukan dan filter kolom tetap ada (tidak tercetak).
+ * Cetak A4 muat selebar halaman dengan header berulang dan nomor halaman. openspout tidak bisa menyisipkan gambar,
+ * jadi logo hanya ada di PDF.
  */
 final class XlsxWriter
 {
-    private const GREEN = '1F4D3A';
+    private const BLACK = '000000';
 
-    private const GOLD = 'B8913A';
+    private const GREY = 'F0F0F0';
 
-    private const GOLD_SOFT = 'F7EFD9';
-
-    private const ZEBRA = 'F3F6F4';
-
-    private const LINE = 'D3DCD6';
-
-    private const MUTED = '5F6B64';
+    private const NO_WIDTH = 5.0;
 
     private Options $options;
 
@@ -49,6 +46,13 @@ final class XlsxWriter
 
     /** @var int<0, max> */
     private int $sheetIndex = 0;
+
+    /**
+     * Baris terakhir yang ditulis (1-based) pada sheet aktif; 0 = belum ada.
+     *
+     * @var int<0, max>
+     */
+    private int $row = 0;
 
     public function download(Report $report): BinaryFileResponse
     {
@@ -88,21 +92,12 @@ final class XlsxWriter
         $writer = new Writer($this->options);
         $writer->openToFile($path);
 
-        $first = true;
-        $separateSummary = $report->summary !== [];
-
-        if ($separateSummary) {
-            $this->summarySheet($writer->getCurrentSheet(), $writer, $report);
-            $first = false;
-        }
-
-        foreach ($report->tables as $table) {
-            if (! $first) {
+        foreach ($report->tables as $index => $table) {
+            if ($index > 0) {
                 $writer->addNewSheetAndMakeItCurrent();
                 $this->sheetIndex++;
             }
-            $first = false;
-            $this->tableSheet($writer->getCurrentSheet(), $writer, $report, $table, notes: ! $separateSummary);
+            $this->tableSheet($writer->getCurrentSheet(), $writer, $report, $table, first: $index === 0);
         }
 
         $writer->close();
@@ -110,152 +105,228 @@ final class XlsxWriter
         return $path;
     }
 
-    private function summarySheet(Sheet $sheet, Writer $writer, Report $report): void
-    {
-        $sheet->setName('Ringkasan');
-        $sheet->setColumnWidth(36, 1);
-        $sheet->setColumnWidth(24, 2);
-        $sheet->setSheetView((new SheetView)->setShowGridLines(false));
-
-        $row = $this->letterhead($writer, $report, 1);
-        $writer->addRow(Row::fromValues([]));
-        $writer->addRow(new Row([Cell::fromValue('Ringkasan', $this->style('section'))]));
-        $row += 2;
-
-        foreach ($report->summary as $item) {
-            $value = Formatter::typed($item['value'], $item['type']);
-            $writer->addRow(new Row([
-                Cell\StringCell::fromValue($item['label'], $this->style('summaryLabel')),
-                $this->cell($value, $item['type'], $this->style('summaryValue:'.$item['type']->value)),
-            ]));
-            $row++;
-        }
-
-        if ($report->notes !== []) {
-            $writer->addRow(Row::fromValues([]));
-            $row++;
-            foreach ($report->notes as $note) {
-                $writer->addRow($this->noteRow($note, 60));
-                $this->merge(++$row, 1);
-            }
-        }
-
-        if (count($report->tables) > 0) {
-            $writer->addRow(Row::fromValues([]));
-            $titles = implode(', ', array_map(fn (Table $t) => $t->title, $report->tables));
-            $writer->addRow(new Row([Cell::fromValue('Rincian ada di sheet: '.$titles.'.', $this->style('note'))]));
-            $row += 2;
-            $this->merge($row, 1);
-        }
-    }
-
-    private function tableSheet(Sheet $sheet, Writer $writer, Report $report, Table $table, bool $notes): void
+    private function tableSheet(Sheet $sheet, Writer $writer, Report $report, Table $table, bool $first): void
     {
         $columns = $table->documentColumns();
-        $last = count($columns) - 1;
+        $last = count($columns);
+        // Lebar setiap kolom sheet, termasuk kolom No di depan.
+        $widths = [self::NO_WIDTH, ...array_map(fn (Column $c) => $c->widthOrDefault(), $columns)];
+        $this->row = 0;
 
         $sheet->setName($this->sheetName($table->title));
-        foreach ($columns as $i => $column) {
-            $sheet->setColumnWidth($column->widthOrDefault(), $i + 1);
+        foreach ($widths as $i => $width) {
+            $sheet->setColumnWidth($width, $i + 1);
         }
 
-        $row = $this->letterhead($writer, $report, max($last, 1), count($report->tables) > 1 ? $table->title : null);
-        $writer->addRow(Row::fromValues([]));
-        $row++;
+        $this->letterhead($writer, $report, $last, count($report->tables) > 1 ? $table->title : null);
+        $this->blank($writer);
 
-        // Header kolom
-        $header = $row + 1;
-        $writer->addRow((new Row(array_map(
-            fn (Column $c) => Cell\StringCell::fromValue($c->label, $this->style($c->type->isNumeric() ? 'headerRight' : 'header')),
-            $columns,
-        )))->setHeight(30));
-        $row = $header;
+        if ($first && $report->summary !== []) {
+            $this->summary($writer, $report, $widths);
+            $this->blank($writer);
+        }
 
-        $sheet->setSheetView((new SheetView)->setShowGridLines(false)->setFreezeRow(max(1, $header + 1)));
+        $header = $this->row + 1;
+        $writer->addRow((new Row([
+            Cell\StringCell::fromValue('No', $this->style('header')),
+            ...array_map(fn (Column $c) => Cell\StringCell::fromValue($c->label, $this->style('header')), $columns),
+        ]))->setHeight(30));
+        $this->row = $header;
+
+        $sheet->setSheetView((new SheetView)->setShowGridLines(false)->setFreezeRow($header + 1));
         $sheet->setPrintTitleRows('$'.$header.':$'.$header);
 
         $count = 0;
         foreach ($table->items() as $item) {
-            $zebra = $count % 2 === 1 ? 'z' : '';
-            $cells = [];
+            $cells = [new Cell\NumericCell($count + 1, $this->style('no'))];
             foreach ($columns as $column) {
                 $value = Formatter::typed(($column->value)($item), $column->type);
-                $cells[] = $this->cell($value, $column->type, $this->style('data:'.$column->type->value.':'.$zebra.($column->wrap ? ':wrap' : '')));
+                $cells[] = $this->cell($value, $column->type, $this->style('data:'.$column->type->value.($column->wrap ? ':wrap' : '')));
             }
             $writer->addRow(new Row($cells));
             $count++;
         }
-        $row += $count;
+        $this->row += $count;
 
         if ($count === 0) {
             $writer->addRow(new Row([Cell::fromValue($table->emptyText, $this->style('empty'))]));
-            $row++;
-            $this->merge($row, $last);
+            $this->merge(++$this->row, 0, $last);
         } else {
-            $sheet->setAutoFilter(new AutoFilter(0, max(1, $header), max(0, $last), max(1, $header + $count)));
+            $sheet->setAutoFilter(new AutoFilter(0, $header, $last, $header + $count));
 
             if ($table->hasTotals()) {
-                $cells = [];
-                $labelPlaced = false;
-                foreach ($columns as $i => $column) {
-                    if ($column->total) {
-                        $letter = $this->letter($i);
-                        $cells[] = new Cell\FormulaCell("=SUBTOTAL(9,{$letter}".($header + 1).":{$letter}".($header + $count).')', $this->style('total:'.$column->type->value));
-                    } elseif (! $labelPlaced) {
-                        $cells[] = Cell\StringCell::fromValue('TOTAL', $this->style('totalLabel'));
-                        $labelPlaced = true;
-                    } else {
-                        $cells[] = Cell\StringCell::fromValue('', $this->style('totalLabel'));
-                    }
-                }
-                $writer->addRow((new Row($cells))->setHeight(20));
-                $row++;
+                $this->totalRow($writer, $columns, $header, $count);
             }
         }
 
-        if ($notes && $report->notes !== []) {
-            $writer->addRow(Row::fromValues([]));
-            $row++;
+        if ($first && $report->notes !== []) {
+            $this->blank($writer);
             foreach ($report->notes as $note) {
-                $writer->addRow($this->noteRow($note, array_sum(array_map(fn (Column $c) => $c->widthOrDefault(), $columns))));
-                $this->merge(++$row, max($last, 1));
+                $writer->addRow($this->noteRow($note, array_sum($widths)));
+                $this->merge(++$this->row, 0, $last);
+            }
+        }
+
+        $this->signature($writer, $report, $widths);
+    }
+
+    /**
+     * Baris 1–3: nama koperasi, judul (huruf besar), dan info periode/filter/tanggal unduh; digabung selebar tabel.
+     */
+    private function letterhead(Writer $writer, Report $report, int $last, ?string $subtitle): void
+    {
+        $info = [];
+        if ($report->period !== null) {
+            $info[] = 'Periode: '.$report->period;
+        }
+        foreach ($report->filters as $label => $value) {
+            $info[] = "{$label}: {$value}";
+        }
+        $info[] = 'Tanggal Unduh: '.Formatter::now()->format('d/m/Y H:i').' WIB'.($report->printedBy ? ' oleh '.$report->printedBy : '');
+
+        $lines = [
+            [ReportExport::letterhead()['cooperative'], 'kop', 22],
+            [mb_strtoupper($report->title.($subtitle !== null ? ' — '.$subtitle : '')), 'title', 20],
+            [implode('  |  ', $info), 'info', 15],
+        ];
+
+        foreach ($lines as [$text, $style, $height]) {
+            $writer->addRow((new Row([Cell\StringCell::fromValue($text, $this->style($style))]))->setHeight($height));
+            $this->merge(++$this->row, 0, $last);
+        }
+    }
+
+    /**
+     * Ringkasan di atas tabel: label digabung di kolom-kolom awal dan nilai di kolom berikutnya, agar tidak terpotong
+     * oleh kolom sempit seperti No.
+     *
+     * @param  list<float>  $widths
+     */
+    private function summary(Writer $writer, Report $report, array $widths): void
+    {
+        $last = count($widths) - 1;
+        $labelEnd = min(max(0, $last - 1), $this->spanFrom($widths, 0, 30));
+        $valueEnd = max($labelEnd + 1, min($last, $this->spanFrom($widths, $labelEnd + 1, 16)));
+
+        foreach ($report->summary as $item) {
+            $cells = $this->blankCells($last, 'summaryLabel');
+            $cells[0] = Cell\StringCell::fromValue($item['label'], $this->style('summaryLabel'));
+            $cells[$labelEnd + 1] = $this->cell(Formatter::typed($item['value'], $item['type']), $item['type'], $this->style('summaryValue:'.$item['type']->value));
+            for ($i = $labelEnd + 2; $i <= $valueEnd; $i++) {
+                $cells[$i] = Cell\StringCell::fromValue('', $this->style('summaryValue:'.$item['type']->value));
+            }
+            $writer->addRow(new Row(array_slice($cells, 0, $valueEnd + 1)));
+            $this->row++;
+            if ($labelEnd > 0) {
+                $this->merge($this->row, 0, $labelEnd);
+            }
+            if ($valueEnd > $labelEnd + 1) {
+                $this->merge($this->row, $labelEnd + 1, $valueEnd);
             }
         }
     }
 
     /**
-     * Kop + judul + periode + filter + waktu cetak; setiap baris digabung selebar tabel.
-     *
-     * @return int baris terakhir yang ditulis (1-based)
+     * @param  list<Column>  $columns
      */
-    private function letterhead(Writer $writer, Report $report, int $lastColumn, int|string|null $subtitle = null): int
+    private function totalRow(Writer $writer, array $columns, int $header, int $count): void
     {
-        $head = ReportExport::letterhead();
-        $lines = [[$head['cooperative'], 'kop']];
-
-        $contact = array_values(array_filter([$head['store'], $head['address'], $head['phone'] !== '' ? 'Telp. '.$head['phone'] : '']));
-        if ($contact !== []) {
-            $lines[] = [implode(' · ', $contact), 'kopSub'];
-        }
-        $lines[] = [$report->title.(is_string($subtitle) ? ' — '.$subtitle : ''), 'title'];
-        if ($report->period !== null) {
-            $lines[] = ['Periode: '.$report->period, 'meta'];
-        }
-        if ($report->filters !== []) {
-            $lines[] = ['Filter: '.implode('; ', array_map(fn ($k, $v) => "{$k}: {$v}", array_keys($report->filters), $report->filters)), 'meta'];
-        }
-        $lines[] = ['Dicetak '.Formatter::now()->format('d/m/Y H:i').' WIB'.($report->printedBy ? ' oleh '.$report->printedBy : ''), 'printed'];
-
-        $row = 0;
-        foreach ($lines as [$text, $style]) {
-            $writer->addRow((new Row([Cell\StringCell::fromValue($text, $this->style($style))]))->setHeight(match ($style) {
-                'kop' => 22, 'title' => 20, default => 15,
-            }));
-            $row++;
-            $this->merge($row, $lastColumn);
+        $cells = [];
+        $labelEnd = null;
+        foreach ($columns as $i => $column) {
+            if ($column->total) {
+                $labelEnd ??= $i;
+                $letter = $this->letter($i + 1);
+                $cells[] = new Cell\FormulaCell("=SUBTOTAL(9,{$letter}".($header + 1).":{$letter}".($header + $count).')', $this->style('total:'.$column->type->value));
+            } else {
+                $cells[] = Cell\StringCell::fromValue('', $this->style('totalLabel'));
+            }
         }
 
-        return $row;
+        // Label menempati kolom No sampai sebelum kolom total pertama.
+        $labelEnd ??= count($columns);
+        $writer->addRow((new Row([Cell\StringCell::fromValue('TOTAL KESELURUHAN', $this->style('totalLabel')), ...$cells]))->setHeight(20));
+        $this->row++;
+        if ($labelEnd > 0) {
+            $this->merge($this->row, 0, $labelEnd);
+        }
+    }
+
+    /**
+     * Tanda tangan di kanan bawah ("Malang, 10 Desember 2026" / jabatan / ruang / nama) dan blok "Mengetahui" di kiri
+     * bila diminta. Setiap blok digabung beberapa kolom agar teks tidak terpotong.
+     *
+     * @param  list<float>  $widths
+     */
+    private function signature(Writer $writer, Report $report, array $widths): void
+    {
+        $sign = $report->signature();
+        $last = count($widths) - 1;
+
+        $rightStart = $last;
+        $sum = $widths[$last];
+        while ($rightStart > 0 && $sum < 30) {
+            $sum += $widths[--$rightStart];
+        }
+        $leftEnd = $this->spanFrom($widths, 0, 30);
+        if ($sign['approver'] !== null && $leftEnd >= $rightStart) {
+            $leftEnd = max(0, intdiv($last - 1, 2));
+            $rightStart = $leftEnd + 1;
+        }
+
+        $lines = [
+            ['Mengetahui,', $sign['place_date'], 'sign', 15],
+            [$sign['approver'] ?? '', $sign['title'].',', 'sign', 15],
+            ['', '', 'sign', 48],
+            ['( .................................... )', $sign['name'] !== '' ? $sign['name'] : '( .................................... )', 'sign', 15],
+        ];
+
+        $this->blank($writer);
+        foreach ($lines as $i => [$left, $right, $style, $height]) {
+            $cells = $this->blankCells($last, 'plain');
+            if ($sign['approver'] !== null) {
+                $cells[0] = Cell\StringCell::fromValue($left, $this->style($style));
+            }
+            $cells[$rightStart] = Cell\StringCell::fromValue($right, $this->style($i === 3 && $sign['name'] !== '' ? 'signName' : $style));
+            $writer->addRow((new Row($cells))->setHeight($height));
+            $this->row++;
+            if ($sign['approver'] !== null && $leftEnd > 0) {
+                $this->merge($this->row, 0, $leftEnd);
+            }
+            if ($rightStart < $last) {
+                $this->merge($this->row, $rightStart, $last);
+            }
+        }
+    }
+
+    /**
+     * Indeks kolom terakhir (mulai dari $start) yang membuat jumlah lebar mencapai $min karakter.
+     *
+     * @param  list<float>  $widths
+     */
+    private function spanFrom(array $widths, int $start, float $min): int
+    {
+        $end = $start;
+        $sum = $widths[$start] ?? 0;
+        while ($end < count($widths) - 1 && $sum < $min) {
+            $sum += $widths[++$end];
+        }
+
+        return $end;
+    }
+
+    /**
+     * @return list<Cell>
+     */
+    private function blankCells(int $last, string $style): array
+    {
+        return array_map(fn () => Cell\StringCell::fromValue('', $this->style($style)), range(0, $last));
+    }
+
+    private function blank(Writer $writer): void
+    {
+        $writer->addRow(Row::fromValues([]));
+        $this->row++;
     }
 
     /**
@@ -270,11 +341,11 @@ final class XlsxWriter
     }
 
     /**
-     * Gabungkan satu baris (1-based) dari kolom A sampai kolom terakhir pada sheet aktif.
+     * Gabungkan kolom $from sampai $to (0-based) pada satu baris (1-based) di sheet aktif.
      */
-    private function merge(int $row, int $lastColumn): void
+    private function merge(int $row, int $from, int $to): void
     {
-        $this->options->mergeCells(0, max(1, $row), max(0, $lastColumn), max(1, $row), $this->sheetIndex);
+        $this->options->mergeCells(max(0, $from), max(1, $row), max(0, $to), max(1, $row), $this->sheetIndex);
     }
 
     private function cell(int|float|string|DateTimeImmutable|null $value, ColumnType $type, Style $style): Cell
@@ -298,65 +369,47 @@ final class XlsxWriter
         $parts = explode(':', $key);
         $kind = $parts[0];
         $type = isset($parts[1]) ? ColumnType::tryFrom($parts[1]) : null;
-        $style = (new Style)->setFontName('Calibri')->setFontSize(10)->setCellVerticalAlignment(CellVerticalAlignment::CENTER);
-        $thin = new Border(
-            new BorderPart(Border::BOTTOM, self::LINE, Border::WIDTH_THIN),
-            new BorderPart(Border::TOP, self::LINE, Border::WIDTH_THIN),
-            new BorderPart(Border::LEFT, self::LINE, Border::WIDTH_THIN),
-            new BorderPart(Border::RIGHT, self::LINE, Border::WIDTH_THIN),
+        $style = (new Style)->setFontName('Arial')->setFontSize(9)->setCellVerticalAlignment(CellVerticalAlignment::CENTER);
+        $grid = new Border(
+            new BorderPart(Border::BOTTOM, self::BLACK, Border::WIDTH_THIN),
+            new BorderPart(Border::TOP, self::BLACK, Border::WIDTH_THIN),
+            new BorderPart(Border::LEFT, self::BLACK, Border::WIDTH_THIN),
+            new BorderPart(Border::RIGHT, self::BLACK, Border::WIDTH_THIN),
         );
 
         switch ($kind) {
             case 'kop':
-                return $style->setFontSize(15)->setFontBold()->setFontColor(self::GREEN);
-            case 'kopSub':
-                return $style->setFontSize(9)->setFontColor(self::MUTED)->setBorder(new Border(new BorderPart(Border::BOTTOM, self::GOLD, Border::WIDTH_MEDIUM)));
+                return $style->setFontSize(14)->setFontBold()->setCellAlignment(CellAlignment::CENTER);
             case 'title':
-                return $style->setFontSize(13)->setFontBold()->setFontColor('1A1A1A');
-            case 'meta':
-                return $style->setFontSize(10)->setFontColor('333333');
-            case 'printed':
-                return $style->setFontSize(9)->setFontItalic()->setFontColor(self::MUTED);
-            case 'section':
-                return $style->setFontSize(11)->setFontBold()->setFontColor(self::GREEN);
+                return $style->setFontSize(13)->setFontBold()->setCellAlignment(CellAlignment::CENTER);
+            case 'info':
+                return $style->setCellAlignment(CellAlignment::CENTER);
             case 'note':
-                return $style->setFontSize(9)->setFontItalic()->setFontColor(self::MUTED)->setShouldWrapText();
+                return $style->setFontSize(8)->setFontItalic()->setShouldWrapText();
+            case 'plain':
+                return $style;
+            case 'sign':
+                return $style->setFontSize(10)->setCellAlignment(CellAlignment::CENTER);
+            case 'signName':
+                return $style->setFontSize(10)->setFontBold()->setFontUnderline()->setCellAlignment(CellAlignment::CENTER);
             case 'empty':
-                return $style->setFontItalic()->setFontColor(self::MUTED)->setCellAlignment(CellAlignment::CENTER)->setBorder($thin);
+                return $style->setFontItalic()->setCellAlignment(CellAlignment::CENTER)->setBorder($grid);
             case 'header':
-            case 'headerRight':
-                return $style->setFontBold()->setFontColor('FFFFFF')->setBackgroundColor(self::GREEN)->setShouldWrapText()
-                    ->setCellAlignment($kind === 'headerRight' ? CellAlignment::RIGHT : CellAlignment::LEFT)
-                    ->setBorder(new Border(
-                        new BorderPart(Border::BOTTOM, self::GOLD, Border::WIDTH_MEDIUM),
-                        new BorderPart(Border::LEFT, self::GREEN, Border::WIDTH_THIN),
-                        new BorderPart(Border::RIGHT, self::GREEN, Border::WIDTH_THIN),
-                        new BorderPart(Border::TOP, self::GREEN, Border::WIDTH_THIN),
-                    ));
+                return $style->setFontBold()->setBackgroundColor(self::GREY)->setShouldWrapText()
+                    ->setCellAlignment(CellAlignment::CENTER)->setBorder($grid);
+            case 'no':
+                return $style->setCellAlignment(CellAlignment::CENTER)->setBorder($grid);
             case 'summaryLabel':
-                return $style->setFontSize(10)->setFontColor('333333')->setBorder(new Border(new BorderPart(Border::BOTTOM, self::LINE, Border::WIDTH_THIN)));
+                return $style->setBackgroundColor(self::GREY)->setBorder($grid);
             case 'summaryValue':
-                $style->setFontSize(11)->setFontBold()->setBorder(new Border(new BorderPart(Border::BOTTOM, self::LINE, Border::WIDTH_THIN)));
-
-                return $this->typed($style, $type);
+                return $this->typed($style->setFontBold()->setBorder($grid), $type);
             case 'totalLabel':
-                return $style->setFontBold()->setBackgroundColor(self::GOLD_SOFT)->setBorder(new Border(
-                    new BorderPart(Border::TOP, self::GOLD, Border::WIDTH_MEDIUM),
-                    new BorderPart(Border::BOTTOM, self::GOLD, Border::WIDTH_MEDIUM),
-                ));
+                return $style->setFontBold()->setBackgroundColor(self::GREY)->setBorder($grid);
             case 'total':
-                $style->setFontBold()->setBackgroundColor(self::GOLD_SOFT)->setBorder(new Border(
-                    new BorderPart(Border::TOP, self::GOLD, Border::WIDTH_MEDIUM),
-                    new BorderPart(Border::BOTTOM, self::GOLD, Border::WIDTH_MEDIUM),
-                ));
-
-                return $this->typed($style, $type);
+                return $this->typed($style->setFontBold()->setBackgroundColor(self::GREY)->setBorder($grid), $type);
             default: // data
-                $style->setBorder($thin);
-                if (($parts[2] ?? '') === 'z') {
-                    $style->setBackgroundColor(self::ZEBRA);
-                }
-                if (($parts[3] ?? '') === 'wrap') {
+                $style->setBorder($grid);
+                if (($parts[2] ?? '') === 'wrap') {
                     $style->setShouldWrapText();
                 }
 

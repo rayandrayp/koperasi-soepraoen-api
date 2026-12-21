@@ -382,8 +382,10 @@ it('mengunduh daftar potongan dan realisasi tindak lanjut sebagai Excel, PDF, at
         }
     }
     $reader->close();
-    expect(collect($rows)->firstWhere(0, $a->member_number))->toBe([$a->member_number, $a->name, $a->workUnit->name, 50000, 112000, 162000])
-        ->and(collect($rows)->firstWhere(0, 'TOTAL'))->not->toBeNull();
+    // Kolom pertama Excel = No urut.
+    expect(array_slice(collect($rows)->firstWhere(1, $a->member_number), 1))->toBe([$a->member_number, $a->name, $a->workUnit->name, 50000, 112000, 162000])
+        ->and(collect($rows)->firstWhere(0, 'TOTAL KESELURUHAN'))->not->toBeNull()
+        ->and(collect($rows)->flatten()->contains('Pengurus Koperasi,'))->toBeTrue();
 
     $this->get("/api/v1/savings-loan-postings/{$id}/deduction-list?format=pdf")->assertOk()->assertHeader('Content-Type', 'application/pdf');
     $this->get("/api/v1/savings-loan-postings/{$id}/follow-up?format=pdf")->assertOk()->assertDownload('Realisasi Potong Gaji Perlu Tindak Lanjut 2026-12.pdf');

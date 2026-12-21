@@ -86,6 +86,7 @@ class SalaryTopupController extends Controller
 
         if ($format = ReportExport::requested($request)) {
             return Report::make('Riwayat Isi Saldo Potong Gaji', 'riwayat-potong-gaji.csv')
+                ->signer(ReportExport::boardTitle())
                 ->filter('Periode', $request->filled('period') ? Formatter::period($request->string('period')->value()) : null)
                 ->filter('Status', $request->filled('status') ? Labels::value(SalaryTopupStatus::class, $request->string('status')->value()) : null)
                 ->table('Riwayat potong gaji', [
