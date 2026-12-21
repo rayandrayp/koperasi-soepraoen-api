@@ -18,6 +18,7 @@ use App\Http\Support\Export\Column;
 use App\Http\Support\Export\ExportFormat;
 use App\Http\Support\Export\Formatter;
 use App\Http\Support\Export\Report;
+use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use App\Models\SavingsLoanPosting;
 use App\Models\SavingsLoanPostingItem;
@@ -249,6 +250,7 @@ class SavingsLoanPostingController extends Controller
         $period = $savingsLoanPosting->period;
 
         return Report::make('Daftar Potongan Gaji Simpan Pinjam', "daftar-potongan-simpan-pinjam-{$period}.csv")
+            ->signer(ReportExport::boardTitle())
             ->periodText('Periode potong gaji '.Formatter::period($period), $period)
             ->portrait()
             ->table('Daftar potongan', [
@@ -286,6 +288,7 @@ class SavingsLoanPostingController extends Controller
         }
 
         return Report::make('Realisasi Potong Gaji Perlu Tindak Lanjut', "realisasi-perlu-tindak-lanjut-{$period}.csv")
+            ->signer(ReportExport::boardTitle())
             ->periodText('Periode potong gaji '.Formatter::period($period), $period)
             ->table('Perlu tindak lanjut', [
                 Column::period('periode', 'Periode', fn () => $period)->csvOnly(),

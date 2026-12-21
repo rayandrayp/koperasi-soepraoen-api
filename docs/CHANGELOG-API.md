@@ -2,6 +2,17 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.16.1 — 2026-12-21 (gaya laporan PUSKOPAD, E1)
+
+Skema JSON dan `openapi.json` tidak berubah. Yang berubah hanya tata letak berkas `format=xlsx|pdf`; CSV tetap sama.
+
+**Berubah**
+- Excel dan PDF semua laporan memakai gaya PUSKOPAD: kop, judul huruf besar, kolom No, "TOTAL KESELURUHAN", dan tanda tangan "Kalak Toko" (laporan toko) atau "Pengurus Koperasi" (laporan lain). Rincian di `docs/ASUMSI.md`, bagian E1.
+- Excel: sheet "Ringkasan" dihapus; ringkasan ada di atas tabel pada sheet pertama. Setiap sheet diawali kolom No, sehingga kolom data bergeser satu ke kanan.
+- `.env` baru: `STORE_EMAIL`, `EXPORT_LOGO_PATH`, `EXPORT_APPROVER_TITLE`. Bawaan `EXPORT_SIGNER_TITLE` menjadi "Kalak Toko".
+
+**Yang perlu disesuaikan di frontend**
+- Tidak ada perubahan pemanggilan. Bila ada pratinjau atau panduan yang menyebut sheet "Ringkasan", perbarui teksnya.
 ## 0.16.0 — 2026-12-21 (pinjaman tanpa syarat simpanan, AR-18)
 
 Keputusan pengurus 2026-12-21: semua anggota aktif boleh mengajukan pinjaman, termasuk anggota baru yang simpanannya Rp 50.000 atau Rp 0. Pengurus menilai kelayakan saat meninjau pengajuan.

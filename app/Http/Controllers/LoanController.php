@@ -91,6 +91,7 @@ class LoanController extends Controller
         $statuses = array_map(fn (string $s) => Labels::value(LoanStatus::class, $s), $request->statuses());
 
         return Report::make('Laporan Pinjaman Anggota', 'pinjaman.csv')
+            ->signer(ReportExport::boardTitle())
             ->filter('Diputuskan sejak', $request->filled('decided_from') ? Formatter::longDate($request->string('decided_from')->value()) : null)
             ->filter('Status', $statuses === [] ? null : implode(', ', $statuses))
             ->filter('Menunggak', $request->has('overdue') ? ($request->boolean('overdue') ? 'Ya' : 'Tidak') : null)

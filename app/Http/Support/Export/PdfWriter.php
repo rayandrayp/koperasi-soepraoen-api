@@ -7,8 +7,9 @@ use Dompdf\Options;
 use Illuminate\Http\Response;
 
 /**
- * PDF A4 (lanskap untuk tabel lebar): kop koperasi, judul, periode/filter, ringkasan, tabel dengan header yang
- * berulang di setiap halaman, baris total, catatan, tanda tangan, serta "Halaman x dari y" di kaki halaman.
+ * PDF A4 bergaya PUSKOPAD: kop (logo, nama, kontak, garis hitam), judul huruf besar, baris info, ringkasan, tabel
+ * bergaris hitam dengan header berulang di setiap halaman, "TOTAL KESELURUHAN", catatan, tanda tangan di kanan
+ * bawah, serta "Halaman x dari y" di kaki halaman.
  */
 final class PdfWriter
 {
@@ -45,7 +46,7 @@ final class PdfWriter
 
         $pdf = new Dompdf($options);
         $pdf->setPaper('A4', $report->landscape ? 'landscape' : 'portrait');
-        $pdf->loadHtml(view('exports.report', $this->viewData($report))->render(), 'UTF-8');
+        $pdf->loadHtml($this->html($report), 'UTF-8');
         $pdf->addInfo('Title', $report->title);
         $pdf->addInfo('Author', ReportExport::letterhead()['cooperative']);
         $pdf->render();
@@ -55,10 +56,16 @@ final class PdfWriter
         $width = $canvas->get_width();
         $height = $canvas->get_height();
         $footer = ReportExport::letterhead()['cooperative'].' — '.$report->title;
-        $canvas->page_text(28, $height - 24, $footer, $font, 7, [0.37, 0.42, 0.39]);
-        $canvas->page_text($width - 110, $height - 24, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $font, 7, [0.37, 0.42, 0.39]);
+        $canvas->page_text(34, $height - 26, $footer, $font, 7, [0.3, 0.3, 0.3]);
+        $canvas->page_text($width - 116, $height - 26, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $font, 7, [0.3, 0.3, 0.3]);
 
         return (string) $pdf->output();
+    }
+
+    /** HTML yang dirender dompdf; terpisah agar isi laporan bisa diuji tanpa membongkar PDF. */
+    public function html(Report $report): string
+    {
+        return view('exports.report', $this->viewData($report))->render();
     }
 
     private function bytes(string $value): int
@@ -121,12 +128,12 @@ final class PdfWriter
             $hasWrap = array_filter($columns, fn (Column $c) => $c->wrap) !== [];
             // Tabel dipecah per halaman: dompdf melambat tajam pada satu tabel panjang. Ukuran potongan dibuat
             // longgar agar satu potongan muat satu halaman; header kolom diulang di setiap halaman.
-            $perPage = (int) floor(($report->landscape ? 30 : 46) * ($hasWrap ? 0.6 : 1));
+            $perPage = (int) floor(($report->landscape ? 24 : 38) * ($hasWrap ? 0.6 : 1));
             $firstPage = max(6, $perPage - ($report->summary !== [] ? 12 : 6) - (count($tables) * 8));
 
             $tables[] = [
                 'title' => $table->title,
-                'widths' => array_map(fn (float $w) => round($w / $sum * 97, 2), $weights),
+                'widths' => array_map(fn (float $w) => round($w / $sum * 96, 2), $weights),
                 'chunks' => $rows === [] ? [[]] : array_merge(
                     [array_slice($rows, 0, $firstPage, true)],
                     array_chunk(array_slice($rows, $firstPage, null, true), $perPage, true),
@@ -150,16 +157,16 @@ final class PdfWriter
             ];
         }
 
-        $head = ReportExport::letterhead();
-        $now = Formatter::now();
-
         return [
             'report' => $report,
-            'head' => $head,
+            'title' => mb_strtoupper($report->title),
+            'head' => ReportExport::letterhead(),
+            'contact' => ReportExport::contactLine(),
+            'logo' => ReportExport::logoDataUri(),
+            'sign' => $report->signature(),
             'tables' => $tables,
             'summary' => array_map(fn (array $s) => ['label' => $s['label'], 'value' => Formatter::display($s['value'], $s['type'])], $report->summary),
-            'printedAt' => $now->format('d/m/Y H:i').' WIB',
-            'signDate' => ($head['city'] !== '' ? $head['city'].', ' : '').Formatter::longDate($now->toDateString()),
+            'printedAt' => Formatter::now()->format('d/m/Y H:i').' WIB',
             'landscape' => $report->landscape,
             'compact' => max(array_map(fn (array $t) => count($t['columns']), $tables) ?: [0]) > 12,
         ];

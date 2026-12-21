@@ -2,8 +2,12 @@
 
 use App\Enums\DisbursementMethod;
 use App\Enums\Role;
+use App\Http\Support\Export\Column;
 use App\Http\Support\Export\ColumnType;
 use App\Http\Support\Export\Formatter;
+use App\Http\Support\Export\PdfWriter;
+use App\Http\Support\Export\Report;
+use App\Http\Support\Export\XlsxWriter;
 use App\Services\LoanService;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -62,6 +66,23 @@ function saveExportSample(string $file, TestResponse $response): void
     }
 }
 
+/**
+ * Baris Excel tanpa sel kosong (sel gabungan dan kolom pengisi), agar ringkasan dan tanda tangan mudah dibandingkan.
+ *
+ * @param  list<list<mixed>>  $rows
+ * @return list<list<mixed>>
+ */
+function filledRows(array $rows): array
+{
+    return array_map(fn (array $row) => array_values(array_filter($row, fn ($v) => $v !== '' && $v !== null)), $rows);
+}
+
+/** @param  list<list<mixed>>  $rows */
+function sheetHasText(array $rows, string $needle): bool
+{
+    return collect($rows)->flatten()->contains(fn ($cell) => is_string($cell) && str_contains($cell, $needle));
+}
+
 function pdfBody(TestResponse $response): string
 {
     $body = (string) $response->getContent();
@@ -72,43 +93,155 @@ function pdfBody(TestResponse $response): string
     return $body;
 }
 
-it('mengunduh laporan stok sebagai Excel dengan kop, ringkasan, header, total, dan format angka', function () {
+it('mengunduh laporan stok sebagai Excel bergaya PUSKOPAD: kop 3 baris, ringkasan, tabel bernomor, total, dan tanda tangan', function () {
     $response = $this->get('/api/v1/reports/stock?format=xlsx')
         ->assertOk()
         ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         ->assertDownload('Laporan Stok dan Nilai Persediaan 2026-12-10.xlsx');
 
     $sheets = xlsxSheets($response);
-    expect(array_keys($sheets))->toBe(['Ringkasan', 'Stok']);
+    expect(array_keys($sheets))->toBe(['Stok']);
 
-    $summary = $sheets['Ringkasan'];
-    expect($summary[0][0])->toBe('Koperasi Soepraoen')
-        ->and($summary[1][0])->toContain('Jl. Contoh No. 1')
-        ->and($summary[2][0])->toBe('Laporan Stok dan Nilai Persediaan')
-        ->and($summary[3][0])->toBe('Periode: Posisi 10 Desember 2026 pukul 14:30 WIB')
-        ->and($summary[4][0])->toBe('Dicetak 10/12/2026 14:30 WIB oleh Admin Koperasi')
-        ->and(array_slice($summary, 6, 3))->toBe([
+    $rows = $sheets['Stok'];
+    $filled = filledRows($rows);
+    expect($rows[0][0])->toBe('Koperasi Soepraoen')
+        ->and($rows[1][0])->toBe('LAPORAN STOK DAN NILAI PERSEDIAAN')
+        ->and($rows[2][0])->toBe('Periode: Posisi 10 Desember 2026 pukul 14:30 WIB  |  Tanggal Unduh: 10/12/2026 14:30 WIB oleh Admin Koperasi')
+        // Pembaca melewati baris kosong: baris ke-4 dst. langsung ringkasan.
+        ->and(array_slice($filled, 3, 3))->toBe([
             ['Jumlah produk', 2],
             ['Total stok fisik', 25],
             ['Nilai persediaan', 18 * 10000 + 7 * 62000],
         ]);
 
-    $rows = $sheets['Stok'];
-    $header = array_search('SKU', array_column($rows, 0), true);
-    expect($rows[$header])->toBe(['SKU', 'Nama produk', 'Kategori', 'Satuan', 'Stok fisik', 'Stok tersedia', 'Stok min.', 'Harga beli', 'Nilai persediaan', 'Menipis']);
+    $header = array_search('No', array_column($rows, 0), true);
+    expect($rows[$header])->toBe(['No', 'SKU', 'Nama produk', 'Kategori', 'Satuan', 'Stok fisik', 'Stok tersedia', 'Stok min.', 'Harga beli', 'Nilai persediaan', 'Menipis']);
 
     $data = array_slice($rows, $header + 1, 2);
     // Urut nama: "=HYPERLINK..." lebih dulu. Teks yang diawali "=" tetap teks, bukan rumus.
-    expect($data[0][0])->toBe('GULA-1')
-        ->and($data[0][1])->toBe('=HYPERLINK("x")')
-        ->and($data[0][4])->toBe(18)
-        ->and($data[0][8])->toBe(180000)
-        ->and($data[1][9])->toBe('Tidak');
+    expect($data[0][0])->toBe(1)
+        ->and($data[1][0])->toBe(2)
+        ->and($data[0][1])->toBe('GULA-1')
+        ->and($data[0][2])->toBe('=HYPERLINK("x")')
+        ->and($data[0][5])->toBe(18)
+        ->and($data[0][9])->toBe(180000)
+        ->and($data[1][10])->toBe('Tidak');
 
     // Baris total memakai SUBTOTAL agar ikut menyesuaikan saat kolom difilter di Excel.
     $total = $rows[$header + 3];
-    expect($total[0])->toBe('TOTAL')
-        ->and((string) $total[8])->toContain('SUBTOTAL(9,I');
+    expect($total[0])->toBe('TOTAL KESELURUHAN')
+        ->and((string) $total[5])->toContain('SUBTOTAL(9,F')
+        ->and((string) $total[9])->toContain('SUBTOTAL(9,J');
+
+    // Tanda tangan Kalak Toko di bawah tabel; nama kosong = isian titik-titik.
+    expect(array_slice($filled, -3))->toBe([
+        ['Malang, 10 Desember 2026'],
+        ['Kalak Toko,'],
+        ['( .................................... )'],
+    ]);
+});
+
+it('menggabungkan kop selebar tabel dan memakai pengurus sebagai penanda tangan laporan di luar toko', function () {
+    $response = $this->get('/api/v1/reports/stock?format=xlsx')->assertOk();
+    $file = $response->baseResponse->getFile()->getPathname();
+    $zip = new ZipArchive;
+    $zip->open($file);
+    $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+    $zip->close();
+
+    // No + 10 kolom = A sampai K.
+    expect($sheet)->toContain('<mergeCell ref="A1:K1"/>')
+        ->toContain('<mergeCell ref="A2:K2"/>')
+        ->toContain('<mergeCell ref="A3:K3"/>')
+        ->toContain('orientation="portrait"');
+
+    $rows = xlsxSheets($this->get('/api/v1/audit-logs?format=xlsx')->assertOk())['Log audit'];
+    expect(sheetHasText($rows, 'Pengurus Koperasi,'))->toBeTrue()
+        ->and(sheetHasText($rows, 'Kalak Toko'))->toBeFalse();
+});
+
+it('menulis blok Mengetahui dan penanda tangan pengganti di Excel', function () {
+    $report = Report::make('Laporan Uji', 'uji.csv')
+        ->signer('Bendahara', 'Budi Santoso')
+        ->approver()
+        ->table('Data', [Column::text('nama', 'Nama', fn (array $r) => $r['nama'])], [['nama' => 'A']]);
+
+    $path = (new XlsxWriter)->write($report);
+    $reader = new Reader;
+    $reader->open($path);
+    $rows = [];
+    foreach ($reader->getSheetIterator() as $sheet) {
+        foreach ($sheet->getRowIterator() as $row) {
+            $rows[] = $row->toArray();
+        }
+    }
+    $reader->close();
+    @unlink($path);
+
+    expect(array_slice(filledRows($rows), -3))->toBe([
+        ['Mengetahui,', 'Malang, 10 Desember 2026'],
+        ['Pengurus Koperasi', 'Bendahara,'],
+        ['( .................................... )', 'Budi Santoso'],
+    ]);
+});
+
+it('membuat PDF bergaya PUSKOPAD: kop dengan kontak, judul huruf besar, tanggal cetak, total, dan tanda tangan', function () {
+    config(['koperasi.store.email' => 'toko@contoh.id']);
+    $report = fn () => Report::make('Laporan Uji', 'uji.csv')
+        ->summary('Total nilai', 1500)
+        ->table('Data', [
+            Column::text('nama', 'Nama', fn (array $r) => $r['nama']),
+            Column::money('nilai', 'Nilai', fn (array $r) => $r['nilai'])->withTotal(),
+        ], [['nama' => 'A', 'nilai' => 1000], ['nama' => 'B', 'nilai' => 500]]);
+
+    $plain = $report();
+    $plain->printedBy = 'Admin Koperasi';
+    $html = (new PdfWriter)->html($plain);
+    expect($html)->toContain('Koperasi Soepraoen')
+        ->toContain('Jl. Contoh No. 1 | Telp. 0341-000000 | Email: toko@contoh.id')
+        ->toContain('LAPORAN UJI')
+        ->toContain('Tanggal Cetak: 10/12/2026 14:30 WIB')
+        ->toContain('Dicetak oleh: Admin Koperasi')
+        ->toContain('TOTAL KESELURUHAN')
+        ->toContain('Rp 1.500')
+        ->toContain('Malang, 10 Desember 2026')
+        ->toContain('Kalak Toko,')
+        ->not->toContain('Mengetahui,')
+        ->not->toContain('Dibuat oleh')
+        ->not->toContain('<img');
+
+    $html = (new PdfWriter)->html($report()->signer('Bendahara', 'Budi Santoso')->approver());
+    expect($html)->toContain('Mengetahui,')
+        ->toContain('Pengurus Koperasi')
+        ->toContain('Bendahara,')
+        ->toContain('Budi Santoso')
+        ->not->toContain('Kalak Toko');
+});
+
+it('memasang logo kop PDF hanya bila berkas PNG/JPEG ada', function () {
+    $dir = storage_path('app/testing-logo');
+    @mkdir($dir, 0777, true);
+    $image = imagecreatetruecolor(4, 4);
+    imagepng($image, $dir.'/logo.png');
+    file_put_contents($dir.'/bukan-gambar.png', 'teks');
+
+    try {
+        $report = Report::make('Laporan Uji', 'uji.csv')->table('Data', [Column::text('nama', 'Nama', fn (array $r) => $r['nama'])], [['nama' => 'A']]);
+
+        config(['koperasi.export.logo_path' => 'testing-logo/logo.png']);
+        expect((new PdfWriter)->html($report))->toContain('<img src="data:image/png;base64,')
+            ->and(substr((new PdfWriter)->render($report), 0, 5))->toBe('%PDF-');
+
+        config(['koperasi.export.logo_path' => 'testing-logo/bukan-gambar.png']);
+        expect((new PdfWriter)->html($report))->not->toContain('<img');
+
+        config(['koperasi.export.logo_path' => 'testing-logo/tidak-ada.png']);
+        expect((new PdfWriter)->html($report))->not->toContain('<img');
+    } finally {
+        @unlink($dir.'/logo.png');
+        @unlink($dir.'/bukan-gambar.png');
+        @rmdir($dir);
+    }
 });
 
 it('menulis rumus total, format Rupiah, header beku, filter kolom, dan pengaturan cetak di berkas Excel', function () {
@@ -135,19 +268,22 @@ it('menulis rumus total, format Rupiah, header beku, filter kolom, dan pengatura
         ->and($workbook)->toContain('_xlnm.Print_Titles');
 });
 
-it('membuat laporan penjualan Excel dengan sheet ringkasan, per hari, per metode, dan per kasir', function () {
+it('membuat laporan penjualan Excel dengan ringkasan di sheet pertama, lalu per hari, per metode, dan per kasir', function () {
     $sheets = xlsxSheets($this->get('/api/v1/reports/sales?format=xlsx&range=7d')->assertOk()
         ->assertDownload('Laporan Penjualan 2026-12-04 sd 2026-12-10.xlsx'));
 
-    expect(array_keys($sheets))->toBe(['Ringkasan', 'Per hari', 'Per metode bayar', 'Per kasir']);
-    $summary = array_column(array_slice($sheets['Ringkasan'], 6), 1, 0);
+    expect(array_keys($sheets))->toBe(['Per hari', 'Per metode bayar', 'Per kasir']);
+    $summary = array_column(array_filter(filledRows($sheets['Per hari']), fn (array $r) => count($r) === 2), 1, 0);
     expect($summary['Jumlah transaksi'])->toBe(2)
         ->and($summary['Penjualan bersih'])->toBe(102000)
-        ->and($summary['Laba kotor'])->toBe(102000 - 20000 - 62000);
+        ->and($summary['Laba kotor'])->toBe(102000 - 20000 - 62000)
+        ->and($sheets['Per metode bayar'][1][0])->toBe('LAPORAN PENJUALAN — PER METODE BAYAR')
+        // Ringkasan hanya di sheet pertama; tanda tangan di setiap sheet.
+        ->and(sheetHasText($sheets['Per metode bayar'], 'Jumlah transaksi'))->toBeFalse()
+        ->and(sheetHasText($sheets['Per metode bayar'], 'Kalak Toko,'))->toBeTrue();
 
-    $methods = $sheets['Per metode bayar'];
-    $tunai = array_values(array_filter($methods, fn (array $r) => ($r[0] ?? null) === 'Tunai'));
-    expect($tunai[0])->toBe(['Tunai', 2, 102000]);
+    $tunai = array_values(array_filter($sheets['Per metode bayar'], fn (array $r) => ($r[1] ?? null) === 'Tunai'));
+    expect($tunai[0])->toBe([1, 'Tunai', 2, 102000]);
 });
 
 it('mengunduh PDF A4 untuk setiap laporan', function (string $url, string $filename) {
@@ -171,11 +307,11 @@ it('mengunduh PDF A4 untuk setiap laporan', function (string $url, string $filen
 it('mengunduh Excel untuk daftar lain dengan filter yang sama seperti JSON', function () {
     $sheets = xlsxSheets($this->get('/api/v1/shifts?format=xlsx&status=open')->assertOk());
     $rows = $sheets['Shift'];
-    expect(collect($rows)->flatten()->contains('Filter: Status: Dibuka'))->toBeTrue()
+    expect(sheetHasText($rows, 'Status: Dibuka  |  Tanggal Unduh: '))->toBeTrue()
         ->and(collect($rows)->flatten()->contains('Kasir Satu'))->toBeTrue();
 
     $sheets = xlsxSheets($this->get("/api/v1/members/{$this->member->id}/wallet/transactions?format=xlsx")->assertOk());
-    expect(array_keys($sheets))->toBe(['Ringkasan', 'Mutasi saldo'])
+    expect(array_keys($sheets))->toBe(['Mutasi saldo'])
         ->and(collect($sheets['Mutasi saldo'])->flatten()->contains('Saldo uji'))->toBeTrue();
 
     xlsxSheets($this->get("/api/v1/products/{$this->gula->id}/stock-movements?format=xlsx")->assertOk());
@@ -221,10 +357,11 @@ it('mengunduh laporan simpanan, mutasi simpanan, pinjaman, dan ringkasan simpan 
     $newcomer = memberWithSavings(0);
     $sheets = xlsxSheets($this->get('/api/v1/savings?format=xlsx')->assertOk()->assertDownload('Laporan Simpanan Anggota 2026-12-10.xlsx'));
     $savingsRows = collect($sheets['Simpanan anggota']);
-    expect($savingsRows->firstWhere(0, $saver->member_number)[6])->toBe(1000000)
-        ->and($savingsRows->firstWhere(0, $saver->member_number)[8])->toBe(5000000)
+    expect($savingsRows->firstWhere(1, $saver->member_number)[7])->toBe(1000000)
+        ->and($savingsRows->firstWhere(1, $saver->member_number)[9])->toBe(5000000)
         // Anggota tanpa simpanan tetap mendapat plafon dasar (AR-18).
-        ->and($savingsRows->firstWhere(0, $newcomer->member_number)[8])->toBe(500000)
+        ->and($savingsRows->firstWhere(1, $newcomer->member_number)[9])->toBe(500000)
+        ->and(sheetHasText($sheets['Simpanan anggota'], 'Pengurus Koperasi,'))->toBeTrue()
         ->and(collect($sheets)->flatten()->contains('Plafon pinjaman = 5 × total simpanan (dibulatkan ke bawah ke Rp 100.000), paling sedikit Rp 500.000 untuk setiap anggota termasuk yang simpanannya 0, paling banyak Rp 25.000.000; menurut aturan pinjaman saat laporan dibuat.'))->toBeTrue();
     $plafonColumn = array_search('plafon', ($csv = csvRows($this->get('/api/v1/savings?format=csv')->assertOk()))[0], true);
     expect(collect($csv)->firstWhere(0, $newcomer->member_number)[$plafonColumn])->toBe('500000');
@@ -233,13 +370,13 @@ it('mengunduh laporan simpanan, mutasi simpanan, pinjaman, dan ringkasan simpan 
     expect(collect($sheets['Mutasi simpanan'])->flatten()->contains('Simpanan uji'))->toBeTrue();
 
     $sheets = xlsxSheets($this->get('/api/v1/loans?format=xlsx&status=active')->assertOk()->assertDownload('Laporan Pinjaman Anggota 2026-12-10.xlsx'));
-    $row = collect($sheets['Pinjaman'])->firstWhere(0, $loan->number);
-    expect($row[3])->toBe('Berjalan')->and($row[5])->toBe(1200000)->and($row[6])->toBe(12)->and($row[8])->toBe(112000)
-        ->and(collect($sheets['Pinjaman'])->flatten()->contains('Filter: Status: Berjalan'))->toBeTrue();
+    $row = collect($sheets['Pinjaman'])->firstWhere(1, $loan->number);
+    expect($row[4])->toBe('Berjalan')->and($row[6])->toBe(1200000)->and($row[7])->toBe(12)->and($row[9])->toBe(112000)
+        ->and(sheetHasText($sheets['Pinjaman'], 'Status: Berjalan'))->toBeTrue();
 
     $sheets = xlsxSheets($this->get('/api/v1/savings-loans/summary?format=xlsx')->assertOk());
     $summary = collect($sheets['Ringkasan simpan pinjam']);
-    expect($summary->firstWhere(0, 'Pinjaman berjalan (sisa pokok)'))->toBe(['Pinjaman berjalan (sisa pokok)', 1, 1200000]);
+    expect(array_slice($summary->firstWhere(1, 'Pinjaman berjalan (sisa pokok)'), 1))->toBe(['Pinjaman berjalan (sisa pokok)', 1, 1200000]);
 
     foreach (['/api/v1/savings?format=pdf', '/api/v1/loans?format=pdf', '/api/v1/savings-loans/summary?format=pdf', "/api/v1/members/{$saver->id}/savings/transactions?format=pdf"] as $url) {
         expect(substr(pdfBody($this->get($url)->assertOk()), 0, 5))->toBe('%PDF-');
@@ -273,9 +410,8 @@ it('menghitung sisa pokok hanya untuk pinjaman berjalan dan menulis filter tangg
         ->and($byNumber[$activeLoan->number][$monthly])->toBe((string) $activeLoan->fresh()?->installments()->first()?->total());
 
     $sheets = xlsxSheets($this->get('/api/v1/loans?format=xlsx&decided_from=2026-12-01')->assertOk());
-    $cells = collect($sheets['Pinjaman'])->flatten();
-    expect($cells->contains('Filter: Diputuskan sejak: 1 Desember 2026'))->toBeTrue()
-        ->and($cells->contains(fn ($cell) => is_string($cell) && str_starts_with($cell, 'Periode:')))->toBeFalse();
+    expect(sheetHasText($sheets['Pinjaman'], 'Diputuskan sejak: 1 Desember 2026'))->toBeTrue()
+        ->and(sheetHasText($sheets['Pinjaman'], 'Periode:'))->toBeFalse();
 });
 
 it('membatasi unduhan Excel/PDF per pengguna tanpa membatasi JSON dan CSV', function () {
