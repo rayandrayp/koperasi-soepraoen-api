@@ -329,11 +329,11 @@ Keputusan tambahan saat implementasi:
   - biaya admin dihitung dengan cara yang sama dan dipotong saat pencairan (`net_disbursed`).
 - **Pinjaman menyalin `interest_rate_bp` dan `admin_fee` saat diajukan.** Perubahan aturan tidak mengubah pengajuan atau pinjaman yang sudah ada.
 - **Pokok per angsuran** dibulatkan ke atas ke `LOAN_PRINCIPAL_ROUNDING` (Rp 100); selisihnya masuk angsuran terakhir (sama dengan frontend). Kombinasi nominal–tenor yang membuat angsuran terakhir ≤ 0 ditolak.
-- **Plafon** = min(`LOAN_PLAFON_MAX`, total simpanan × `LOAN_PLAFON_MULTIPLIER`), dibulatkan ke bawah ke `LOAN_PLAFON_ROUNDING`.
+- **Plafon** = min(`LOAN_PLAFON_MAX`, total simpanan × `LOAN_PLAFON_MULTIPLIER`), dibulatkan ke bawah ke `LOAN_PLAFON_ROUNDING`. *Diubah oleh AR-18 (kontrak 0.16.0): ditambah plafon dasar.*
 - **Kelayakan mengajukan:**
   - anggota aktif;
   - tidak ada pengajuan yang menunggu maupun pinjaman berjalan (dijaga juga di database lewat kolom tersimpan `open_member_id` yang unik);
-  - plafon ≥ minimum pinjaman.
+  - ~~plafon ≥ minimum pinjaman~~ (dihapus oleh AR-18).
 - **Plafon diperiksa saat pengajuan, bukan saat persetujuan.** Admin yang memutuskan. Anggota yang sudah nonaktif ditolak saat pencairan (`MEMBER_INACTIVE`).
 - **Status pinjaman** memakai bahasa Inggris seperti enum lain (`submitted`, `active`, `paid_off`, `rejected`). Frontend memetakan ke label `diajukan`/`aktif`/`lunas`/`ditolak`.
 - **Nomor pinjaman** `PJM-YYMM-NNN` (bulan WIB, urutan bulanan). Pinjaman hasil migrasi bernomor `PJM-L<id impor>-<baris>`, dan nomor dari sistem lama disimpan di `legacy_number`.
@@ -457,6 +457,16 @@ Keputusan tambahan saat implementasi:
 - **Ekspor baru simpan pinjam:** `format` di `GET /savings`, `GET /loans`, `GET /members/{member}/savings/transactions`, dan `GET /savings-loans/summary`. Ini memperluas keputusan AR-05: unduhan per kasir dan per metode bayar kini ada di Excel/PDF laporan penjualan.
 - **Daftar potongan dan realisasi tindak lanjut** punya rute baru tanpa `.csv` (`/deduction-list`, `/follow-up`) dengan `format` wajib `csv|xlsx|pdf`. Rute `.csv` lama tetap. Berkas baris bermasalah impor dan potong gaji tetap hanya CSV, karena dipakai untuk diperbaiki lalu diunggah ulang.
 - **`/me/orders`** tetap menerima `format` di kontrak, karena memakai request yang sama dengan `/orders`, tetapi endpoint anggota tidak mengunduh berkas. Ini sama seperti sebelumnya untuk CSV.
+
+## Kontrak 0.16.0 — pinjaman tanpa syarat simpanan, AR-18 (keputusan pengurus 2026-12-21, rencana disetujui pemilik proyek)
+- **Simpanan bukan lagi syarat mengajukan.** Semua anggota aktif boleh mengajukan, termasuk yang simpanannya Rp 0. Pengurus menilai kelayakan saat meninjau. `LoanService::eligibility()` tidak lagi menolak karena simpanan; syarat lain tetap (anggota aktif, satu pinjaman per anggota, nominal minimum, tenor tersedia, nominal dapat dibagi ke tenor).
+- **Batas nominal: plafon dasar (opsi B dari tiga usulan).** Plafon = min(`LOAN_PLAFON_MAX`, max(`LOAN_PLAFON_BASE`, total simpanan × `LOAN_PLAFON_MULTIPLIER` dibulatkan ke bawah ke `LOAN_PLAFON_ROUNDING`)).
+  - Dipilih karena mencakup opsi A (isi `LOAN_PLAFON_BASE` = `LOAN_PLAFON_MAX`) lewat konfigurasi saja, simpanan besar tetap menaikkan plafon, dan arti field `plafon` tetap "batas nominal anggota ini".
+  - Opsi C (tanpa plafon per anggota) tidak dipilih: hasilnya sama dengan A, dan `plafon` kehilangan arti per anggota.
+- **Nilai bawaan `LOAN_PLAFON_BASE` = Rp 500.000**, sama dengan pinjaman minimum. Ini pilihan paling hati-hati; pengurus menaikkannya lewat `.env` sesuai kebijakan.
+- **Plafon dasar di bawah pinjaman minimum dianggap sama dengan minimum**, agar setiap anggota aktif selalu dapat mengajukan setidaknya nominal minimum. `GET /loan-rules` mengirim nilai setelah penyesuaian ini.
+- **Plafon dasar tidak dibulatkan** ke `LOAN_PLAFON_ROUNDING`; nilainya dipakai apa adanya dari konfigurasi.
+- **Satu rumus untuk semua tempat** (`LoanCalculator::plafon()`): batas nominal pengajuan, `SavingsAccountResource.plafon`, dan kolom plafon di ekspor `GET /savings`. Catatan di ekspor menuliskan rumus dengan angka aturan saat laporan dibuat.
 
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.

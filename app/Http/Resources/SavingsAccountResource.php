@@ -48,7 +48,8 @@ class SavingsAccountResource extends JsonResource
             ],
             'total' => $this->total(),
             /**
-             * Plafon pinjaman dari total simpanan.
+             * Batas nominal pinjaman anggota ini: min(`plafon_max`, max(`plafon_base`, total simpanan × `plafon_multiplier`
+             * dibulatkan ke bawah ke `plafon_rounding`)). Anggota dengan simpanan 0 tetap mendapat `plafon_base` (AR-18).
              *
              * @var int
              */

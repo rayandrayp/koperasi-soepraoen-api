@@ -79,8 +79,9 @@ class MemberSavingsLoanController extends Controller
      * Ajukan pinjaman
      *
      * Wajib header `Idempotency-Key`; pengulangan mengembalikan pengajuan yang sama (200).
-     * Error: `LOAN_NOT_ELIGIBLE` (422; anggota nonaktif, masih ada pengajuan/pinjaman berjalan, atau simpanan belum
-     * mencukupi), `VALIDATION_FAILED` (nominal di luar minimum–plafon, tenor tidak tersedia), `IDEMPOTENCY_KEY_REUSED`.
+     * Simpanan bukan syarat mengajukan (AR-18); plafon anggota baru = `plafon_base` di `GET /loan-rules`.
+     * Error: `LOAN_NOT_ELIGIBLE` (422; anggota nonaktif atau masih ada pengajuan/pinjaman berjalan),
+     * `VALIDATION_FAILED` (nominal di luar minimum–plafon, tenor tidak tersedia), `IDEMPOTENCY_KEY_REUSED`.
      */
     #[IdempotencyKeyHeader]
     #[Response(201, 'Pengajuan pinjaman baru dicatat.', type: 'array{data: LoanResource}')]

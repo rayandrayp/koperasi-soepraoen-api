@@ -38,10 +38,22 @@ Angka di bawah adalah nilai awal dari prototype yang disetujui pengurus. Semuany
 | Biaya admin | 1% dari pokok, dipotong saat pencairan | `LOAN_ADMIN_FEE_BP` |
 | Pilihan tenor | 6, 12, 18, 24, 36 bulan | `LOAN_TENORS` |
 | Pinjaman minimum | Rp 500.000 | `LOAN_MIN_AMOUNT` |
-| Plafon | 5 × total simpanan, maksimal Rp 25.000.000, dibulatkan ke bawah ke Rp 100.000 | `LOAN_PLAFON_MULTIPLIER`, `LOAN_PLAFON_MAX`, `LOAN_PLAFON_ROUNDING` |
+| Plafon dasar (setiap anggota aktif, berapa pun simpanannya) | Rp 500.000; tidak pernah kurang dari pinjaman minimum | `LOAN_PLAFON_BASE` |
+| Plafon | Yang lebih besar antara plafon dasar dan 5 × total simpanan (dibulatkan ke bawah ke Rp 100.000), maksimal Rp 25.000.000 | `LOAN_PLAFON_MULTIPLIER`, `LOAN_PLAFON_MAX`, `LOAN_PLAFON_ROUNDING` |
 | Pembulatan pokok angsuran | ke atas ke Rp 100; selisih di angsuran terakhir | `LOAN_PRINCIPAL_ROUNDING` |
 | Bunga yang ditagih saat pelunasan dipercepat | 1 bulan berikutnya | `LOAN_EARLY_PAYOFF_INTEREST_MONTHS` |
 | Periode potong gaji pertama | bulan berjalan saat posting pertama | `SAVINGS_LOAN_POSTING_START` |
+
+**Simpanan bukan syarat mengajukan pinjaman** (keputusan pengurus 2026-12-21). Semua anggota aktif boleh mengajukan, termasuk anggota baru yang simpanannya baru Rp 50.000 atau Rp 0. Pengurus menilai layak atau tidaknya saat meninjau pengajuan. Simpanan hanya menentukan besar plafon:
+
+| Total simpanan | 5 × simpanan | Plafon |
+|---|---|---|
+| Rp 0 | Rp 0 | Rp 500.000 (plafon dasar) |
+| Rp 50.000 | Rp 200.000 (dibulatkan dari 250.000) | Rp 500.000 (plafon dasar) |
+| Rp 1.000.000 | Rp 5.000.000 | Rp 5.000.000 |
+| Rp 10.000.000 | Rp 50.000.000 | Rp 25.000.000 (maksimal) |
+
+Bila pengurus ingin semua anggota boleh meminjam sampai batas maksimal berapa pun simpanannya, cukup isi `LOAN_PLAFON_BASE` sama dengan `LOAN_PLAFON_MAX`.
 
 ### Contoh perhitungan
 
@@ -91,12 +103,14 @@ Di API statusnya `submitted`, `active`, `paid_off`, `rejected`.
 
 ### 5.2 Pengajuan (anggota)
 
-1. Anggota membuka **Simpan Pinjam → Ajukan**. Aplikasi menampilkan plafon dan kelayakan.
+1. Anggota membuka **Simpan Pinjam → Ajukan**. Aplikasi menampilkan plafon dan kelayakan. Anggota baru tanpa simpanan tetap boleh mengajukan, sampai sebesar plafon dasar.
 2. Anggota mengisi nominal, memilih tenor, dan menulis keperluan. Simulasi angsuran tampil sebelum dikirim.
 3. Sistem memeriksa:
    - anggota aktif;
    - tidak ada pengajuan yang masih menunggu dan tidak ada pinjaman yang masih berjalan (**satu pinjaman per anggota**);
-   - nominal antara pinjaman minimum dan plafon; tenor termasuk pilihan yang tersedia.
+   - nominal antara pinjaman minimum dan plafon; tenor termasuk pilihan yang tersedia; nominal dapat dibagi ke tenor.
+
+   Besar simpanan tidak diperiksa selain untuk menghitung plafon.
 4. Pengajuan tersimpan dengan status **diajukan**, beserta nomor `PJM-YYMM-NNN`. Bunga dan biaya admin saat itu ikut disimpan.
 
 ### 5.3 Persetujuan dan pencairan (admin)
@@ -221,8 +235,9 @@ Total kontrol = total sisa pokok. Sistem menyusun ulang jadwal angsuran dengan r
 | 6 | Plafon diperiksa saat pengajuan saja (admin tetap memutuskan) | Ya |
 | 7 | Anggota nonaktif yang masih punya pinjaman tetap dipotong angsurannya | Ya, tanpa simpanan wajib |
 | 8 | Anggota memasukkan PIN saat mengajukan pinjaman (prototype memintanya) | Tanpa PIN; pengajuan belum menggerakkan uang dan admin yang menyetujui |
+| 9 | Besar plafon dasar untuk anggota baru (simpanan bukan syarat, diputuskan 2026-12-21) | Rp 500.000, sama dengan pinjaman minimum; dapat diubah lewat `LOAN_PLAFON_BASE` |
 
-Perubahan angka (no. 1) cukup lewat konfigurasi. Perubahan aturan lain (no. 2–8) memerlukan pengerjaan tambahan dan dibahas per butir.
+Perubahan angka (no. 1 dan 9) cukup lewat konfigurasi. Perubahan aturan lain (no. 2–8) memerlukan pengerjaan tambahan dan dibahas per butir.
 
 ---
 

@@ -150,7 +150,13 @@ class SavingsController extends Controller
                     Column::money('total', 'Total simpanan', fn (Member $m) => $m->savingsAccount->total())->withTotal(),
                     Column::money('plafon', 'Plafon pinjaman', fn (Member $m) => $calculator->plafon($m->savingsAccount->total())),
                 ], $query)
-                ->note('Plafon pinjaman dihitung dari total simpanan menurut aturan pinjaman yang berlaku saat laporan dibuat.')
+                ->note(sprintf(
+                    'Plafon pinjaman = %d × total simpanan (dibulatkan ke bawah ke %s), paling sedikit %s untuk setiap anggota termasuk yang simpanannya 0, paling banyak %s; menurut aturan pinjaman saat laporan dibuat.',
+                    (int) config('koperasi.savings_loan.plafon_multiplier'),
+                    Formatter::money(max(1, (int) config('koperasi.savings_loan.plafon_rounding'))),
+                    Formatter::money($calculator->plafonBase()),
+                    Formatter::money((int) config('koperasi.savings_loan.plafon_max')),
+                ))
                 ->download($request, $format);
         }
 

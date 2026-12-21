@@ -102,14 +102,65 @@ it('anggota mengajukan pinjaman secara idempoten dalam batas plafon', function (
     expect(Loan::query()->count())->toBe(1);
 });
 
-it('menolak pengajuan dari anggota nonaktif atau bersimpanan kurang', function () {
-    $poor = memberWithSavings(50000);
-    $this->actingAs($poor->user);
-    applyLoan(500000, 6)->assertUnprocessable()->assertJsonPath('message', 'Total simpanan belum mencukupi untuk mengajukan pinjaman.');
+it('anggota baru tanpa simpanan atau bersimpanan Rp 50.000 boleh mengajukan sampai plafon dasar (AR-18)', function (int $savings) {
+    $newcomer = memberWithSavings($savings);
+    $this->actingAs($newcomer->user);
 
-    $this->member->update(['status' => MemberStatus::Inactive]);
+    $this->getJson('/api/v1/loan-rules')->assertJsonPath('data.loan.plafon_base', 500000);
+    $this->getJson('/api/v1/me/savings')
+        ->assertOk()
+        ->assertJsonPath('data.total', $savings)
+        ->assertJsonPath('data.plafon', 500000)
+        ->assertJsonPath('data.loan_eligibility', ['eligible' => true, 'code' => null, 'reason' => null]);
+
+    applyLoan(600000, 6)->assertUnprocessable()
+        ->assertJsonValidationErrors(['amount'])
+        ->assertJsonPath('errors.amount.0', 'Nominal harus antara Rp 500.000 dan plafon Rp 500.000.');
+    applyLoan(400000, 6)->assertUnprocessable()->assertJsonValidationErrors(['amount']);
+    applyLoan(500000, 7)->assertUnprocessable()->assertJsonValidationErrors(['tenor']);
+    applyLoan(500000, 6)->assertCreated()->assertJsonPath('data.status', 'submitted')->assertJsonPath('data.amount', 500000);
+
+    // Syarat satu pinjaman per anggota tetap berlaku.
+    applyLoan(500000, 6)->assertUnprocessable()->assertJsonPath('code', 'LOAN_NOT_ELIGIBLE')
+        ->assertJsonPath('message', 'Masih ada pengajuan yang menunggu persetujuan pengurus.');
+})->with(['simpanan Rp 0' => 0, 'simpanan Rp 50.000' => 50000]);
+
+it('menghitung plafon dari plafon dasar atau simpanan, mana yang lebih besar, dan tetap dibatasi plafon maksimum', function () {
+    config(['koperasi.savings_loan.plafon_base' => 3000000]);
+    $newcomer = memberWithSavings(0);
+    $rich = memberWithSavings(10000000);
+
+    $this->actingAs($newcomer->user);
+    $this->getJson('/api/v1/loan-rules')->assertJsonPath('data.loan.plafon_base', 3000000);
+    $this->getJson('/api/v1/me/savings')->assertJsonPath('data.plafon', 3000000);
+    applyLoan(3100000, 12)->assertUnprocessable()->assertJsonValidationErrors(['amount']);
+    applyLoan(3000000, 12)->assertCreated();
+
     $this->actingAs($this->member->user);
+    // 5 × Rp 1.000.000 lebih besar dari plafon dasar.
+    $this->getJson('/api/v1/me/savings')->assertJsonPath('data.plafon', 5000000);
+
+    $this->actingAs($rich->user);
+    // 5 × Rp 10.000.000 dibatasi plafon maksimum.
+    $this->getJson('/api/v1/me/savings')->assertJsonPath('data.plafon', 25000000);
+
+    // Plafon dasar di bawah pinjaman minimum dianggap sama dengan minimum.
+    config(['koperasi.savings_loan.plafon_base' => 100000]);
+    $this->getJson('/api/v1/loan-rules')->assertJsonPath('data.loan.plafon_base', 500000);
+    $this->actingAs(memberWithSavings(0)->user);
+    $this->getJson('/api/v1/me/savings')->assertJsonPath('data.plafon', 500000)->assertJsonPath('data.loan_eligibility.eligible', true);
+});
+
+it('menolak pengajuan dari anggota nonaktif dan nominal yang tidak dapat dibagi ke tenor', function () {
+    $newcomer = memberWithSavings(0, ['status' => MemberStatus::Inactive]);
+    $this->actingAs($newcomer->user);
+    $this->getJson('/api/v1/me/savings')->assertJsonPath('data.loan_eligibility.eligible', false);
     applyLoan(500000, 6)->assertUnprocessable()->assertJsonPath('message', 'Hanya anggota aktif yang dapat mengajukan pinjaman.');
+
+    // Pokok dibulatkan ke Rp 100.000: 6 × 100.000 menghabiskan Rp 500.000 sebelum angsuran terakhir.
+    config(['koperasi.savings_loan.principal_rounding' => 100000]);
+    $this->actingAs($this->member->user);
+    applyLoan(500000, 6)->assertUnprocessable()->assertJsonPath('errors.amount.0', 'Nominal terlalu kecil untuk jangka waktu ini.');
 });
 
 it('admin menyetujui dan mencairkan pinjaman dengan bunga yang disalin saat pengajuan', function () {

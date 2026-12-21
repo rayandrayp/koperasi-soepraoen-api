@@ -19,8 +19,9 @@ class LoanRuleController extends Controller
     /**
      * Aturan simpan pinjam
      *
-     * Persen dalam basis poin (100 = 1%). Plafon = min(`plafon_max`, total simpanan × `plafon_multiplier`),
-     * dibulatkan ke bawah ke `plafon_rounding`.
+     * Persen dalam basis poin (100 = 1%). Plafon = min(`plafon_max`, max(`plafon_base`, total simpanan ×
+     * `plafon_multiplier` dibulatkan ke bawah ke `plafon_rounding`)). Simpanan bukan syarat mengajukan: setiap anggota
+     * aktif mendapat paling sedikit `plafon_base` (tidak pernah kurang dari `min_amount`).
      */
     public function rules(): JsonResponse
     {
@@ -35,6 +36,8 @@ class LoanRuleController extends Controller
                 /** @var list<int> */
                 'tenors' => $this->calculator->tenors(),
                 'min_amount' => $this->calculator->minAmount(),
+                /** Plafon setiap anggota aktif berapa pun simpanannya; sudah tidak kurang dari `min_amount`. */
+                'plafon_base' => $this->calculator->plafonBase(),
                 'plafon_multiplier' => (int) config('koperasi.savings_loan.plafon_multiplier'),
                 'plafon_max' => (int) config('koperasi.savings_loan.plafon_max'),
                 'plafon_rounding' => (int) config('koperasi.savings_loan.plafon_rounding'),

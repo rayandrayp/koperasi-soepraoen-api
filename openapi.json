@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.15.1",
+        "version": "0.16.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -3888,7 +3888,7 @@
         "/loan-rules": {
             "get": {
                 "operationId": "loan-rules",
-                "description": "Persen dalam basis poin (100 = 1%). Plafon = min(`plafon_max`, total simpanan \u00d7 `plafon_multiplier`),\ndibulatkan ke bawah ke `plafon_rounding`.",
+                "description": "Persen dalam basis poin (100 = 1%). Plafon = min(`plafon_max`, max(`plafon_base`, total simpanan \u00d7\n`plafon_multiplier` dibulatkan ke bawah ke `plafon_rounding`)). Simpanan bukan syarat mengajukan: setiap anggota\naktif mendapat paling sedikit `plafon_base` (tidak pernah kurang dari `min_amount`).",
                 "summary": "Aturan simpan pinjam",
                 "tags": [
                     "LoanRule"
@@ -3937,6 +3937,10 @@
                                                         "min_amount": {
                                                             "type": "integer"
                                                         },
+                                                        "plafon_base": {
+                                                            "type": "integer",
+                                                            "description": "Plafon setiap anggota aktif berapa pun simpanannya; sudah tidak kurang dari `min_amount`."
+                                                        },
                                                         "plafon_multiplier": {
                                                             "type": "integer"
                                                         },
@@ -3955,6 +3959,7 @@
                                                         "admin_fee_bp",
                                                         "tenors",
                                                         "min_amount",
+                                                        "plafon_base",
                                                         "plafon_multiplier",
                                                         "plafon_max",
                                                         "plafon_rounding",
@@ -5700,7 +5705,7 @@
             },
             "post": {
                 "operationId": "me.loans.store",
-                "description": "Wajib header `Idempotency-Key`; pengulangan mengembalikan pengajuan yang sama (200).\nError: `LOAN_NOT_ELIGIBLE` (422; anggota nonaktif, masih ada pengajuan/pinjaman berjalan, atau simpanan belum\nmencukupi), `VALIDATION_FAILED` (nominal di luar minimum\u2013plafon, tenor tidak tersedia), `IDEMPOTENCY_KEY_REUSED`.",
+                "description": "Wajib header `Idempotency-Key`; pengulangan mengembalikan pengajuan yang sama (200).\nSimpanan bukan syarat mengajukan (AR-18); plafon anggota baru = `plafon_base` di `GET /loan-rules`.\nError: `LOAN_NOT_ELIGIBLE` (422; anggota nonaktif atau masih ada pengajuan/pinjaman berjalan),\n`VALIDATION_FAILED` (nominal di luar minimum\u2013plafon, tenor tidak tersedia), `IDEMPOTENCY_KEY_REUSED`.",
                 "summary": "Ajukan pinjaman",
                 "tags": [
                     "MemberSavingsLoan"
@@ -21570,7 +21575,7 @@
                     },
                     "plafon": {
                         "type": "integer",
-                        "description": "Plafon pinjaman dari total simpanan."
+                        "description": "Batas nominal pinjaman anggota ini: min(`plafon_max`, max(`plafon_base`, total simpanan \u00d7 `plafon_multiplier`\ndibulatkan ke bawah ke `plafon_rounding`)). Anggota dengan simpanan 0 tetap mendapat `plafon_base` (AR-18)."
                     },
                     "loan_eligibility": {
                         "type": "object",
