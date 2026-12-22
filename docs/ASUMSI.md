@@ -649,6 +649,15 @@ Kontrak bridging 0.2.0. Kontrak API utama tidak berubah. B5 dikerjakan sebelum B
 - Data simpanan, pinjaman, potongan, dan toko untuk sandbox ditambahkan di B2–B4 bersama endpointnya.
 
 **Belum bisa dicentang dari sisi kode:** "PUSKOPAD berhasil memanggil semua endpoint di dev" dan "checklist go-live disetujui pengurus". Keduanya menunggu instans dev terpasang dan konfirmasi dari pihak luar.
+## B2 — simpanan di API bridging (rencana disetujui pemilik proyek, 2026-12-23)
+
+Kontrak bridging 0.3.0. Dikerjakan sebelum K1 terjawab atas keputusan pemilik proyek; endpoint bisa berubah atau dipangkas setelah PUSKOPAD mengonfirmasi kebutuhannya. Jawaban yang disetujui: data anggota di setiap baris, jarak aman 5 menit hanya untuk mutasi, anggota yang sudah keluar tetap ikut di saldo.
+
+- Saldo tanpa `as_of` diambil dari cache `savings_accounts` (angka sama dengan Laporan Simpanan Anggota). Dengan `as_of`, saldo = jumlah mutasi sampai akhir tanggal itu WIB (`SavingsBalances`); karena cache selalu sama dengan ledger (`savings-loan:check`), `as_of` hari ini sama dengan saldo saat ini.
+- Saldo dipaginasi dengan kursor per id anggota (`SyncCursor::byId`), bukan `updated_since`, karena saldo adalah posisi, bukan perubahan.
+- Mutasi disinkronkan menurut `created_at, id` (ledger tidak punya `updated_at`). `server_time` mutasi dimundurkan 5 menit karena transaksi yang dimulai sebelum permintaan bisa baru ter-commit sesudahnya dengan `created_at` lebih awal. `/members` tidak diubah agar kontrak yang sudah terbit tetap sama.
+- Seeder sandbox memberi simpanan pokok pendaftaran, saldo awal wajib (sukarela untuk sepertiga anggota) bertanggal sebulan lalu, setoran sukarela untuk seperlima anggota, dan satu koreksi, agar `as_of` lampau dan baris `reversal` bisa dicoba PUSKOPAD.
+
 ## B1 — fondasi API bridging (rencana disetujui pemilik proyek, 2026-12-22)
 
 Kontrak API utama 0.20.0; kontrak bridging 0.1.0 (`docs/CHANGELOG-BRIDGING.md`).

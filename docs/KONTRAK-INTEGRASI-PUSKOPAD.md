@@ -12,7 +12,7 @@ Domain di dokumen ini masih contoh (`koperasi.example`); alamat sebenarnya diber
 
 - API **baca-saja** (hanya `GET`), JSON UTF-8.
 - Uang berupa integer rupiah. Waktu dalam ISO 8601 UTC (`2026-12-22T03:00:00Z`). Tanggal tanpa jam berupa `YYYY-MM-DD`.
-- Data saat ini: anggota, master pangkat, dan master satker. Simpanan, pinjaman, potongan, dan toko menyusul setelah kebutuhan PUSKOPAD dikonfirmasi.
+- Data saat ini: anggota, master pangkat, master satker, dan simpanan (saldo dan mutasi). Pinjaman, potongan, dan toko menyusul.
 - Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Field baru bisa ditambahkan di v1, jadi **abaikan field yang tidak dikenal**.
 
 ## 2. Lingkungan
@@ -20,7 +20,7 @@ Domain di dokumen ini masih contoh (`koperasi.example`); alamat sebenarnya diber
 | | Dev / sandbox | Prod |
 |---|---|---|
 | Base URL | `https://dev.koperasi.example/api/bridging/v1` | `https://koperasi.example/api/bridging/v1` |
-| Data | sintetis (50 anggota fiktif), bisa direset kapan saja | data koperasi |
+| Data | sintetis (50 anggota fiktif beserta simpanannya), bisa direset kapan saja | data koperasi |
 | Token | diawali `<id>|rstdev_` | diawali `<id>|rstprod_` |
 | IP pemanggil | semua IP diterima | hanya IP server PUSKOPAD yang didaftarkan |
 | `GET /ping` → `environment` | `sandbox` | `production` |
@@ -39,7 +39,7 @@ Accept: application/json
 ```
 
 - Kirim token **utuh**, termasuk bagian `<id>|` di depannya.
-- Token punya **cakupan**. Saat ini yang dipakai: `members` (anggota dan master). `GET /ping` tidak butuh cakupan.
+- Token punya **cakupan**. Saat ini yang dipakai: `members` (anggota dan master) dan `savings` (simpanan). `GET /ping` tidak butuh cakupan.
 - Token punya **masa berlaku** (bawaan 365 hari); lihat `token_expires_at` di `GET /ping`.
 - Di prod, permintaan hanya diterima dari IP yang didaftarkan koperasi.
 - Batas permintaan: **60 per menit per klien**. Bila terlewati, server menjawab 429 dengan header `Retry-After` (detik).
@@ -54,6 +54,8 @@ Accept: application/json
 | `GET /members/{member_number}` | `members` | satu anggota menurut NRP |
 | `GET /master/ranks` | `members` | semua pangkat, termasuk yang nonaktif |
 | `GET /master/satkers` | `members` | semua satker, termasuk yang nonaktif |
+| `GET /savings/balances` | `savings` | saldo simpanan per anggota, saat ini atau per tanggal (`as_of`) |
+| `GET /savings/transactions` | `savings` | mutasi simpanan, sinkron bertahap (§5). Filter `member_number`, `kind` |
 
 **Field anggota**
 
@@ -76,13 +78,42 @@ Email, alamat, tempat/tanggal lahir, jenis kelamin, dan agama tidak disimpan di 
 
 Mengganti nama pangkat atau satker tidak mengubah `updated_at` anggota. Ambil ulang kedua master di setiap sinkron (datanya kecil), lalu tampilkan nama dari master menurut `rank_id`/`satker_id`.
 
+**Saldo simpanan** (`GET /savings/balances`)
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `member_id`, `member_number`, `usipa_customer_id`, `name` | | data anggota, sama dengan `GET /members` |
+| `pokok`, `wajib`, `sukarela` | integer | saldo per jenis simpanan (rupiah) |
+| `total` | integer | jumlah ketiganya |
+
+- Semua anggota ikut, termasuk yang sudah keluar dan yang saldonya 0. Filter `membership_status`.
+- Tanpa `as_of`: saldo saat ini. Dengan `as_of=YYYY-MM-DD`: saldo pada akhir tanggal itu (WIB); tanggal di masa depan ditolak. `meta.as_of` mengulang tanggal yang dipakai.
+- Halaman memakai `cursor` dan `limit` (1–500) seperti §5, urut `member_id`, tanpa `updated_since`. Ambil semua halaman untuk mendapat posisi lengkap.
+
+**Mutasi simpanan** (`GET /savings/transactions`)
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `id` | integer | ID mutasi; **pakai ini sebagai kunci** |
+| `number` | string\|null | nomor bukti setoran sukarela tunai |
+| `member_id`, `member_number`, `usipa_customer_id` | | data anggota |
+| `kind` | string | `pokok`, `wajib`, `sukarela` |
+| `type` | string | `opening_balance` (saldo awal dari sistem lama), `deposit` (setoran), `reversal` (koreksi) |
+| `amount` | integer | rupiah; negatif untuk koreksi |
+| `balance_after` | integer | saldo jenis itu sesudah mutasi |
+| `reversed_transaction_id` | integer\|null | mutasi yang dikoreksi baris ini |
+| `description` | string\|null | |
+| `created_at` | ISO 8601 UTC | waktu mutasi |
+
+Mutasi tidak pernah diubah atau dihapus. Koreksi muncul sebagai baris `reversal` baru yang menunjuk mutasi asal.
+
 ## 5. Sinkron bertahap
 
-`GET /members` tidak memakai nomor halaman, karena nomor halaman bisa melompati baris yang berubah di tengah sinkron. Gantinya:
+`GET /members` dan `GET /savings/transactions` tidak memakai nomor halaman, karena nomor halaman bisa melompati baris yang berubah di tengah sinkron. Gantinya:
 
 | Parameter | Keterangan |
 |---|---|
-| `updated_since` | hanya baris dengan `updated_at` **pada atau sesudah** waktu ini (ISO 8601; zona apa pun) |
+| `updated_since` | hanya baris dengan `updated_at` (anggota) atau `created_at` (mutasi) **pada atau sesudah** waktu ini (ISO 8601; zona apa pun) |
 | `cursor` | `meta.next_cursor` dari halaman sebelumnya |
 | `limit` | 1–500 baris per halaman, bawaan 100 |
 
@@ -95,15 +126,17 @@ Respons:
 }
 ```
 
-Urutan selalu `updated_at`, lalu `id`. Alurnya:
+Urutan selalu `updated_at` (mutasi: `created_at`), lalu `id`. Alurnya:
 
-1. **Sinkron pertama:** panggil `GET /members` tanpa `updated_since`.
+1. **Sinkron pertama:** panggil endpoint tanpa `updated_since`.
 2. Simpan `meta.server_time` dari **halaman pertama** (sebut `T`).
 3. Selama `meta.has_more` bernilai `true`, panggil lagi dengan `cursor=<meta.next_cursor>` dan **filter yang sama**.
 4. Simpan setiap baris dengan **upsert menurut `id`**. Baris yang sama bisa muncul dua kali (misalnya diubah di tengah sinkron); upsert membuatnya aman.
 5. **Sinkron berikutnya:** mulai dari langkah 1 dengan `updated_since=T`.
 
 Baris yang berubah di tengah sinkron pindah ke ujung urutan, sehingga tetap terambil di halaman berikutnya. Anggota tidak pernah dihapus dari RST; anggota yang keluar berubah `membership_status`-nya.
+
+Khusus mutasi simpanan, `meta.server_time` **dimundurkan 5 menit**. Mutasi yang sedang disimpan saat permintaan diterima bisa baru terlihat sesudahnya; dengan jarak ini mutasi itu terambil di sinkron berikutnya. Akibatnya sebagian mutasi terkirim ulang, dan upsert menurut `id` membuatnya aman.
 
 Kursor yang rusak atau buatan sendiri ditolak dengan 422 `VALIDATION_FAILED`. Bila itu terjadi, ulangi sinkron dari langkah 1 dengan `updated_since` terakhir yang berhasil.
 
@@ -117,6 +150,8 @@ TOKEN='12|rstdev_...'
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/ping"
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/members?limit=200&updated_since=2026-12-21T00:00:00Z"
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/members/199001012020011000"
+curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/savings/balances?limit=500&as_of=2026-12-31"
+curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/savings/transactions?limit=500&updated_since=2026-12-21T00:00:00Z"
 ```
 
 **PHP (ekstensi curl, tanpa pustaka tambahan)**
@@ -165,7 +200,7 @@ do {
 saveLastSync($nextSince);
 ```
 
-`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD.
+`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD. Mutasi simpanan disinkronkan dengan pola yang sama: ganti path menjadi `/savings/transactions`, simpan `server_time` terpisah, dan upsert menurut `id` mutasi.
 
 ## 7. Error
 
