@@ -9,4 +9,5 @@ enum ImportType: string
     case OpeningBalances = 'opening_balances';
     case OpeningSavings = 'opening_savings';
     case OpeningLoans = 'opening_loans';
+    case OpeningStoreCredits = 'opening_store_credits';
 }

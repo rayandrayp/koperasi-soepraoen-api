@@ -219,7 +219,7 @@ Total kontrol = total sisa pokok. Sistem menyusun ulang jadwal angsuran dengan r
 1. **Pengurus mengonfirmasi angka aturan** di bagian 3 dan keputusan di bagian 10. Admin server mengisi `.env` produksi sesuai keputusan.
 2. **Isi `SAVINGS_LOAN_POSTING_START`** dengan bulan potong gaji simpan pinjam pertama di sistem baru (format `YYYY-MM`), agar tidak bentrok dengan bulan yang masih diproses di sistem lama.
 3. **Siapkan berkas migrasi** simpanan awal dan pinjaman berjalan per tanggal cut-off yang sama, beserta total kontrolnya dari sistem lama.
-4. **Urutan migrasi**: impor anggota → impor simpanan awal → impor pinjaman berjalan → `php artisan savings-loan:check`.
+4. **Urutan migrasi**: impor anggota → impor simpanan awal → impor pinjaman berjalan → impor kredit belanja lama (`/imports/opening-store-credits`, README bagian Kredit belanja) → `php artisan savings-loan:check`.
 5. **Frontend menyelesaikan milestone F9** (spec frontend §8.7 dan §11): layar simpan pinjam di prototype saat ini **masih memakai data demo** dan belum tersambung ke API. F9 menyambungkan layar ke endpoint di lampiran, menghapus mode **tarik** simpanan, mengambil semua hitungan (simulasi, plafon, jadwal, rekonsiliasi) dari server, dan menambahkan isian total kontrol saat posting potong gaji. Simpan pinjam baru boleh dibuka untuk pengguna setelah F9 selesai.
 6. **Sepakati dengan bagian keuangan** format berkas daftar potongan dan realisasi (bagian 6). Bila keuangan menginginkan satu berkas gabungan dengan top-up saldo belanja, perlu dibahas dulu karena saat ini keduanya terpisah.
 7. **Uji coba satu periode** di server staging dengan data nyata yang disamarkan sebelum posting pertama di produksi.
@@ -296,5 +296,6 @@ Semua di bawah prefix `/api/v1`. Rincian bentuk data di `openapi.json`. Endpoint
 |---|---|---|
 | POST | `/imports/opening-savings` | Impor simpanan awal |
 | POST | `/imports/opening-loans` | Impor pinjaman berjalan |
+| POST | `/imports/opening-store-credits` | Impor kredit belanja yang masih berjalan di PUSKOPAD |
 
 **Kode error khusus simpan pinjam:** `LOAN_NOT_ELIGIBLE`, `LOAN_INVALID_STATUS`, `SAVINGS_ALREADY_REVERSED`, `SAVINGS_INSUFFICIENT`, `PERIOD_NOT_OPEN`, `PERIOD_ALREADY_POSTED`, serta kode umum `MEMBER_INACTIVE`, `PAYMENT_TOTAL_MISMATCH`, `RECONCILIATION_MISMATCH`, `IMPORT_STALE`, `IMPORT_ALREADY_COMMITTED`, `IDEMPOTENCY_KEY_REUSED`.

@@ -11,12 +11,12 @@ use Illuminate\Support\Carbon;
 
 /**
  * Kredit belanja: bagian penjualan kasir yang dibayar anggota dengan potong gaji, dicicil per bulan
- * (pokok + jasa flat dari pokok). Satu kredit per penjualan.
+ * (pokok + jasa flat dari pokok). Satu kredit per penjualan; kredit lama hasil impor tidak punya penjualan.
  *
  * @property int $id
  * @property string $number
  * @property int $member_id
- * @property int $sale_id
+ * @property int|null $sale_id
  * @property int $amount
  * @property int $tenor
  * @property int $service_rate_bp
@@ -24,12 +24,14 @@ use Illuminate\Support\Carbon;
  * @property int $principal_paid
  * @property StoreCreditStatus $status
  * @property int|null $sale_reversal_id
+ * @property int|null $import_batch_id
+ * @property string|null $legacy_number
  * @property Carbon|null $cancelled_at
  * @property Carbon|null $paid_off_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Member $member
- * @property-read Sale $sale
+ * @property-read Sale|null $sale
  * @property-read Collection<int, StoreCreditInstallment> $installments
  * @property-read Collection<int, StoreCreditPayment> $payments
  */

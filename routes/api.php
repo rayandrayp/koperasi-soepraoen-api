@@ -35,6 +35,7 @@ use App\Http\Controllers\SavingsController;
 use App\Http\Controllers\SavingsLoanPostingController;
 use App\Http\Controllers\StocktakeController;
 use App\Http\Controllers\StoreCreditController;
+use App\Http\Controllers\StoreCreditReportController;
 use App\Http\Controllers\StoreReportController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
@@ -171,6 +172,9 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/member-purchases', [StoreReportController::class, 'memberPurchases'])->middleware('throttle:documents')->name('member-purchases');
             Route::get('/monthly', [StoreReportController::class, 'monthly'])->middleware('throttle:documents')->name('monthly');
             Route::get('/stocktakes', [StoreReportController::class, 'stocktakes'])->middleware('throttle:documents')->name('stocktakes');
+            Route::get('/store-credit-limits', [StoreCreditReportController::class, 'limits'])->middleware('throttle:documents')->name('store-credit-limits');
+            Route::get('/store-credit-overdue', [StoreCreditReportController::class, 'overdue'])->middleware('throttle:documents')->name('store-credit-overdue');
+            Route::get('/store-credit-customers', [StoreCreditReportController::class, 'customers'])->middleware('throttle:documents')->name('store-credit-customers');
         });
 
         // Top-up saldo potong gaji (admin).
@@ -216,6 +220,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/store-credits', [StoreCreditController::class, 'index'])->middleware('throttle:documents')->name('store-credits.index');
         Route::get('/store-credits/{storeCredit}', [StoreCreditController::class, 'show'])->name('store-credits.show');
         Route::post('/store-credits/{storeCredit}/installments/pay', [StoreCreditController::class, 'payInstallment'])->name('store-credits.installments.pay');
+        Route::get('/store-credits/{storeCredit}/card', [StoreCreditController::class, 'card'])->middleware('throttle:documents')->name('store-credits.card');
+        Route::get('/store-credit-payments/{storeCreditPayment}/receipt', [StoreCreditController::class, 'receipt'])->name('store-credit-payments.receipt');
         Route::get('/members/{member}/store-credit', [StoreCreditController::class, 'member'])->name('members.store-credit');
 
         // Potong gaji simpan pinjam (admin).
@@ -265,6 +271,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/imports/opening-balances', [ImportController::class, 'storeOpeningBalances'])->name('imports.opening-balances.store');
         Route::post('/imports/opening-savings', [ImportController::class, 'storeOpeningSavings'])->name('imports.opening-savings.store');
         Route::post('/imports/opening-loans', [ImportController::class, 'storeOpeningLoans'])->name('imports.opening-loans.store');
+        Route::post('/imports/opening-store-credits', [ImportController::class, 'storeOpeningStoreCredits'])->name('imports.opening-store-credits.store');
         Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
         Route::get('/imports/{import}/rows', [ImportController::class, 'rows'])->name('imports.rows');
         Route::get('/imports/{import}/invalid-rows.csv', [ImportController::class, 'invalidRows'])->name('imports.invalid-rows');

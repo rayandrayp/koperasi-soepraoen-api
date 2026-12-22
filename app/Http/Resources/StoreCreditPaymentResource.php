@@ -22,7 +22,7 @@ class StoreCreditPaymentResource extends JsonResource
         return [
             'id' => $this->id,
             'store_credit_id' => $this->store_credit_id,
-            /** `payroll_deduction` (potong gaji) atau `cash_installment` (tunai di kantor koperasi). */
+            /** `payroll_deduction` (potong gaji), `cash_installment` (tunai di kantor koperasi), atau `migration` (terbayar di PUSKOPAD sebelum impor). */
             'type' => $this->type,
             'principal' => $this->principal,
             'service' => $this->service,

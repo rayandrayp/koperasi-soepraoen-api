@@ -33,8 +33,10 @@ class StoreCreditResource extends JsonResource
                 'member_number' => $this->member->member_number,
                 'name' => $this->member->name,
             ]),
-            /** Penjualan asal kredit. */
-            'sale' => $this->whenLoaded('sale', fn () => ['id' => $this->sale->id, 'number' => $this->sale->number]),
+            /** Penjualan asal kredit; null untuk kredit lama hasil impor. */
+            'sale' => $this->whenLoaded('sale', fn () => $this->sale === null ? null : ['id' => $this->sale->id, 'number' => $this->sale->number]),
+            /** Nomor kredit di sistem PUSKOPAD (kredit hasil impor). */
+            'legacy_number' => $this->legacy_number,
             /** Pokok kredit (rupiah). */
             'amount' => $this->amount,
             /** Tenor (bulan). */
