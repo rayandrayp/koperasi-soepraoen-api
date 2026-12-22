@@ -101,4 +101,5 @@ enum ErrorCode: string
     case IntegrationForbiddenIp = 'INTEGRATION_FORBIDDEN_IP';
     case IntegrationScopeMissing = 'INTEGRATION_SCOPE_MISSING';
     case IntegrationDisabled = 'INTEGRATION_DISABLED';
+    case PeriodNotClosed = 'PERIOD_NOT_CLOSED';
 }

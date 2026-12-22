@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "description": "API baca-saja untuk PUSKOPAD. Autentikasi: header `Authorization: Bearer <token>` milik klien integrasi; IP pemanggil harus terdaftar. Rincian: docs/RENCANA-BRIDGING.md dan docs/CHANGELOG-BRIDGING.md."
     },
     "servers": [
@@ -16,6 +16,988 @@
         }
     ],
     "paths": {
+        "/deductions": {
+            "get": {
+                "operationId": "bridging.deductions.index",
+                "description": "Daftar potongan simpan pinjam satu periode: simpanan wajib, angsuran per pinjaman, dan angsuran kredit belanja\nper kredit; angkanya sama dengan berkas daftar potongan yang dikirim ke bagian keuangan. `period_status`\n`closed` = sudah diposting (final), `open` = belum. Realisasi (`realization`, `outcome`) hanya diisi untuk\nperiode `closed`. Periode `open` ditolak `PERIOD_NOT_CLOSED` (409) kecuali `include_open=1`. Urut per baris\ndaftar; ikuti `meta.next_cursor` sampai `meta.has_more` false. Cakupan: `deductions`. Error: `NOT_FOUND` bila\nperiode belum punya daftar potongan.",
+                "summary": "Daftar potongan gaji per anggota",
+                "tags": [
+                    "Deduction"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "description": "Periode potong gaji (YYYY-MM).",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                        }
+                    },
+                    {
+                        "name": "include_open",
+                        "in": "query",
+                        "description": "`1` untuk menerima periode yang belum diposting (angka sementara).",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya; kirim ulang filter yang sama.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "member_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "member_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "usipa_customer_id": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "wajib_amount": {
+                                                        "type": "integer"
+                                                    },
+                                                    "installment_amount": {
+                                                        "type": "integer"
+                                                    },
+                                                    "credit_amount": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total_amount": {
+                                                        "type": "integer"
+                                                    },
+                                                    "installments": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "loan_number": {
+                                                                    "type": "string"
+                                                                },
+                                                                "installment_number": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "period": {
+                                                                    "type": "string"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "outcome": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "failure_reason": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "loan_number",
+                                                                "installment_number",
+                                                                "period",
+                                                                "amount",
+                                                                "outcome",
+                                                                "failure_reason"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "credit_installments": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "credit_number": {
+                                                                    "type": "string"
+                                                                },
+                                                                "installment_number": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "period": {
+                                                                    "type": "string"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "outcome": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "failure_reason": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "credit_number",
+                                                                "installment_number",
+                                                                "period",
+                                                                "amount",
+                                                                "outcome",
+                                                                "failure_reason"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "realization": {
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "properties": {
+                                                            "status": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "deducted": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "note": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "wajib_posted": {
+                                                                "type": "integer"
+                                                            },
+                                                            "installments_posted": {
+                                                                "type": "integer"
+                                                            },
+                                                            "credits_posted": {
+                                                                "type": "integer"
+                                                            },
+                                                            "unallocated": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "status",
+                                                            "deducted",
+                                                            "note",
+                                                            "wajib_posted",
+                                                            "installments_posted",
+                                                            "credits_posted",
+                                                            "unallocated"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "member_id",
+                                                    "member_number",
+                                                    "usipa_customer_id",
+                                                    "name",
+                                                    "wajib_amount",
+                                                    "installment_amount",
+                                                    "credit_amount",
+                                                    "total_amount",
+                                                    "installments",
+                                                    "credit_installments",
+                                                    "realization"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "period_status": {
+                                                    "type": "string",
+                                                    "description": "`closed` (sudah diposting, final) atau `open` (sementara).",
+                                                    "enum": [
+                                                        "closed",
+                                                        "open"
+                                                    ]
+                                                },
+                                                "posted_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "description": "Total seluruh daftar periode ini (bukan hanya halaman ini).",
+                                                    "properties": {
+                                                        "member_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "installment_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "credit_installment_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "wajib": {
+                                                            "type": "integer"
+                                                        },
+                                                        "installments": {
+                                                            "type": "integer"
+                                                        },
+                                                        "credits": {
+                                                            "type": "integer"
+                                                        },
+                                                        "total": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "member_count",
+                                                        "installment_count",
+                                                        "credit_installment_count",
+                                                        "wajib",
+                                                        "installments",
+                                                        "credits",
+                                                        "total"
+                                                    ]
+                                                },
+                                                "realization": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "description": "Hasil posting; null untuk periode `open`.",
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "wajib": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "installments": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "credits": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "unallocated": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "failed_member_count": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "total",
+                                                        "wajib",
+                                                        "installments",
+                                                        "credits",
+                                                        "unallocated",
+                                                        "failed_member_count"
+                                                    ]
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "period_status",
+                                                "posted_at",
+                                                "totals",
+                                                "realization",
+                                                "next_cursor",
+                                                "has_more",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/loans": {
+            "get": {
+                "operationId": "bridging.loans.index",
+                "description": "Urut `updated_at, id`. Pembayaran mengubah `updated_at`, jadi sisa pokok dan bunga ikut tersinkron. Sinkron\npertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai `meta.has_more` false. Simpan `meta.server_time`\ndari **halaman pertama** sebagai `updated_since` sinkron berikutnya; simpan dengan upsert per `id`.\nCakupan: `loans`.",
+                "summary": "Daftar pinjaman (sinkron bertahap)",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "updated_since",
+                        "in": "query",
+                        "description": "Hanya pinjaman yang berubah pada/sesudah waktu ini (ISO 8601). Isi dengan `meta.server_time` halaman pertama sinkron sebelumnya.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya; kirim ulang filter yang sama.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "active",
+                                "paid_off"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "member_number",
+                        "in": "query",
+                        "description": "Hanya pinjaman satu anggota (NRP).",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 50
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `BridgingLoanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/BridgingLoanResource"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor",
+                                                "has_more",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/loans/{number}/installments": {
+            "get": {
+                "operationId": "bridging.loans.installments",
+                "description": "Semua angsuran satu pinjaman, urut nomor. `is_overdue`: belum dibayar dan periodenya sudah lewat atau sudah\ndiposting (gagal potong). Cakupan: `loans`. Error: `NOT_FOUND` bila nomor tidak ada atau pinjaman belum cair.",
+                "summary": "Jadwal angsuran pinjaman",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "number": {
+                                                        "type": "integer"
+                                                    },
+                                                    "period": {
+                                                        "type": "string"
+                                                    },
+                                                    "principal": {
+                                                        "type": "integer"
+                                                    },
+                                                    "interest": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total": {
+                                                        "type": "integer"
+                                                    },
+                                                    "paid_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "payment_id": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "payment_type": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "is_overdue": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "deduction_failure": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "number",
+                                                    "period",
+                                                    "principal",
+                                                    "interest",
+                                                    "total",
+                                                    "paid_at",
+                                                    "payment_id",
+                                                    "payment_type",
+                                                    "is_overdue",
+                                                    "deduction_failure"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "loan_number": {
+                                                    "type": "string"
+                                                },
+                                                "overdue_cutoff": {
+                                                    "type": "string",
+                                                    "description": "Periode pertama yang belum terhitung menunggak (YYYY-MM)."
+                                                }
+                                            },
+                                            "required": [
+                                                "loan_number",
+                                                "overdue_cutoff"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "`NOT_FOUND`: data tidak ditemukan.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/loan-payments": {
+            "get": {
+                "operationId": "bridging.loan-payments.index",
+                "description": "Urut `created_at, id`; pembayaran tidak pernah berubah. Alur sinkron sama dengan `GET /loans`, tetapi\n`meta.server_time` dimundurkan 5 menit sehingga sebagian baris terkirim ulang; simpan dengan upsert per `id`.\nCakupan: `loans`.",
+                "summary": "Pembayaran pinjaman (sinkron bertahap)",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "updated_since",
+                        "in": "query",
+                        "description": "Hanya pembayaran yang tercatat pada/sesudah waktu ini (ISO 8601). Isi dengan `meta.server_time` halaman pertama sinkron sebelumnya.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya; kirim ulang filter yang sama.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    },
+                    {
+                        "name": "loan_number",
+                        "in": "query",
+                        "description": "Hanya pembayaran satu pinjaman.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 50
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `BridgingLoanPaymentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/BridgingLoanPaymentResource"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima dikurangi 5 menit (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor",
+                                                "has_more",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/master/ranks": {
             "get": {
                 "operationId": "bridging.master.ranks",
@@ -543,7 +1525,7 @@
                                                 "api_version": {
                                                     "type": "string",
                                                     "description": "Versi kontrak API bridging.",
-                                                    "const": "0.3.0"
+                                                    "const": "0.4.0"
                                                 }
                                             },
                                             "required": [
@@ -1104,7 +2086,8 @@
                             "INTEGRATION_UNAUTHENTICATED",
                             "INTEGRATION_FORBIDDEN_IP",
                             "INTEGRATION_SCOPE_MISSING",
-                            "INTEGRATION_DISABLED"
+                            "INTEGRATION_DISABLED",
+                            "PERIOD_NOT_CLOSED"
                         ]
                     },
                     "errors": {
@@ -1123,6 +2106,185 @@
                     "code"
                 ],
                 "title": "ApiError"
+            },
+            "BridgingLoanPaymentResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "loan_number": {
+                        "type": "string"
+                    },
+                    "member_id": {
+                        "type": "integer"
+                    },
+                    "member_number": {
+                        "type": "string"
+                    },
+                    "usipa_customer_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "ID Pelanggan USIPA; null bila belum diisi koperasi."
+                    },
+                    "type": {
+                        "description": "`payroll_deduction` (potong gaji), `cash_installment` (tunai), `early_payoff` (pelunasan dipercepat), atau `migration` (terbayar di sistem lama).",
+                        "$ref": "#/components/schemas/LoanPaymentType"
+                    },
+                    "principal": {
+                        "type": "integer"
+                    },
+                    "interest": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "installment_numbers": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "description": "Waktu pembayaran (ISO 8601 UTC)."
+                    }
+                },
+                "required": [
+                    "id",
+                    "loan_number",
+                    "member_id",
+                    "member_number",
+                    "usipa_customer_id",
+                    "type",
+                    "principal",
+                    "interest",
+                    "total",
+                    "installment_numbers",
+                    "description",
+                    "created_at"
+                ],
+                "title": "BridgingLoanPaymentResource"
+            },
+            "BridgingLoanResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string",
+                        "description": "Nomor pinjaman RST; dipakai di `GET /loans/{number}/installments`."
+                    },
+                    "legacy_number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Nomor pinjaman di sistem lama (pinjaman hasil migrasi)."
+                    },
+                    "member_id": {
+                        "type": "integer"
+                    },
+                    "member_number": {
+                        "type": "string"
+                    },
+                    "usipa_customer_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "ID Pelanggan USIPA; null bila belum diisi koperasi."
+                    },
+                    "amount": {
+                        "type": "integer",
+                        "description": "Pokok pinjaman (rupiah)."
+                    },
+                    "tenor": {
+                        "type": "integer",
+                        "description": "Jumlah angsuran (bulan)."
+                    },
+                    "interest_rate_bp": {
+                        "type": "integer",
+                        "description": "Bunga flat per bulan dari pokok, basis poin (100 = 1%)."
+                    },
+                    "admin_fee": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "description": "`active` (berjalan) atau `paid_off` (lunas).",
+                        "$ref": "#/components/schemas/LoanStatus"
+                    },
+                    "total_interest": {
+                        "type": "integer",
+                        "description": "Jumlah bunga seluruh jadwal."
+                    },
+                    "principal_paid": {
+                        "type": "integer"
+                    },
+                    "interest_paid": {
+                        "type": "integer"
+                    },
+                    "remaining_principal": {
+                        "type": "integer"
+                    },
+                    "remaining_interest": {
+                        "type": "integer"
+                    },
+                    "installments_paid": {
+                        "type": "integer",
+                        "description": "Jumlah angsuran yang sudah dibayar."
+                    },
+                    "disbursed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Waktu pencairan (ISO 8601 UTC)."
+                    },
+                    "paid_off_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "description": "Waktu perubahan terakhir, termasuk karena pembayaran (ISO 8601 UTC)."
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "legacy_number",
+                    "member_id",
+                    "member_number",
+                    "usipa_customer_id",
+                    "amount",
+                    "tenor",
+                    "interest_rate_bp",
+                    "admin_fee",
+                    "status",
+                    "total_interest",
+                    "principal_paid",
+                    "interest_paid",
+                    "remaining_principal",
+                    "remaining_interest",
+                    "installments_paid",
+                    "disbursed_at",
+                    "paid_off_at",
+                    "updated_at"
+                ],
+                "title": "BridgingLoanResource"
             },
             "BridgingMemberResource": {
                 "type": "object",
@@ -1354,6 +2516,26 @@
                     "created_at"
                 ],
                 "title": "BridgingSavingsTransactionResource"
+            },
+            "LoanPaymentType": {
+                "type": "string",
+                "enum": [
+                    "cash_installment",
+                    "early_payoff",
+                    "migration",
+                    "payroll_deduction"
+                ],
+                "title": "LoanPaymentType"
+            },
+            "LoanStatus": {
+                "type": "string",
+                "enum": [
+                    "submitted",
+                    "active",
+                    "paid_off",
+                    "rejected"
+                ],
+                "title": "LoanStatus"
             },
             "MemberStatus": {
                 "type": "string",

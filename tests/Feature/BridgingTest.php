@@ -181,7 +181,7 @@ it('menerbitkan kontrak bridging terpisah dengan versi sesuai changelog', functi
     preg_match('/^## (\d+\.\d+\.\d+) /m', (string) File::get(base_path('docs/CHANGELOG-BRIDGING.md')), $match);
 
     expect($doc['info']['version'])->toBe(BridgingApi::VERSION)->toBe($match[1] ?? null)
-        ->and(array_keys($doc['paths']))->toBe(['/master/ranks', '/master/satkers', '/members', '/members/{member_number}', '/ping', '/savings/balances', '/savings/transactions'])
+        ->and(array_keys($doc['paths']))->toBe(['/deductions', '/loans', '/loans/{number}/installments', '/loan-payments', '/master/ranks', '/master/satkers', '/members', '/members/{member_number}', '/ping', '/savings/balances', '/savings/transactions'])
         ->and(array_keys($doc['paths']['/ping']['get']['responses']))->toBe([200, 401, 403, 429, 503])
         ->and(array_keys($doc['paths']['/members/{member_number}']['get']['responses']))->toBe([200, 401, 403, 429, 503, 404])
         ->and($doc['components']['securitySchemes'] ?? [])->toHaveKey('http')

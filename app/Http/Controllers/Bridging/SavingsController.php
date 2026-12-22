@@ -19,12 +19,6 @@ use Illuminate\Validation\Rule;
 
 class SavingsController extends Controller
 {
-    /**
-     * Mutasi yang tercatat beberapa saat sebelum permintaan bisa baru selesai disimpan sesudahnya; `server_time`
-     * mutasi dimundurkan sebanyak ini agar sinkron berikutnya mengambil ulang baris-baris itu.
-     */
-    private const SYNC_OVERLAP_MINUTES = 5;
-
     public function __construct(private readonly SavingsBalances $balances) {}
 
     /**
@@ -109,7 +103,7 @@ class SavingsController extends Controller
             'member_number' => ['sometimes', 'string', 'max:50'],
             'kind' => ['sometimes', Rule::enum(SavingKind::class)],
         ]);
-        $serverTime = now()->subMinutes(self::SYNC_OVERLAP_MINUTES)->toIso8601ZuluString();
+        $serverTime = now()->subMinutes(SyncCursor::LEDGER_OVERLAP_MINUTES)->toIso8601ZuluString();
         $query = SavingsTransaction::query()
             ->with('account.member')
             ->when($request->filled('member_number'), fn ($q) => $q->whereHas('account.member', fn ($q) => $q->where('member_number', $request->string('member_number')->value())))
