@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "description": "API baca-saja untuk PUSKOPAD. Autentikasi: header `Authorization: Bearer <token>` milik klien integrasi; IP pemanggil harus terdaftar. Rincian: docs/RENCANA-BRIDGING.md dan docs/CHANGELOG-BRIDGING.md."
     },
     "servers": [
@@ -16,6 +16,485 @@
         }
     ],
     "paths": {
+        "/master/ranks": {
+            "get": {
+                "operationId": "bridging.master.ranks",
+                "description": "Semua pangkat, termasuk yang nonaktif. Ganti nama pangkat tidak mengubah `updated_at` anggota, jadi ambil\nulang daftar ini setiap sinkron. Cakupan: `members`.",
+                "summary": "Master pangkat",
+                "tags": [
+                    "MasterData"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `BridgingRankResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/BridgingRankResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/master/satkers": {
+            "get": {
+                "operationId": "bridging.master.satkers",
+                "description": "Semua satuan kerja, termasuk yang nonaktif. Ambil ulang setiap sinkron. Cakupan: `members`.",
+                "summary": "Master satker",
+                "tags": [
+                    "MasterData"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `BridgingSatkerResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/BridgingSatkerResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/members": {
+            "get": {
+                "operationId": "bridging.members.index",
+                "description": "Urut `updated_at, id`. Sinkron pertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai\n`meta.has_more` false. Simpan `meta.server_time` dari **halaman pertama** sebagai `updated_since` sinkron\nberikutnya. Baris bisa muncul lebih dari sekali; simpan dengan upsert per `id`.\nCakupan: `members`.",
+                "summary": "Daftar anggota (sinkron bertahap)",
+                "tags": [
+                    "Member"
+                ],
+                "parameters": [
+                    {
+                        "name": "updated_since",
+                        "in": "query",
+                        "description": "Hanya baris yang berubah pada/sesudah waktu ini (ISO 8601). Isi dengan `meta.server_time` halaman pertama sinkron sebelumnya.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya; kirim ulang filter yang sama.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    },
+                    {
+                        "name": "membership_status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/MembershipStatus"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `BridgingMemberResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/BridgingMemberResource"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor",
+                                                "has_more",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/members/{member_number}": {
+            "get": {
+                "operationId": "bridging.members.show",
+                "description": "Cakupan: `members`. Error: `NOT_FOUND` bila NRP tidak ada.",
+                "summary": "Satu anggota menurut NRP",
+                "tags": [
+                    "Member"
+                ],
+                "parameters": [
+                    {
+                        "name": "member_number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`BridgingMemberResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/BridgingMemberResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "`NOT_FOUND`: data tidak ditemukan.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ping": {
             "get": {
                 "operationId": "bridging.ping",
@@ -64,7 +543,7 @@
                                                 "api_version": {
                                                     "type": "string",
                                                     "description": "Versi kontrak API bridging.",
-                                                    "const": "0.1.0"
+                                                    "const": "0.2.0"
                                                 }
                                             },
                                             "required": [
@@ -258,6 +737,197 @@
                     "code"
                 ],
                 "title": "ApiError"
+            },
+            "BridgingMemberResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "ID anggota di RST; tetap walau NRP diubah."
+                    },
+                    "member_number": {
+                        "type": "string",
+                        "description": "NRP/NIP/No Anggota USIPA."
+                    },
+                    "usipa_customer_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "ID Pelanggan USIPA; null bila belum diisi koperasi."
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "rank_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Cocokkan dengan `GET /master/ranks`."
+                    },
+                    "rank": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "satker_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Cocokkan dengan `GET /master/satkers`."
+                    },
+                    "satker": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "work_unit": {
+                        "type": "string",
+                        "description": "Unit kerja internal RST."
+                    },
+                    "membership_status": {
+                        "description": "Status keanggotaan USIPA.",
+                        "$ref": "#/components/schemas/MembershipStatus"
+                    },
+                    "account_status": {
+                        "description": "Status akun RST: `active` boleh belanja dan login, `inactive` tidak.",
+                        "$ref": "#/components/schemas/MemberStatus"
+                    },
+                    "phone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "joined_at": {
+                        "type": "string",
+                        "description": "Tanggal masuk (YYYY-MM-DD)."
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "description": "Waktu perubahan terakhir (ISO 8601 UTC)."
+                    }
+                },
+                "required": [
+                    "id",
+                    "member_number",
+                    "usipa_customer_id",
+                    "name",
+                    "rank_id",
+                    "rank",
+                    "satker_id",
+                    "satker",
+                    "work_unit",
+                    "membership_status",
+                    "account_status",
+                    "phone",
+                    "joined_at",
+                    "updated_at"
+                ],
+                "title": "BridgingMemberResource"
+            },
+            "BridgingRankResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nama pangkat seperti di USIPA."
+                    },
+                    "sort_order": {
+                        "type": "integer",
+                        "description": "Urutan tampil (dari pangkat terendah)."
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "description": "Pangkat nonaktif tidak dipakai untuk anggota baru, tetapi bisa masih dipakai anggota lama."
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "sort_order",
+                    "is_active",
+                    "updated_at"
+                ],
+                "title": "BridgingRankResource"
+            },
+            "BridgingSatkerResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nama satuan kerja seperti di USIPA."
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "description": "Satker nonaktif tidak dipakai untuk anggota baru, tetapi bisa masih dipakai anggota lama."
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "is_active",
+                    "updated_at"
+                ],
+                "title": "BridgingSatkerResource"
+            },
+            "MemberStatus": {
+                "type": "string",
+                "enum": [
+                    "active",
+                    "inactive"
+                ],
+                "title": "MemberStatus"
+            },
+            "MembershipStatus": {
+                "type": "string",
+                "description": "Status keanggotaan mengikuti USIPA. Terpisah dari `MemberStatus` (boleh tidaknya akun dipakai).\n",
+                "enum": [
+                    "active",
+                    "mutation",
+                    "retired",
+                    "deceased"
+                ],
+                "title": "MembershipStatus"
+            }
+        },
+        "responses": {
+            "ValidationException": {
+                "description": "Validation error",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ApiError"
+                        }
+                    }
+                },
+                "headers": {
+                    "X-Request-Id": {
+                        "$ref": "#/components/headers/X-Request-Id"
+                    }
+                }
             }
         },
         "headers": {

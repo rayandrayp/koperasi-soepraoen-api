@@ -206,7 +206,8 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Penolakan dari middleware grup `bridging` berlaku di setiap endpoint, tetapi tidak terbaca Scramble.
+     * Penolakan dari middleware grup `bridging` berlaku di setiap endpoint, tetapi tidak terbaca Scramble. Begitu pula
+     * 404 untuk endpoint yang mencari data menurut parameter path.
      */
     private function addBridgingErrors(OpenApi $openApi): void
     {
@@ -221,6 +222,9 @@ class AppServiceProvider extends ServiceProvider
             foreach ($path->operations as $operation) {
                 foreach ($errors as $code => $description) {
                     $operation->addResponse(Response::make($code)->setDescription($description));
+                }
+                if (str_contains($path->path, '{')) {
+                    $operation->addResponse(Response::make(404)->setDescription('`NOT_FOUND`: data tidak ditemukan.'));
                 }
             }
         }
