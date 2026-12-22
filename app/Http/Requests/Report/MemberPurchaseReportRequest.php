@@ -11,9 +11,11 @@ class MemberPurchaseReportRequest extends ReportRequest
     {
         return [
             ...parent::rules(),
-            /** Cari nomor atau nama anggota. */
+            /** Cari NRP (tepat) atau nama anggota. */
             'q' => ['sometimes', 'string', 'max:100'],
             'work_unit_id' => ['sometimes', 'integer'],
+            'rank_id' => ['sometimes', 'integer'],
+            'satker_id' => ['sometimes', 'integer'],
         ];
     }
 }

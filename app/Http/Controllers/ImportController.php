@@ -51,8 +51,9 @@ class ImportController extends Controller
     /**
      * Unggah impor anggota
      *
-     * Kolom wajib: `nama, unit_kerja, tanggal_bergabung`. Opsional: `no_anggota` (kosong = otomatis),
-     * `no_hp`, `potong_gaji`, `status` (`aktif`/`nonaktif`). Akun hasil impor belum punya password;
+     * Kolom wajib: `no_anggota` (NRP/NIP/No Anggota USIPA, 1–18 angka; jadi username login), `nama, unit_kerja, tanggal_bergabung`.
+     * Opsional: `no_hp`, `potong_gaji`, `status` (`aktif`/`nonaktif`), `id_pelanggan_usipa`, `pangkat`, `satker` (keduanya harus ada di master),
+     * `status_keanggotaan` (`aktif`/`mutasi`/`pensiun`/`meninggal dunia`; meninggal dunia = akun nonaktif). Akun hasil impor belum punya password;
      * terbitkan lewat reset password anggota.
      */
     public function storeMembers(StoreImportRequest $request): JsonResponse

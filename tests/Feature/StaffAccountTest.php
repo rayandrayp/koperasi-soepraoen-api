@@ -30,9 +30,9 @@ it('membuat akun kasir dengan password sementara yang wajib diganti', function (
         ->and(AuditLog::where('action', 'user.created')->firstOrFail()->new_values)->toEqual(['username' => 'kasir.dua', 'name' => 'Kasir Dua', 'role' => 'kasir']);
 });
 
-it('memvalidasi username unik dan tidak memakai awalan nomor anggota', function () {
+it('memvalidasi username unik dan tidak seluruhnya angka (dicadangkan untuk NRP)', function () {
     $this->postJson('/api/v1/users', ['username' => 'kasir.satu', 'name' => 'X', 'role' => 'kasir'])->assertJsonValidationErrors('username');
-    $this->postJson('/api/v1/users', ['username' => 'spr-0099', 'name' => 'X', 'role' => 'kasir'])->assertJsonValidationErrors('username');
+    $this->postJson('/api/v1/users', ['username' => '11960012340001', 'name' => 'X', 'role' => 'kasir'])->assertJsonValidationErrors('username');
     $this->postJson('/api/v1/users', ['username' => 'kasir dua', 'name' => 'X', 'role' => 'kasir'])->assertJsonValidationErrors('username');
     $this->postJson('/api/v1/users', ['username' => 'anggota1', 'name' => 'X', 'role' => 'anggota'])->assertJsonValidationErrors('role');
 });

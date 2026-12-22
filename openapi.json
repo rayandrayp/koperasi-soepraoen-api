@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.17.0",
+        "version": "0.18.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -2406,7 +2406,7 @@
         "/imports/members": {
             "post": {
                 "operationId": "imports.members.store",
-                "description": "Kolom wajib: `nama, unit_kerja, tanggal_bergabung`. Opsional: `no_anggota` (kosong = otomatis),\n`no_hp`, `potong_gaji`, `status` (`aktif`/`nonaktif`). Akun hasil impor belum punya password;\nterbitkan lewat reset password anggota.",
+                "description": "Kolom wajib: `no_anggota` (NRP/NIP/No Anggota USIPA, 1\u201318 angka; jadi username login), `nama, unit_kerja, tanggal_bergabung`.\nOpsional: `no_hp`, `potong_gaji`, `status` (`aktif`/`nonaktif`), `id_pelanggan_usipa`, `pangkat`, `satker` (keduanya harus ada di master),\n`status_keanggotaan` (`aktif`/`mutasi`/`pensiun`/`meninggal dunia`; meninggal dunia = akun nonaktif). Akun hasil impor belum punya password;\nterbitkan lewat reset password anggota.",
                 "summary": "Unggah impor anggota",
                 "tags": [
                     "Import"
@@ -4065,7 +4065,7 @@
                     {
                         "name": "q",
                         "in": "query",
-                        "description": "Cari nama (sebagian) atau nomor anggota.",
+                        "description": "Cari nama (sebagian) atau awal NRP/nomor anggota.",
                         "schema": {
                             "type": "string",
                             "maxLength": 100
@@ -4079,7 +4079,28 @@
                         }
                     },
                     {
+                        "name": "membership_status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/MembershipStatus"
+                        }
+                    },
+                    {
                         "name": "work_unit_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "rank_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "satker_id",
                         "in": "query",
                         "schema": {
                             "type": "integer"
@@ -4278,7 +4299,7 @@
             },
             "post": {
                 "operationId": "members.store",
-                "description": "Nomor anggota dibuat otomatis. Akun login dibuat dengan username = nomor anggota dan\npassword sementara yang hanya dikirim sekali di `meta.temporary_password`; anggota wajib menggantinya saat login pertama.\nSimpanan pokok pendaftaran (`SAVINGS_PRINCIPAL_AMOUNT`) langsung tercatat di simpanan anggota.",
+                "description": "`member_number` diisi NRP/NIP/No Anggota USIPA. Akun login dibuat dengan username = NRP dan\npassword sementara yang hanya dikirim sekali di `meta.temporary_password`; anggota wajib menggantinya saat login pertama.\nSimpanan pokok pendaftaran (`SAVINGS_PRINCIPAL_AMOUNT`) langsung tercatat di simpanan anggota.",
                 "summary": "Tambah anggota",
                 "tags": [
                     "Member"
@@ -4399,6 +4420,7 @@
             },
             "put": {
                 "operationId": "members.update",
+                "description": "NRP (`member_number`) yang diubah ikut mengganti username login dan tercatat di audit log.",
                 "summary": "Ubah data anggota",
                 "tags": [
                     "Member"
@@ -4415,6 +4437,7 @@
                     }
                 ],
                 "requestBody": {
+                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -4465,6 +4488,7 @@
         "/members/{member}/activate": {
             "post": {
                 "operationId": "members.activate",
+                "description": "Ditolak `MEMBER_DECEASED` bila status keanggotaan Meninggal Dunia.",
                 "summary": "Aktifkan anggota",
                 "tags": [
                     "Member"
@@ -4567,6 +4591,74 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/members/{member}/membership-status": {
+            "post": {
+                "operationId": "members.membership-status",
+                "description": "Status keanggotaan USIPA (Aktif/Mutasi/Pensiun/Meninggal Dunia), terpisah dari status akun. Meninggal Dunia\nsekaligus menonaktifkan akun dan mengakhiri sesinya; status lain tidak mengubah akun. Tercatat di audit log beserta alasan.",
+                "summary": "Ubah status keanggotaan",
+                "tags": [
+                    "Member"
+                ],
+                "parameters": [
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "description": "The member ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangeMembershipStatusRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`MemberResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/MemberResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -9368,6 +9460,338 @@
                 }
             }
         },
+        "/ranks": {
+            "get": {
+                "operationId": "ranks.index",
+                "description": "Bawaan urut `sort_order` (urutan dropdown USIPA).",
+                "summary": "Daftar pangkat",
+                "tags": [
+                    "Rank"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari berdasarkan nama (sebagian).",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "is_active",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "name",
+                                "created_at",
+                                "-name",
+                                "-created_at"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `RankResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/RankResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "ranks.store",
+                "summary": "Tambah pangkat",
+                "tags": [
+                    "Rank"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RankRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`RankResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RankResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/ranks/{rank}": {
+            "put": {
+                "operationId": "ranks.update",
+                "description": "Tidak ada hapus; nonaktifkan dengan `is_active: false`.",
+                "summary": "Ubah pangkat",
+                "tags": [
+                    "Rank"
+                ],
+                "parameters": [
+                    {
+                        "name": "rank",
+                        "in": "path",
+                        "required": true,
+                        "description": "The rank ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RankRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`RankResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RankResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/reports/dashboard": {
             "get": {
                 "operationId": "reports.dashboard",
@@ -12862,6 +13286,337 @@
                 }
             }
         },
+        "/satkers": {
+            "get": {
+                "operationId": "satkers.index",
+                "summary": "Daftar satker",
+                "tags": [
+                    "Satker"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari berdasarkan nama (sebagian).",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "is_active",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "name",
+                                "created_at",
+                                "-name",
+                                "-created_at"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `MasterDataResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/MasterDataResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "satkers.store",
+                "summary": "Tambah satker",
+                "tags": [
+                    "Satker"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SatkerRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`MasterDataResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/MasterDataResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/satkers/{satker}": {
+            "put": {
+                "operationId": "satkers.update",
+                "description": "Tidak ada hapus; nonaktifkan dengan `is_active: false`.",
+                "summary": "Ubah satker",
+                "tags": [
+                    "Satker"
+                ],
+                "parameters": [
+                    {
+                        "name": "satker",
+                        "in": "path",
+                        "required": true,
+                        "description": "The satker ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SatkerRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`MasterDataResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/MasterDataResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/savings-loans/summary": {
             "get": {
                 "operationId": "savings-loans.summary",
@@ -16118,7 +16873,7 @@
         "/reports/member-purchases": {
             "get": {
                 "operationId": "reports.member-purchases",
-                "description": "Per anggota dengan \u2265 1 penjualan selesai dalam rentang (kasir dan online): jumlah transaksi, nominal per cara bayar\n(`credit` dan `coupon` selalu 0 sampai fiturnya ada; `transfer` = QRIS), total belanja, dan jasa. Transaksi tanpa\nanggota tidak masuk. `nrp` dan `rank` null sampai data NRP/pangkat anggota tersedia. `totals` dari seluruh hasil filter.",
+                "description": "Per anggota dengan \u2265 1 penjualan selesai dalam rentang (kasir dan online): jumlah transaksi, nominal per cara bayar\n(`credit` dan `coupon` selalu 0 sampai fiturnya ada; `transfer` = QRIS), total belanja, dan jasa. Transaksi tanpa\nanggota tidak masuk. `nrp` = NRP (`member_number`); `rank` null bila pangkat belum diisi. `totals` dari seluruh hasil filter.",
                 "summary": "Rekapitulasi belanja anggota",
                 "tags": [
                     "StoreReport"
@@ -16191,7 +16946,7 @@
                     {
                         "name": "q",
                         "in": "query",
-                        "description": "Cari nomor atau nama anggota.",
+                        "description": "Cari NRP (tepat) atau nama anggota.",
                         "schema": {
                             "type": "string",
                             "maxLength": 100
@@ -16199,6 +16954,20 @@
                     },
                     {
                         "name": "work_unit_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "rank_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "satker_id",
                         "in": "query",
                         "schema": {
                             "type": "integer"
@@ -16231,10 +17000,7 @@
                                                                 "type": "string"
                                                             },
                                                             "nrp": {
-                                                                "type": [
-                                                                    "string",
-                                                                    "null"
-                                                                ]
+                                                                "type": "string"
                                                             },
                                                             "rank": {
                                                                 "type": [
@@ -19285,6 +20051,7 @@
                             "SUPERVISOR_AUTH_FAILED",
                             "LAST_ADMIN_REQUIRED",
                             "USER_HAS_OPEN_SHIFT",
+                            "MEMBER_DECEASED",
                             "LOAN_NOT_ELIGIBLE",
                             "LOAN_INVALID_STATUS",
                             "SAVINGS_ALREADY_REVERSED",
@@ -19685,6 +20452,24 @@
                     "name"
                 ],
                 "title": "CategoryRequest"
+            },
+            "ChangeMembershipStatusRequest": {
+                "type": "object",
+                "properties": {
+                    "membership_status": {
+                        "$ref": "#/components/schemas/MembershipStatus"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "membership_status",
+                    "reason"
+                ],
+                "title": "ChangeMembershipStatusRequest"
             },
             "ChangePasswordRequest": {
                 "type": "object",
@@ -20726,7 +21511,7 @@
                 "properties": {
                     "username": {
                         "type": "string",
-                        "description": "Username staf, atau nomor anggota (mis. `SPR-0001`) untuk anggota.",
+                        "description": "Username staf, atau NRP/NIP/No Anggota USIPA untuk anggota.",
                         "maxLength": 50
                     },
                     "password": {
@@ -20767,13 +21552,41 @@
                         "type": "integer"
                     },
                     "member_number": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "NRP/NIP/No Anggota USIPA; juga username login anggota."
+                    },
+                    "usipa_customer_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "ID Pelanggan USIPA; null sampai diisi."
                     },
                     "name": {
                         "type": "string"
                     },
+                    "rank": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/RankResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "work_unit": {
                         "$ref": "#/components/schemas/MasterDataResource"
+                    },
+                    "satker": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MasterDataResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "phone": {
                         "type": [
@@ -20782,7 +21595,12 @@
                         ]
                     },
                     "status": {
+                        "description": "Status akun: boleh login dan memakai saldo atau tidak.",
                         "$ref": "#/components/schemas/MemberStatus"
+                    },
+                    "membership_status": {
+                        "description": "Status keanggotaan USIPA.",
+                        "$ref": "#/components/schemas/MembershipStatus"
                     },
                     "joined_at": {
                         "type": "string"
@@ -20824,10 +21642,14 @@
                 "required": [
                     "id",
                     "member_number",
+                    "usipa_customer_id",
                     "name",
+                    "rank",
                     "work_unit",
+                    "satker",
                     "phone",
                     "status",
+                    "membership_status",
                     "joined_at",
                     "salary_deduction_amount",
                     "balance",
@@ -20843,6 +21665,17 @@
                     "inactive"
                 ],
                 "title": "MemberStatus"
+            },
+            "MembershipStatus": {
+                "type": "string",
+                "description": "Status keanggotaan mengikuti USIPA. Terpisah dari `MemberStatus` (boleh tidaknya akun dipakai).\n",
+                "enum": [
+                    "active",
+                    "mutation",
+                    "retired",
+                    "deceased"
+                ],
+                "title": "MembershipStatus"
             },
             "OpenShiftRequest": {
                 "type": "object",
@@ -21840,6 +22673,68 @@
                 ],
                 "title": "QrisPaymentResource"
             },
+            "RankRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "sort_order": {
+                        "type": "integer",
+                        "description": "Urutan tampil (mengikuti dropdown USIPA).",
+                        "minimum": 0,
+                        "maximum": 65535
+                    },
+                    "deduction_amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Nominal potongan per pangkat di USIPA (rupiah); null bila tidak ada.",
+                        "minimum": 0
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "name"
+                ],
+                "title": "RankRequest"
+            },
+            "RankResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "sort_order": {
+                        "type": "integer"
+                    },
+                    "deduction_amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Nominal potongan per pangkat di USIPA (rupiah); null bila tidak ada."
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "sort_order",
+                    "deduction_amount",
+                    "is_active"
+                ],
+                "title": "RankResource"
+            },
             "RejectLoanRequest": {
                 "type": "object",
                 "properties": {
@@ -22666,6 +23561,22 @@
                     "returned"
                 ],
                 "title": "SaleStatus"
+            },
+            "SatkerRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "name"
+                ],
+                "title": "SatkerRequest"
             },
             "SavingKind": {
                 "type": "string",
@@ -23545,14 +24456,38 @@
             "StoreMemberRequest": {
                 "type": "object",
                 "properties": {
+                    "member_number": {
+                        "type": "string",
+                        "description": "NRP/NIP/No Anggota USIPA (1\u201318 angka); sekaligus username login anggota.",
+                        "pattern": "^\\d{1,18}$"
+                    },
+                    "usipa_customer_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 30
+                    },
                     "name": {
                         "type": "string",
                         "pattern": "^[\\pL\\s'.,-]+$",
                         "minLength": 3,
                         "maxLength": 100
                     },
+                    "rank_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "work_unit_id": {
                         "type": "integer"
+                    },
+                    "satker_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "phone": {
                         "type": [
@@ -23572,6 +24507,7 @@
                     }
                 },
                 "required": [
+                    "member_number",
                     "name",
                     "work_unit_id",
                     "joined_at",
@@ -23993,7 +24929,7 @@
                 "properties": {
                     "username": {
                         "type": "string",
-                        "description": "Huruf, angka, titik, garis bawah, atau tanda hubung; tidak dapat diubah. Awalan `SPR-` dicadangkan untuk nomor anggota.",
+                        "description": "Huruf, angka, titik, garis bawah, atau tanda hubung; tidak dapat diubah. Username yang seluruhnya angka dicadangkan untuk NRP anggota.",
                         "pattern": "^[A-Za-z0-9._-]+$",
                         "minLength": 3,
                         "maxLength": 50
@@ -24188,16 +25124,40 @@
             },
             "UpdateMemberRequest": {
                 "type": "object",
-                "description": "Status diubah lewat endpoint activate/deactivate, bukan di sini.",
+                "description": "Status akun diubah lewat activate/deactivate dan status keanggotaan lewat membership-status, bukan di sini.",
                 "properties": {
+                    "member_number": {
+                        "type": "string",
+                        "description": "NRP/NIP/No Anggota USIPA (1\u201318 angka); sekaligus username login anggota.",
+                        "pattern": "^\\d{1,18}$"
+                    },
+                    "usipa_customer_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 30
+                    },
                     "name": {
                         "type": "string",
                         "pattern": "^[\\pL\\s'.,-]+$",
                         "minLength": 3,
                         "maxLength": 100
                     },
+                    "rank_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "work_unit_id": {
                         "type": "integer"
+                    },
+                    "satker_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "phone": {
                         "type": [
@@ -24216,6 +25176,13 @@
                         "maximum": 2000000
                     }
                 },
+                "required": [
+                    "member_number",
+                    "name",
+                    "work_unit_id",
+                    "joined_at",
+                    "salary_deduction_amount"
+                ],
                 "title": "UpdateMemberRequest"
             },
             "UpdateProductPhotoRequest": {

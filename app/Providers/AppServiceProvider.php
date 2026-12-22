@@ -10,9 +10,11 @@ use App\Models\ImportBatch;
 use App\Models\Loan;
 use App\Models\Order;
 use App\Models\Purchase;
+use App\Models\Rank;
 use App\Models\SalaryTopupBatch;
 use App\Models\Sale;
 use App\Models\SaleReversal;
+use App\Models\Satker;
 use App\Models\SavingsAccount;
 use App\Models\SavingsLoanPosting;
 use App\Models\StockAdjustment;
@@ -70,7 +72,7 @@ class AppServiceProvider extends ServiceProvider
     {
         ProductionGuard::enforce($this->app);
 
-        foreach ([WorkUnit::class, Category::class, Unit::class] as $model) {
+        foreach ([WorkUnit::class, Category::class, Unit::class, Rank::class, Satker::class] as $model) {
             Gate::policy($model, MasterDataPolicy::class);
         }
 

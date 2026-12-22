@@ -80,6 +80,7 @@ enum ErrorCode: string
     case SupervisorAuthFailed = 'SUPERVISOR_AUTH_FAILED';
     case LastAdminRequired = 'LAST_ADMIN_REQUIRED';
     case UserHasOpenShift = 'USER_HAS_OPEN_SHIFT';
+    case MemberDeceased = 'MEMBER_DECEASED';
 
     // Simpan pinjam
     case LoanNotEligible = 'LOAN_NOT_ELIGIBLE';

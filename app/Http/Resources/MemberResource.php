@@ -18,11 +18,19 @@ class MemberResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            /** NRP/NIP/No Anggota USIPA; juga username login anggota. */
             'member_number' => $this->member_number,
+            /** ID Pelanggan USIPA; null sampai diisi. */
+            'usipa_customer_id' => $this->usipa_customer_id,
             'name' => $this->name,
+            'rank' => $this->rank === null ? null : new RankResource($this->rank),
             'work_unit' => new MasterDataResource($this->workUnit),
+            'satker' => $this->satker === null ? null : new MasterDataResource($this->satker),
             'phone' => $this->phone,
+            /** Status akun: boleh login dan memakai saldo atau tidak. */
             'status' => $this->status,
+            /** Status keanggotaan USIPA. */
+            'membership_status' => $this->membership_status,
             'joined_at' => $this->joined_at->toDateString(),
             'salary_deduction_amount' => $this->salary_deduction_amount,
             /** Saldo belanja saat ini (rupiah). */

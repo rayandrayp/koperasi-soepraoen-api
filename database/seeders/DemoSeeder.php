@@ -7,6 +7,8 @@ use App\Enums\StockMovementType;
 use App\Enums\WalletTransactionType;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Rank;
+use App\Models\Satker;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\WorkUnit;
@@ -66,7 +68,7 @@ class DemoSeeder extends Seeder
             return;
         }
 
-        $this->call(RoleSeeder::class);
+        $this->call([RoleSeeder::class, UsipaReferenceSeeder::class]);
 
         $password = (string) config('koperasi.demo_password');
 
@@ -96,10 +98,13 @@ class DemoSeeder extends Seeder
             );
             $cashier->assignRole(Role::Kasir->value);
 
-            foreach (self::MEMBERS as [$name, $workUnit, $balance]) {
+            foreach (self::MEMBERS as $i => [$name, $workUnit, $balance]) {
                 $member = $members->create([
+                    'member_number' => (string) (21010001 + $i),
                     'name' => $name,
                     'work_unit_id' => WorkUnit::query()->firstOrCreate(['name' => $workUnit], ['is_active' => true])->id,
+                    'rank_id' => Rank::query()->where('name', UsipaReferenceSeeder::RANKS[8 + $i])->value('id'),
+                    'satker_id' => Satker::query()->where('name', UsipaReferenceSeeder::SATKERS[0])->value('id'),
                     'joined_at' => now()->subYear()->toDateString(),
                     'salary_deduction_amount' => 100000,
                 ], withPassword: false)['member'];
@@ -112,6 +117,6 @@ class DemoSeeder extends Seeder
             }
         });
 
-        $this->command?->info('Data demo dibuat: 12 produk, kasir.demo, dan 10 anggota (username = nomor anggota).');
+        $this->command?->info('Data demo dibuat: 12 produk, kasir.demo, dan 10 anggota (username = NRP 21010001–21010010).');
     }
 }

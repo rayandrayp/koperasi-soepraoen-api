@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,22 +14,28 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
- * @property string $member_number
+ * @property string $member_number NRP/NIP/No Anggota USIPA
+ * @property string|null $usipa_customer_id
  * @property int $user_id
  * @property string $name
+ * @property int|null $rank_id
  * @property int $work_unit_id
+ * @property int|null $satker_id
  * @property string|null $phone
  * @property MemberStatus $status
+ * @property MembershipStatus $membership_status
  * @property Carbon $joined_at
  * @property int $salary_deduction_amount
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read User $user
  * @property-read WorkUnit $workUnit
+ * @property-read Rank|null $rank
+ * @property-read Satker|null $satker
  * @property-read Wallet $wallet
  * @property-read SavingsAccount $savingsAccount
  */
-#[Fillable(['member_number', 'user_id', 'name', 'work_unit_id', 'phone', 'status', 'joined_at', 'salary_deduction_amount'])]
+#[Fillable(['member_number', 'usipa_customer_id', 'user_id', 'name', 'rank_id', 'work_unit_id', 'satker_id', 'phone', 'status', 'membership_status', 'joined_at', 'salary_deduction_amount'])]
 class Member extends Model
 {
     /** @use HasFactory<MemberFactory> */
@@ -52,6 +59,7 @@ class Member extends Model
     {
         return [
             'status' => MemberStatus::class,
+            'membership_status' => MembershipStatus::class,
             'joined_at' => 'date',
             'salary_deduction_amount' => 'integer',
         ];
@@ -71,6 +79,22 @@ class Member extends Model
     public function workUnit(): BelongsTo
     {
         return $this->belongsTo(WorkUnit::class);
+    }
+
+    /**
+     * @return BelongsTo<Rank, $this>
+     */
+    public function rank(): BelongsTo
+    {
+        return $this->belongsTo(Rank::class);
+    }
+
+    /**
+     * @return BelongsTo<Satker, $this>
+     */
+    public function satker(): BelongsTo
+    {
+        return $this->belongsTo(Satker::class);
     }
 
     /**
