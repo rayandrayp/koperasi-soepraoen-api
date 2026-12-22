@@ -2,6 +2,28 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.23.0 — 2026-12-23 (laporan dan impor kredit belanja, KB3)
+
+Laporan kredit belanja format PUSKOPAD, kartu angsuran, kwitansi, dan impor kredit lama. Rincian keputusan di `docs/ASUMSI.md`, bagian KB3.
+
+**Baru**
+- `GET /reports/store-credit-limits` (filter `q`, `rank_id`, `satker_id`, `with_credit`): limit, terpakai, dan sisa limit anggota aktif.
+- `GET /reports/store-credit-overdue` (filter `q`): angsuran kredit menunggak, satu baris per bulan, dengan sisa keseluruhan kredit. Respons memuat `as_of` dan `cutoff`.
+- `GET /reports/store-credit-customers` (filter `q`, `status` = `current`/`overdue`/`paid_off`): jumlah kredit, sisa hutang, tunggakan, dan status per anggota.
+- Ketiga laporan mendukung `format=csv|xlsx|pdf`.
+- `GET /store-credits/{id}/card?format=pdf|xlsx|csv`: kartu angsuran satu kredit (`format` wajib).
+- `GET /store-credit-payments/{id}/receipt`: data kwitansi pembayaran angsuran (`StoreCreditPaymentReceiptResource`), termasuk sisa hutang sesudah pembayaran itu.
+- `POST /imports/opening-store-credits`: impor kredit belanja yang masih berjalan di PUSKOPAD (tipe impor `opening_store_credits`, commit wajib `control_total` = total sisa pokok).
+- Jenis pembayaran kredit `migration` (angsuran yang sudah terbayar di PUSKOPAD).
+
+**Berubah**
+- `StoreCreditResource`: `legacy_number`; `sale` bernilai null untuk kredit hasil impor.
+
+**Yang perlu disesuaikan di frontend**
+- Menu laporan: tiga laporan kredit baru.
+- Detail kredit (admin): tombol cetak kartu angsuran, cetak kwitansi dari riwayat pembayaran, dan tampilan kredit impor tanpa penjualan (tampilkan nomor PUSKOPAD).
+- Halaman impor: jenis impor kredit belanja lama.
+
 ## 0.22.0 — 2026-12-23 (kredit belanja di potong gaji, KB2)
 
 Angsuran kredit belanja kini ikut potong gaji simpan pinjam dan bisa dibayar tunai. Rincian keputusan di `docs/ASUMSI.md`, bagian KB2.

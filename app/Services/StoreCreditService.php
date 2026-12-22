@@ -15,6 +15,7 @@ use App\Models\StoreCreditInstallment;
 use App\Models\StoreCreditPayment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -267,7 +268,7 @@ class StoreCreditService
         StoreCreditPaymentType $type,
         array $installments,
         string $description,
-        User $actor,
+        ?User $actor = null,
         ?string $idempotencyKey = null,
         ?SavingsLoanPosting $posting = null,
     ): StoreCreditPayment {
@@ -288,7 +289,7 @@ class StoreCreditService
             'service' => $service,
             'description' => mb_substr($description, 0, 255),
             'idempotency_key' => $idempotencyKey,
-            'user_id' => $actor->id,
+            'user_id' => $actor !== null ? $actor->id : (is_int(Auth::id()) ? Auth::id() : null),
             'savings_loan_posting_id' => $posting?->id,
         ]);
 

@@ -103,6 +103,22 @@ class ImportController extends Controller
     }
 
     /**
+     * Unggah impor kredit belanja lama
+     *
+     * Kredit belanja yang masih berjalan di PUSKOPAD (posisi 31 Desember 2026). Kolom wajib: `no_anggota`,
+     * `tanggal_kredit` (YYYY-MM-DD), `nominal`, `tenor` (1–60), `jasa_persen` (flat per bulan dari pokok, mis. `1`),
+     * `periode_angsuran_pertama` (YYYY-MM), `angsuran_terbayar`, `sisa_pokok`. Opsional: `no_kredit_lama` (unik).
+     * Jadwal dibentuk ulang seperti impor pinjaman; angsuran terbayar dicatat sebagai pembayaran `migration`.
+     * Angsuran belum dibayar yang periodenya sudah lewat langsung menjadi tunggakan. Limit kredit tidak diperiksa.
+     * Commit wajib `control_total` (total sisa pokok) dan ditolak `RECONCILIATION_MISMATCH` bila ada baris
+     * bermasalah atau total berbeda.
+     */
+    public function storeOpeningStoreCredits(StoreImportRequest $request): JsonResponse
+    {
+        return $this->store($request, ImportType::OpeningStoreCredits);
+    }
+
+    /**
      * Ringkasan impor
      */
     public function show(ImportBatch $import): ImportBatchResource

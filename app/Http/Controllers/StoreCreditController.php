@@ -7,12 +7,22 @@ use App\Http\OpenApi\IdempotencyKeyHeader;
 use App\Http\OpenApi\IdempotentReplayedHeader;
 use App\Http\Requests\StoreCredit\ListStoreCreditsRequest;
 use App\Http\Requests\StoreCredit\PayStoreCreditInstallmentRequest;
+use App\Http\Requests\StoreCredit\StoreCreditCardRequest;
+use App\Http\Resources\StoreCreditPaymentReceiptResource;
 use App\Http\Resources\StoreCreditPaymentResource;
 use App\Http\Resources\StoreCreditResource;
 use App\Http\Resources\StoreCreditSummaryResource;
+use App\Http\Support\Export\Column;
+use App\Http\Support\Export\ColumnType;
+use App\Http\Support\Export\ExportFormat;
+use App\Http\Support\Export\Formatter;
+use App\Http\Support\Export\Report;
 use App\Http\Support\ListQuery;
+use App\Http\Support\LocalDate;
 use App\Models\Member;
 use App\Models\StoreCredit;
+use App\Models\StoreCreditInstallment;
+use App\Models\StoreCreditPayment;
 use App\Models\User;
 use App\Services\SavingsLoanPeriods;
 use App\Services\StoreCreditService;
@@ -20,6 +30,7 @@ use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Kredit belanja potong gaji (admin): daftar kredit, rincian angsuran, dan limit anggota.
@@ -93,6 +104,50 @@ class StoreCreditController extends Controller
     }
 
     /**
+     * Kartu angsuran kredit belanja
+     *
+     * Dokumen satu kredit: data anggota dan kredit, lalu jadwal angsuran beserta tanggal dan cara bayar. Angsuran yang
+     * gagal potong gaji mencantumkan alasannya. `format` wajib: `pdf`, `xlsx`, atau `csv`.
+     */
+    public function card(StoreCreditCardRequest $request, StoreCredit $storeCredit): HttpResponse
+    {
+        Gate::authorize('view', $storeCredit);
+
+        $storeCredit->load(['member.rank', 'sale', 'installments', 'payments']);
+        $payments = $storeCredit->payments->keyBy('id');
+        $payment = fn (StoreCreditInstallment $installment) => $installment->store_credit_payment_id === null ? null : $payments->get($installment->store_credit_payment_id);
+        $remaining = $storeCredit->installments->whereNull('paid_at');
+
+        return Report::make('Kartu Angsuran Kredit', "kartu-angsuran-{$storeCredit->number}.csv")
+            ->periodText('Posisi '.Formatter::longDate(LocalDate::today()), $storeCredit->number)
+            ->portrait()
+            ->approver()
+            ->filter('Nama anggota', $storeCredit->member->name)
+            ->filter('NRP/NIP', $storeCredit->member->member_number)
+            ->filter('Pangkat', $storeCredit->member->rank?->name)
+            ->filter('No kredit', $storeCredit->number)
+            ->filter('No kredit PUSKOPAD', $storeCredit->legacy_number)
+            ->filter('No penjualan', $storeCredit->sale?->number)
+            ->filter('Tanggal kredit', Formatter::display($storeCredit->created_at, ColumnType::Date))
+            ->filter('Status', Formatter::display($storeCredit->status, ColumnType::Text))
+            ->summary('Pokok', $storeCredit->amount)
+            ->summary('Tenor (bulan)', $storeCredit->tenor, ColumnType::Integer)
+            ->summary('Total jasa', $storeCredit->total_service)
+            ->summary('Sisa hutang', (int) $remaining->sum(fn (StoreCreditInstallment $installment) => $installment->total()))
+            ->table('Jadwal angsuran', [
+                Column::integer('angsuran_ke', 'Ke', fn (StoreCreditInstallment $i) => $i->number)->width(6),
+                Column::period('periode', 'Periode', fn (StoreCreditInstallment $i) => $i->period)->width(14),
+                Column::money('pokok', 'Pokok', fn (StoreCreditInstallment $i) => $i->principal)->withTotal(),
+                Column::money('jasa', 'Jasa', fn (StoreCreditInstallment $i) => $i->service)->withTotal(),
+                Column::money('total', 'Total', fn (StoreCreditInstallment $i) => $i->total())->withTotal(),
+                Column::date('tanggal_bayar', 'Tgl Bayar', fn (StoreCreditInstallment $i) => $i->paid_at),
+                Column::text('cara_bayar', 'Cara Bayar', fn (StoreCreditInstallment $i) => $payment($i)?->type)->width(16),
+                Column::text('keterangan', 'Keterangan', fn (StoreCreditInstallment $i) => $i->paid_at === null ? $i->deduction_failure : null)->width(24)->wrap(),
+            ], $storeCredit->installments->sortBy('number')->values())
+            ->download($request, ExportFormat::from($request->string('format')->value()));
+    }
+
+    /**
      * Limit kredit anggota
      *
      * Limit efektif (batas khusus anggota → batas pangkat → batas bawaan), terpakai, sisa, dan status tunggakan.
@@ -103,5 +158,18 @@ class StoreCreditController extends Controller
         Gate::authorize('viewAny', StoreCredit::class);
 
         return new StoreCreditSummaryResource($this->credits->overview($member->load('rank')));
+    }
+
+    /**
+     * Kwitansi pembayaran angsuran kredit
+     *
+     * Data kwitansi satu pembayaran (tunai, potong gaji, atau migrasi) untuk dicetak frontend, termasuk sisa hutang
+     * kredit sesudah pembayaran itu.
+     */
+    public function receipt(StoreCreditPayment $storeCreditPayment): StoreCreditPaymentReceiptResource
+    {
+        Gate::authorize('view', $storeCreditPayment->credit);
+
+        return new StoreCreditPaymentReceiptResource($storeCreditPayment->load(['credit.member', 'credit.installments', 'installments', 'user']));
     }
 }

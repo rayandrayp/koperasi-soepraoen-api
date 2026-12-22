@@ -730,6 +730,23 @@ Kontrak API 0.22.0. Jawaban yang disetujui: kolom `kredit_belanja` ditambahkan d
 **Void/retur**
 - Penjualan berkredit yang sudah ada angsuran dibayar ditolak `STORE_CREDIT_HAS_PAYMENTS` (409); pengembaliannya diselesaikan di luar sistem.
 
+## KB3 — laporan dan impor kredit belanja (rencana disetujui pemilik proyek, 2026-12-23)
+
+Kontrak API 0.23.0. Jawaban yang disetujui: template CSV buatan sendiri (belum ada contoh ekspor PUSKOPAD), tunggakan lama langsung menunggak, limit tidak diperiksa saat impor, laporan macet hanya posisi hari ini, kwitansi angsuran ikut KB3.
+
+**Laporan**
+- Semua laporan kredit memakai posisi saat laporan dibuat dan hanya untuk admin. Tunggakan memakai batas yang sama dengan potong gaji (`SavingsLoanPeriods::overdueCutoff`).
+- Limit: hanya anggota aktif. Terpakai = pokok angsuran kredit berjalan yang belum dibayar (sama dengan limit di kasir); sisa limit tidak pernah negatif.
+- Angsuran macet: "No Transaksi" diisi nomor kredit PUSKOPAD bila ada, selain itu nomor kredit sistem. Sisa keseluruhan berulang di setiap bulan menunggak, jadi tidak dijumlah di baris total tabel; ringkasan menjumlah sisa tiap kredit sekali.
+- Pelanggan: anggota dengan kredit berjalan atau lunas (kredit dibatalkan tidak dihitung). Jumlah transaksi = jumlah kredit. Status Menunggak bila ada tunggakan, Lancar bila masih ada sisa tanpa tunggakan, Lunas bila tidak ada sisa.
+- Kartu angsuran memakai format dokumen laporan yang sama (kop, tanda tangan pengurus). Kwitansi menghitung sisa hutang sesudah pembayaran itu, sehingga kwitansi lama tetap menunjukkan sisa saat itu.
+
+**Impor kredit lama**
+- Kolom: `no_anggota, no_kredit_lama (opsional), tanggal_kredit, nominal, tenor, jasa_persen, periode_angsuran_pertama, angsuran_terbayar, sisa_pokok`. Pembagian pokok dan jasa sama dengan impor pinjaman berjalan; jasa flat dari nominal.
+- Tenor 1–60 bulan (tidak dibatasi pilihan tenor kredit baru, karena kredit lama bisa memakai aturan lama). Satu anggota boleh punya beberapa kredit lama.
+- `store_credits.sale_id` kini boleh null untuk kredit impor; `legacy_number` unik; `created_at` = tanggal kredit. Nomor kredit `KRD-L{batch}-{baris}`.
+- Angsuran terbayar dicatat sebagai satu pembayaran `migration` atas nama admin yang meng-commit. Commit wajib total kontrol sisa pokok dan berkas tanpa baris bermasalah.
+
 ## Belum diputuskan / diketahui terbuka
 - **Persen jasa dan batas kredit belanja per pangkat** (KB1) perlu ditetapkan pengurus. Sampai ada keputusan, jasa 0 dan batas bawaan 0.
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.

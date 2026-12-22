@@ -208,6 +208,24 @@ Batas kredit diatur per pangkat atau per anggota (`credit_limit`). Untuk yang be
 
 Angsuran kredit ikut daftar potong gaji simpan pinjam (kolom `kredit_belanja`), dialokasikan setelah simpanan wajib dan angsuran pinjaman. Tunggakan dibayar tunai lewat `POST /api/v1/store-credits/{id}/installments/pay`.
 
+Laporan (admin, JSON atau `format=csv|xlsx|pdf`): `GET /api/v1/reports/store-credit-limits`, `/reports/store-credit-overdue`, dan `/reports/store-credit-customers`. Kartu angsuran per kredit: `GET /api/v1/store-credits/{id}/card?format=pdf`. Kwitansi pembayaran: `GET /api/v1/store-credit-payments/{id}/receipt`.
+
+Kredit yang masih berjalan di PUSKOPAD diimpor lewat `POST /api/v1/imports/opening-store-credits`:
+
+| Kolom | Wajib | Keterangan |
+|---|---|---|
+| `no_anggota` | ya | Anggota harus sudah ada; boleh lebih dari satu kredit per anggota |
+| `no_kredit_lama` | tidak | Nomor kredit di PUSKOPAD; unik, tidak boleh diimpor dua kali |
+| `tanggal_kredit` | ya | Tanggal kredit dibuat; tidak boleh di masa depan |
+| `nominal` | ya | Pokok kredit, rupiah bulat |
+| `tenor` | ya | 1–60 bulan |
+| `jasa_persen` | ya | Jasa flat per bulan dari pokok, mis. `1` atau `1,5` |
+| `periode_angsuran_pertama` | ya | `YYYY-MM` |
+| `angsuran_terbayar` | ya | Jumlah angsuran yang sudah dibayar; harus kurang dari tenor |
+| `sisa_pokok` | ya | Pokok yang belum dibayar |
+
+Jadwal dibentuk ulang dengan rumus kredit belanja; angsuran terbayar dicatat sebagai satu pembayaran `migration`. Angsuran yang belum dibayar dan periodenya sudah lewat langsung menjadi tunggakan. Limit kredit tidak diperiksa. Commit wajib `{ "control_total": <total sisa pokok> }`.
+
 ## QRIS (payment gateway)
 
 QRIS dibayar lebih dulu, baru penjualan dibuat:

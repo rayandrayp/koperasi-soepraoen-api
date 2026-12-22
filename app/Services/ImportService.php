@@ -12,6 +12,7 @@ use App\Imports\MemberImporter;
 use App\Imports\OpeningBalanceImporter;
 use App\Imports\OpeningLoanImporter;
 use App\Imports\OpeningSavingsImporter;
+use App\Imports\OpeningStoreCreditImporter;
 use App\Imports\ProductImporter;
 use App\Models\ImportBatch;
 use App\Models\ImportRow;
@@ -33,6 +34,7 @@ class ImportService
         'opening_balances' => 'saldo',
         'opening_savings' => 'total',
         'opening_loans' => 'sisa_pokok',
+        'opening_store_credits' => 'sisa_pokok',
     ];
 
     public function __construct(
@@ -237,6 +239,7 @@ class ImportService
             ImportType::OpeningBalances => OpeningBalanceImporter::class,
             ImportType::OpeningSavings => OpeningSavingsImporter::class,
             ImportType::OpeningLoans => OpeningLoanImporter::class,
+            ImportType::OpeningStoreCredits => OpeningStoreCreditImporter::class,
         });
     }
 }

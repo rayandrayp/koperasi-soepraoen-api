@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SaleSource;
 use App\Enums\SaleStatus;
+use App\Enums\StoreCreditStatus;
 use App\Http\Support\ReportRange;
 use App\Models\Member;
 use App\Models\Order;
@@ -305,5 +306,96 @@ class ReportService
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->where('sales.status', SaleStatus::Completed->value)
             ->whereBetween('sales.completed_at', [$range->startUtc(), $range->endUtc()]);
+    }
+
+    /**
+     * Limit kredit belanja anggota aktif: batas (khusus anggota, lalu pangkat, lalu bawaan), terpakai (pokok angsuran
+     * kredit aktif yang belum dibayar), dan sisa.
+     */
+    public function storeCreditLimits(?string $search, ?int $rankId, ?int $satkerId, bool $withCreditOnly): QueryBuilder
+    {
+        $default = max(0, (int) config('koperasi.store_credit.default_limit'));
+
+        return DB::table('members')
+            ->leftJoinSub($this->unpaidCreditInstallments()->groupBy('store_credits.member_id')
+                ->selectRaw('store_credits.member_id, SUM(store_credit_installments.principal) AS used'), 'u', 'u.member_id', '=', 'members.id')
+            ->leftJoin('ranks', 'ranks.id', '=', 'members.rank_id')
+            ->leftJoin('satkers', 'satkers.id', '=', 'members.satker_id')
+            ->where('members.status', MemberStatus::Active->value)
+            ->tap(fn (QueryBuilder $q) => $this->filterMembers($q, $search, $rankId, $satkerId))
+            ->when($withCreditOnly, fn (QueryBuilder $q) => $q->where('u.used', '>', 0))
+            ->select('members.id', 'members.member_number', 'members.name', 'ranks.name AS rank_name', 'satkers.name AS satker_name')
+            ->selectRaw('COALESCE(members.credit_limit, ranks.credit_limit, ?) AS credit_limit', [$default])
+            ->selectRaw("CASE WHEN members.credit_limit IS NOT NULL THEN 'member' WHEN ranks.credit_limit IS NOT NULL THEN 'rank' ELSE 'default' END AS limit_source")
+            ->selectRaw('COALESCE(u.used, 0) AS used')
+            ->selectRaw('GREATEST(CAST(COALESCE(members.credit_limit, ranks.credit_limit, ?) AS SIGNED) - CAST(COALESCE(u.used, 0) AS SIGNED), 0) AS available', [$default])
+            ->orderBy('members.name')
+            ->orderBy('members.id');
+    }
+
+    /**
+     * Angsuran kredit belanja yang menunggak (belum dibayar, periode sebelum batas tunggakan), satu baris per bulan,
+     * beserta sisa keseluruhan kreditnya.
+     */
+    public function storeCreditOverdue(string $cutoff, ?string $search): QueryBuilder
+    {
+        $remaining = $this->unpaidCreditInstallments()->groupBy('store_credit_installments.store_credit_id')
+            ->selectRaw('store_credit_installments.store_credit_id, SUM(store_credit_installments.principal) AS principal, SUM(store_credit_installments.service) AS service');
+
+        return $this->unpaidCreditInstallments()
+            ->where('store_credit_installments.period', '<', $cutoff)
+            ->join('members', 'members.id', '=', 'store_credits.member_id')
+            ->joinSub($remaining, 'r', 'r.store_credit_id', '=', 'store_credits.id')
+            ->tap(fn (QueryBuilder $q) => $this->filterMembers($q, $search, null, null))
+            ->select('members.id AS member_id', 'members.member_number', 'members.name', 'store_credits.id AS credit_id', 'store_credits.number', 'store_credits.legacy_number', 'store_credits.created_at')
+            ->selectRaw('r.principal AS remaining_principal, r.service AS remaining_service')
+            ->addSelect('store_credit_installments.number AS installment_number', 'store_credit_installments.period', 'store_credit_installments.principal', 'store_credit_installments.service', 'store_credit_installments.deduction_failure')
+            ->orderBy('members.name')
+            ->orderBy('store_credits.id')
+            ->orderBy('store_credit_installments.number');
+    }
+
+    /**
+     * Anggota yang pernah memakai kredit belanja (kredit dibatalkan tidak dihitung): jumlah kredit, sisa hutang
+     * (pokok + jasa belum dibayar), tunggakan, dan status `overdue` / `current` / `paid_off`.
+     */
+    public function storeCreditCustomers(string $cutoff, ?string $search, ?string $status): QueryBuilder
+    {
+        $credits = DB::table('store_credits')
+            ->whereIn('status', [StoreCreditStatus::Active->value, StoreCreditStatus::PaidOff->value])
+            ->groupBy('member_id')
+            ->selectRaw('member_id, COUNT(*) AS credits');
+        $unpaid = $this->unpaidCreditInstallments()->groupBy('store_credits.member_id')
+            ->selectRaw('store_credits.member_id, SUM(store_credit_installments.principal + store_credit_installments.service) AS debt')
+            ->selectRaw('COALESCE(SUM(CASE WHEN store_credit_installments.period < ? THEN store_credit_installments.principal + store_credit_installments.service END), 0) AS overdue', [$cutoff]);
+        $statusSql = "CASE WHEN COALESCE(u.overdue, 0) > 0 THEN 'overdue' WHEN COALESCE(u.debt, 0) > 0 THEN 'current' ELSE 'paid_off' END";
+
+        return DB::table('members')
+            ->joinSub($credits, 'c', 'c.member_id', '=', 'members.id')
+            ->leftJoinSub($unpaid, 'u', 'u.member_id', '=', 'members.id')
+            ->tap(fn (QueryBuilder $q) => $this->filterMembers($q, $search, null, null))
+            ->when($status !== null, fn (QueryBuilder $q) => $q->whereRaw("{$statusSql} = ?", [$status]))
+            ->select('members.id', 'members.member_number', 'members.name')
+            ->selectRaw("c.credits, COALESCE(u.debt, 0) AS debt, COALESCE(u.overdue, 0) AS overdue, {$statusSql} AS status")
+            ->orderBy('members.name')
+            ->orderBy('members.id');
+    }
+
+    private function unpaidCreditInstallments(): QueryBuilder
+    {
+        return DB::table('store_credit_installments')
+            ->join('store_credits', 'store_credits.id', '=', 'store_credit_installments.store_credit_id')
+            ->where('store_credits.status', StoreCreditStatus::Active->value)
+            ->whereNull('store_credit_installments.paid_at');
+    }
+
+    private function filterMembers(QueryBuilder $query, ?string $search, ?int $rankId, ?int $satkerId): void
+    {
+        $query
+            ->when($search !== null && $search !== '', fn (QueryBuilder $q) => $q->where(fn (QueryBuilder $q) => $q
+                ->where('members.member_number', $search)
+                ->orWhere('members.name', 'like', '%'.addcslashes((string) $search, '%_\\').'%')))
+            ->when($rankId !== null, fn (QueryBuilder $q) => $q->where('members.rank_id', $rankId))
+            ->when($satkerId !== null, fn (QueryBuilder $q) => $q->where('members.satker_id', $satkerId));
     }
 }
