@@ -286,6 +286,18 @@ CSV memakai UTF-8 dengan BOM, koma, dan waktu WIB, maksimal `EXPORT_MAX_ROWS` ba
 | `EXPORT_SIGNER_TITLE`, `EXPORT_SIGNER_NAME` | Kalak Toko, — | Penanda tangan laporan toko; nama kosong = `( ...... )` |
 | `EXPORT_APPROVER_TITLE` | Pengurus Koperasi | Penanda tangan laporan simpan pinjam, saldo, dan audit |
 
+### Berkas impor USIPA
+
+Admin dapat mengunduh berkas untuk diunggah ke fitur Import USIPA (PUSKOPAD). Susunan kolomnya sama dengan template resmi USIPA:
+
+| Endpoint | Berkas | Isi |
+|---|---|---|
+| `GET /api/v1/exports/usipa/members` | CSV | Anggota baru sejak unduhan terakhir (atau sejak `since=YYYY-MM-DD`) |
+| `GET /api/v1/exports/usipa/savings?period=YYYY-MM` | Excel/CSV | Setoran simpanan periode itu, bukan saldo |
+| `GET /api/v1/exports/usipa/loans?period=YYYY-MM` | Excel | Pinjaman yang dicairkan periode itu, ditambah sheet Data Anggota |
+
+Setiap unduhan tercatat di audit log (`usipa_export.*`).
+
 ## Akun staf dan audit log
 
 Khusus admin.

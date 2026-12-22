@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.18.0",
+        "version": "0.19.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -18969,6 +18969,270 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/exports/usipa/members": {
+            "get": {
+                "operationId": "exports.usipa.members",
+                "description": "Susunan kolom template Import Anggota USIPA: Nama Anggota, Email, Pangkat, NRP/No Anggota, Satker, Tempat Lahir,\nTanggal Lahir, Alamat, Jenis Kelamin, Agama, Telepon, Limit USIPA. Email dan data pribadi tidak disimpan aplikasi,\njadi kosong. Limit USIPA = plafon pinjaman anggota menurut aturan pinjaman saat ini.",
+                "summary": "Unduh anggota baru untuk USIPA (CSV)",
+                "tags": [
+                    "UsipaExport"
+                ],
+                "parameters": [
+                    {
+                        "name": "since",
+                        "in": "query",
+                        "description": "Anggota yang dibuat sejak tanggal ini (`YYYY-MM-DD`, WIB). Kosong = sejak unduhan berkas anggota terakhir;\nbila belum pernah diunduh, semua anggota.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Hanya `csv`: Import Anggota USIPA menerima `.xls`/`.csv`, bukan `.xlsx`.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "csv"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/exports/usipa/savings": {
+            "get": {
+                "operationId": "exports.usipa.savings",
+                "description": "Susunan kolom template Import Simpanan USIPA. Nilai = **setoran** pokok/wajib/sukarela pada periode itu, bukan saldo,\nkarena USIPA mencatat isi berkas sebagai setoran (admin memilih metode Kas/Bank saat impor). Simpanan wajib potong gaji\nmasuk ke periode daftar potongannya; setoran lain dan koreksi ke bulan pencatatannya. Saldo awal tidak ikut.\nAnggota tanpa setoran tidak ditulis. Tanggal = akhir periode (paling lambat hari ini).",
+                "summary": "Unduh setoran simpanan untuk USIPA",
+                "tags": [
+                    "UsipaExport"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "description": "Periode setoran `YYYY-MM`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "`xlsx` (bawaan) atau `csv`.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "xlsx",
+                                "csv"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "example": "attachment; filename=.xlsx"
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/exports/usipa/loans": {
+            "get": {
+                "operationId": "exports.usipa.loans",
+                "description": "Template Import Pinjaman & Angsuran USIPA: sheet \"Input Pinjaman & Angsuran\" (baris 1\u20133 judul dan petunjuk,\nbaris 4 judul kolom, data mulai baris 5) dan sheet \"Data Anggota\". Berisi pinjaman yang dicairkan pada periode itu\nbeserta posisi angsurannya saat berkas dibuat. Asuransi 0 (aplikasi tidak memungut asuransi); Jenis Bayar = Potong Gaji (PG).\nKolom A = \"NRP - Nama (Pangkat) [ID: id pelanggan]\"; tanpa ID pelanggan USIPA, bagian \"[ID: \u2026]\" tidak ditulis.",
+                "summary": "Unduh pinjaman untuk USIPA (Excel)",
+                "tags": [
+                    "UsipaExport"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "description": "Periode pencairan `YYYY-MM`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Hanya `xlsx`: template pinjaman USIPA memakai dua sheet.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "xlsx"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "example": "attachment; filename=.xlsx"
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }

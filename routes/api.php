@@ -36,6 +36,7 @@ use App\Http\Controllers\StoreReportController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\UsipaExportController;
 use App\Http\Controllers\WalletController;
 use App\Http\Controllers\WorkUnitController;
 use Illuminate\Support\Facades\Route;
@@ -219,6 +220,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/savings-loan-postings/{savingsLoanPosting}/realization', [SavingsLoanPostingController::class, 'realization'])->name('savings-loan-postings.realization');
         Route::post('/savings-loan-postings/{savingsLoanPosting}/post', [SavingsLoanPostingController::class, 'post'])->name('savings-loan-postings.post');
         Route::post('/savings-loan-postings/{savingsLoanPosting}/cancel', [SavingsLoanPostingController::class, 'cancel'])->name('savings-loan-postings.cancel');
+
+        // Berkas impor USIPA (admin).
+        Route::middleware('throttle:documents')->prefix('exports/usipa')->name('exports.usipa.')->group(function () {
+            Route::get('/members', [UsipaExportController::class, 'members'])->name('members');
+            Route::get('/savings', [UsipaExportController::class, 'savings'])->name('savings');
+            Route::get('/loans', [UsipaExportController::class, 'loans'])->name('loans');
+        });
 
         // Akun staf dan audit log (admin).
         Route::apiResource('users', UserController::class)->only(['index', 'store', 'show', 'update']);

@@ -576,6 +576,39 @@ Prasyarat E3 dan bridging (RENCANA-PUSKOPAD §2). Kontrak 0.18.0.
 - Rekap Belanja Anggota (E2): NRP/NIP = `member_number` dan Pangkat dari master. Ditambah filter `rank_id`/`satker_id`.
 - Data demo: NRP 21010001–21010010.
 
+## E3 — berkas format USIPA (rencana dan jawaban disetujui pemilik proyek, 2026-12-22)
+
+Kontrak 0.19.0. Admin mengunduh berkas dari aplikasi, lalu mengunggahnya lewat fitur Import USIPA.
+
+**Template**
+- Susunan dan teks judul kolom disalin persis dari tiga template resmi USIPA, yang diunduh dari menu Import USIPA pada 2026-12-22: `Template_Import_Anggota.xls`, `Template_Import_Simpanan.xlsx`, dan `Template_Import_Pinjaman_dan_Angsuran_*.xlsx`. Hanya judul kolom dan susunan yang diambil; data anggota di template tidak disimpan. Teksnya ada di konstanta `UsipaExportService`. Bila USIPA mengubah template, konstanta itu harus diperbarui.
+- Format berkas mengikuti apa yang diterima form Import USIPA (keputusan terbuka #6):
+  - **Anggota:** USIPA menerima `.xls`/`.csv` saja. openspout tidak dapat menulis `.xls`, jadi berkasnya **CSV** (UTF-8 dengan BOM, koma, judul kolom di baris 1).
+  - **Simpanan:** `.xlsx` (bawaan) atau CSV. Judul kolom di baris 1.
+  - **Pinjaman:** `.xlsx` saja, karena template pinjaman memakai dua sheet. Sheet "Input Pinjaman & Angsuran" berisi judul dan petunjuk di baris 1–3, judul kolom di baris 4, dan data mulai baris 5. Sheet "Data Anggota" berisi daftar pilihan anggota.
+- Berkas Excel ditulis polos (`ImportFileWriter`), tanpa kop, tanda tangan, atau kolom No dari gaya E1, agar judul kolom berada di baris yang dibaca pengimpor. Teks selalu ditulis sebagai sel teks: NRP 18 digit tidak berubah menjadi angka, dan teks berawalan `=` tidak menjadi rumus.
+
+**Isi**
+- **Anggota baru:** anggota yang dibuat sejak unduhan berkas anggota terakhir (dicari dari audit log `usipa_export.members`, sehingga tidak perlu tabel baru). Bila belum pernah diunduh, semua anggota. Admin dapat menimpa batas ini dengan `since` (tanggal WIB). Anggota yang dibuat di detik yang sama dengan unduhan terakhir ikut lagi: lebih baik muncul dua kali daripada terlewat.
+- **Limit USIPA** (wajib dan tidak boleh nol di USIPA) = plafon pinjaman aplikasi menurut aturan saat berkas dibuat, paling sedikit `plafon_base`.
+- Email, tempat/tanggal lahir, alamat, jenis kelamin, dan agama tidak disimpan aplikasi (keputusan terbuka #8), jadi kolomnya kosong.
+- **Simpanan berisi setoran periode, bukan saldo** (keputusan terbuka #7). Form Import Simpanan USIPA meminta metode pembayaran Kas/Bank, dan templatenya terisi 0 serta tanggal hari ini untuk setiap anggota. Artinya USIPA mencatat isi berkas sebagai setoran. Mengisi saldo akan menggandakan simpanan di USIPA.
+  - Simpanan wajib potong gaji masuk ke periode daftar potongannya, walaupun diposting di bulan berikutnya. Setoran lain dan koreksi (baris pembalik) masuk ke bulan pencatatannya (WIB).
+  - Saldo awal (`opening_balance`) tidak ikut, karena sudah ada di USIPA.
+  - Anggota tanpa setoran pada periode itu tidak ditulis. Koreksi bisa membuat nilai negatif; nilai itu tetap ditulis apa adanya.
+  - Tanggal = akhir periode, paling lambat hari ini.
+- **Pinjaman** = pinjaman yang dicairkan pada periode itu (WIB), beserta posisi angsurannya saat berkas dibuat: tenor sudah dibayar, sisa pokok, dan sisa bunga.
+  - Bunga (%) = `interest_rate_bp / 100` per bulan (flat, sama dengan USIPA).
+  - Biaya administrasi = biaya admin pinjaman. Asuransi 0 dengan metode "Potong Pencairan", karena aplikasi tidak memungut asuransi. Pencairan bersih = jumlah pinjaman − biaya admin.
+  - Jenis Bayar selalu "Potong Gaji (PG)" (keputusan pemilik proyek).
+  - Kolom A memakai teks pilihan USIPA "NRP - Nama (Pangkat) [ID: id pelanggan]". Anggota tanpa ID Pelanggan USIPA ditulis tanpa bagian "[ID: …]"; USIPA kemungkinan menolaknya sampai anggota itu terdaftar dan ID-nya diisi.
+- Sheet "Data Anggota" berisi semua anggota, urut nama. Status ditulis dengan teks USIPA: `aktif`, `mutasi`, `pensiun`, `meninggal_dunia`.
+
+**Akses**
+- Hanya admin (gate `viewReports`), dengan throttle `documents`. Setiap unduhan dicatat di audit log (`usipa_export.members`/`savings`/`loans`) beserta parameter dan jumlah baris.
+
+**Belum terbukti**
+- Milestone ini baru dianggap selesai setelah ketiga berkas berhasil diimpor ke USIPA dalam uji bersama pemilik proyek (RENCANA-PUSKOPAD A.2). Yang belum pasti: apakah pengimpor USIPA menerima CSV ber-BOM, dan apakah kolom A pinjaman boleh berisi teks pilihan yang tidak ada di sheet "Data Anggota" USIPA.
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.
