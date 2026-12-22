@@ -2,6 +2,18 @@
 
 Perubahan kontrak API bridging PUSKOPAD (`/api/bridging/v1`, `docs/bridging-openapi.json`), terbaru di atas. Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Penambahan field boleh terjadi di v1, dan pemanggil harus mengabaikan field yang tidak dikenal. Rancangan lengkap ada di `docs/RENCANA-BRIDGING.md`.
 
+## 0.4.0 — 2026-12-23 (pinjaman dan daftar potongan, B3)
+
+**Baru** (cakupan `loans`)
+- `GET /loans`: pinjaman yang sudah cair (`active`, `paid_off`), sinkron bertahap urut `updated_at, id`. Field `id`, `number`, `legacy_number`, data anggota, `amount`, `tenor`, `interest_rate_bp`, `admin_fee`, `status`, `total_interest`, `principal_paid`, `interest_paid`, `remaining_principal`, `remaining_interest`, `installments_paid`, `disbursed_at`, `paid_off_at`, `updated_at`. Filter `status`, `member_number`.
+- `GET /loans/{number}/installments`: jadwal angsuran (`number`, `period`, `principal`, `interest`, `total`, `paid_at`, `payment_id`, `payment_type`, `is_overdue`, `deduction_failure`); `meta.overdue_cutoff`. 404 bila nomor tidak ada atau pinjaman belum cair.
+- `GET /loan-payments`: pembayaran pinjaman, sinkron bertahap urut `created_at, id`, `meta.server_time` dimundurkan 5 menit. Filter `loan_number`.
+
+**Baru** (cakupan `deductions`)
+- `GET /deductions?period=YYYY-MM`: daftar potongan per anggota (simpanan wajib, angsuran per pinjaman, angsuran kredit belanja per kredit, total), sama dengan berkas daftar potongan. `meta.period_status` `closed`/`open`, `meta.totals`, dan `meta.realization`. Realisasi hanya untuk periode `closed`. Kursor per baris daftar.
+- Kode error baru `PERIOD_NOT_CLOSED` (409): periode belum diposting; kirim `include_open=1` untuk angka sementara.
+- Sandbox: enam pinjaman (satu lunas), periode bulan lalu yang sudah diposting dengan satu angsuran gagal potong, dan daftar potongan bulan berjalan yang masih `open`.
+
 ## 0.3.0 — 2026-12-23 (simpanan, B2)
 
 **Baru** (cakupan `savings`)

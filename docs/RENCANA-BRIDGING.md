@@ -196,6 +196,8 @@ Perkiraan: B0 dan B1 masing-masing satu sesi; B2–B4 masing-masing satu sesi; B
 
 Urutan yang disarankan: **B0 → B1 → B5 (sandbox lebih dulu, dengan `/ping` dan `/members`) → B2 → B3 → B4.** Dengan urutan ini PUSKOPAD bisa mulai membangun pemanggilnya sejak B1, sementara endpoint lain menyusul.
 
+**Pelaksanaan B3 (23 Desember 2026), sebelum K1 terjawab.** Selesai: `/loans`, `/loans/{number}/installments`, `/loan-payments`, `/deductions` (dengan `PERIOD_NOT_CLOSED` dan `include_open`), data pinjaman dan potong gaji sandbox, dan smoke script. Rincian di `docs/ASUMSI.md` bagian B3.
+
 **Pelaksanaan B2 (23 Desember 2026), sebelum K1 terjawab** atas keputusan pemilik proyek. Selesai: `/savings/balances` (saldo saat ini atau `as_of`, kursor per anggota) dan `/savings/transactions` (sinkron `created_at, id`, `server_time` mundur 5 menit), data simpanan sandbox, dan smoke script. Rincian di `docs/ASUMSI.md` bagian B2.
 
 **Pelaksanaan B5 (22 Desember 2026), sebelum B2–B4.** Selesai: `/members`, `/members/{member_number}`, `/master/ranks`, `/master/satkers`, `BridgingSandboxSeeder` (anggota saja), `bridging:sandbox-reset`, `scripts/bridging-smoke.sh`, dan `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`. Data sandbox untuk simpanan, pinjaman, dan toko ditambahkan di B2–B4. Kriteria "PUSKOPAD berhasil memanggil di dev" dan persetujuan checklist go-live menunggu pihak luar.

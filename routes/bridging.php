@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Bridging\DeductionController;
+use App\Http\Controllers\Bridging\LoanController;
 use App\Http\Controllers\Bridging\MasterDataController;
 use App\Http\Controllers\Bridging\MemberController;
 use App\Http\Controllers\Bridging\PingController;
@@ -24,4 +26,14 @@ Route::middleware('bridging.scope:members')->group(function () {
 Route::middleware('bridging.scope:savings')->group(function () {
     Route::get('/savings/balances', [SavingsController::class, 'balances'])->name('savings.balances');
     Route::get('/savings/transactions', [SavingsController::class, 'transactions'])->name('savings.transactions');
+});
+
+Route::middleware('bridging.scope:loans')->group(function () {
+    Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
+    Route::get('/loans/{number}/installments', [LoanController::class, 'installments'])->name('loans.installments');
+    Route::get('/loan-payments', [LoanController::class, 'payments'])->name('loan-payments.index');
+});
+
+Route::middleware('bridging.scope:deductions')->group(function () {
+    Route::get('/deductions', [DeductionController::class, 'index'])->name('deductions.index');
 });

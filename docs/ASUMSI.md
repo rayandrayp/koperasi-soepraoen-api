@@ -649,6 +649,15 @@ Kontrak bridging 0.2.0. Kontrak API utama tidak berubah. B5 dikerjakan sebelum B
 - Data simpanan, pinjaman, potongan, dan toko untuk sandbox ditambahkan di B2–B4 bersama endpointnya.
 
 **Belum bisa dicentang dari sisi kode:** "PUSKOPAD berhasil memanggil semua endpoint di dev" dan "checklist go-live disetujui pengurus". Keduanya menunggu instans dev terpasang dan konfirmasi dari pihak luar.
+## B3 — pinjaman dan daftar potongan di API bridging (rencana disetujui pemilik proyek, 2026-12-23)
+
+Kontrak bridging 0.4.0. Dikerjakan sebelum K1 terjawab. Jawaban yang disetujui: hanya pinjaman cair, kredit belanja ikut di daftar potongan, realisasi periode terbuka disembunyikan, data sandbox lewat alur admin.
+
+- `/loans` hanya `active` dan `paid_off`; `/loans/{number}/installments` untuk pinjaman lain dijawab 404. Sisa pokok = pokok − pokok terbayar; sisa bunga = bunga seluruh jadwal − bunga terbayar (tidak memperhitungkan rumus pelunasan dipercepat).
+- Pembayaran pinjaman memperbarui `loans.updated_at` (cache `principal_paid`), jadi `/loans` memakai `updated_at`. `/loan-payments` adalah ledger dan memakai jarak aman 5 menit seperti mutasi simpanan (`SyncCursor::LEDGER_OVERLAP_MINUTES`).
+- `/deductions` memakai daftar potongan periode yang tidak dibatalkan (yang terbaru bila ada beberapa). `open` = draf atau sudah direkonsiliasi; `closed` = diposting. Periode tanpa daftar potongan → 404, karena angka resmi hanya ada setelah daftar dibuat.
+- Seeder sandbox membuat user `pengurus.sandbox` (nonaktif, tanpa password) sebagai pembuat pinjaman dan daftar potongan. Pinjaman dan posting bulan lalu dibuat dengan waktu dan `posting_start_period` dimundurkan sementara; dilewati bila sudah ada daftar potongan. Pinjaman hasil impor tidak dibuat di sandbox.
+
 ## B2 — simpanan di API bridging (rencana disetujui pemilik proyek, 2026-12-23)
 
 Kontrak bridging 0.3.0. Dikerjakan sebelum K1 terjawab atas keputusan pemilik proyek; endpoint bisa berubah atau dipangkas setelah PUSKOPAD mengonfirmasi kebutuhannya. Jawaban yang disetujui: data anggota di setiap baris, jarak aman 5 menit hanya untuk mutasi, anggota yang sudah keluar tetap ikut di saldo.

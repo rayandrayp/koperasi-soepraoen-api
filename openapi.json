@@ -22827,7 +22827,8 @@
                             "INTEGRATION_UNAUTHENTICATED",
                             "INTEGRATION_FORBIDDEN_IP",
                             "INTEGRATION_SCOPE_MISSING",
-                            "INTEGRATION_DISABLED"
+                            "INTEGRATION_DISABLED",
+                            "PERIOD_NOT_CLOSED"
                         ]
                     },
                     "errors": {

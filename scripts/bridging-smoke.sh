@@ -4,7 +4,7 @@
 #   scripts/bridging-smoke.sh https://dev.koperasi.example/api/bridging/v1 <token>
 #
 # Butuh curl dan php (pemeriksaan JSON memakai php -r karena jq belum tentu terpasang).
-# Token butuh cakupan members dan savings. Keluar dengan kode 1 pada kegagalan pertama.
+# Token butuh cakupan members, savings, loans, dan deductions. Keluar dengan kode 1 pada kegagalan pertama.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -71,5 +71,12 @@ if [ -n "$CURSOR" ]; then
 fi
 call "/savings/balances?limit=2&as_of=$(date -u -d '7 days ago' +%F 2>/dev/null || date -u -v-7d +%F)" 'data.[].total,meta.as_of'
 call '/savings/transactions?limit=5' 'data.[].id,data.[].member_number,data.[].kind,data.[].type,data.[].amount,data.[].created_at,meta.server_time'
+
+call '/loans?limit=2' 'data.[].number,data.[].member_number,data.[].status,data.[].remaining_principal,meta.has_more,meta.server_time'
+LOAN="$(json '$d["data"][0]["number"]')"
+call "/loans/$LOAN/installments" 'data.[].number,data.[].period,data.[].is_overdue,meta.loan_number'
+call '/loan-payments?limit=5' 'data.[].loan_number,data.[].type,data.[].total,meta.server_time'
+PERIOD="$(date -u -d "$(date -u +%Y-%m-15) -1 month" +%Y-%m 2>/dev/null || date -u -v-1m +%Y-%m)"
+call "/deductions?period=$PERIOD" 'data.[].member_number,data.[].total_amount,data.[].realization,meta.period_status,meta.totals.total'
 
 echo "Semua endpoint OK."

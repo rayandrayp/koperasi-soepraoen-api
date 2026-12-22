@@ -12,7 +12,7 @@ Domain di dokumen ini masih contoh (`koperasi.example`); alamat sebenarnya diber
 
 - API **baca-saja** (hanya `GET`), JSON UTF-8.
 - Uang berupa integer rupiah. Waktu dalam ISO 8601 UTC (`2026-12-22T03:00:00Z`). Tanggal tanpa jam berupa `YYYY-MM-DD`.
-- Data saat ini: anggota, master pangkat, master satker, dan simpanan (saldo dan mutasi). Pinjaman, potongan, dan toko menyusul.
+- Data saat ini: anggota, master pangkat, master satker, simpanan (saldo dan mutasi), pinjaman (beserta jadwal dan pembayaran), dan daftar potongan gaji. Data toko menyusul.
 - Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Field baru bisa ditambahkan di v1, jadi **abaikan field yang tidak dikenal**.
 
 ## 2. Lingkungan
@@ -20,7 +20,7 @@ Domain di dokumen ini masih contoh (`koperasi.example`); alamat sebenarnya diber
 | | Dev / sandbox | Prod |
 |---|---|---|
 | Base URL | `https://dev.koperasi.example/api/bridging/v1` | `https://koperasi.example/api/bridging/v1` |
-| Data | sintetis (50 anggota fiktif beserta simpanannya), bisa direset kapan saja | data koperasi |
+| Data | sintetis (50 anggota fiktif beserta simpanan, pinjaman, dan potong gaji), bisa direset kapan saja | data koperasi |
 | Token | diawali `<id>|rstdev_` | diawali `<id>|rstprod_` |
 | IP pemanggil | semua IP diterima | hanya IP server PUSKOPAD yang didaftarkan |
 | `GET /ping` → `environment` | `sandbox` | `production` |
@@ -39,7 +39,7 @@ Accept: application/json
 ```
 
 - Kirim token **utuh**, termasuk bagian `<id>|` di depannya.
-- Token punya **cakupan**. Saat ini yang dipakai: `members` (anggota dan master) dan `savings` (simpanan). `GET /ping` tidak butuh cakupan.
+- Token punya **cakupan**. Saat ini yang dipakai: `members` (anggota dan master), `savings` (simpanan), `loans` (pinjaman), dan `deductions` (daftar potongan). `GET /ping` tidak butuh cakupan.
 - Token punya **masa berlaku** (bawaan 365 hari); lihat `token_expires_at` di `GET /ping`.
 - Di prod, permintaan hanya diterima dari IP yang didaftarkan koperasi.
 - Batas permintaan: **60 per menit per klien**. Bila terlewati, server menjawab 429 dengan header `Retry-After` (detik).
@@ -56,6 +56,10 @@ Accept: application/json
 | `GET /master/satkers` | `members` | semua satker, termasuk yang nonaktif |
 | `GET /savings/balances` | `savings` | saldo simpanan per anggota, saat ini atau per tanggal (`as_of`) |
 | `GET /savings/transactions` | `savings` | mutasi simpanan, sinkron bertahap (§5). Filter `member_number`, `kind` |
+| `GET /loans` | `loans` | pinjaman yang sudah cair, sinkron bertahap (§5). Filter `status`, `member_number` |
+| `GET /loans/{number}/installments` | `loans` | jadwal angsuran satu pinjaman |
+| `GET /loan-payments` | `loans` | pembayaran pinjaman, sinkron bertahap (§5). Filter `loan_number` |
+| `GET /deductions?period=YYYY-MM` | `deductions` | daftar potongan gaji per anggota satu periode, beserta realisasinya bila sudah diposting |
 
 **Field anggota**
 
@@ -107,13 +111,45 @@ Mengganti nama pangkat atau satker tidak mengubah `updated_at` anggota. Ambil ul
 
 Mutasi tidak pernah diubah atau dihapus. Koreksi muncul sebagai baris `reversal` baru yang menunjuk mutasi asal.
 
+**Pinjaman** (`GET /loans`)
+
+Hanya pinjaman yang sudah cair: `status` `active` (berjalan) atau `paid_off` (lunas). Pengajuan yang masih menunggu atau ditolak tidak dikirim.
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `id`, `number` | integer, string | ID dan nomor pinjaman RST; `number` dipakai di jadwal angsuran |
+| `legacy_number` | string\|null | nomor pinjaman di sistem lama (pinjaman hasil migrasi) |
+| `member_id`, `member_number`, `usipa_customer_id` | | data anggota |
+| `amount`, `tenor` | integer | pokok (rupiah) dan jumlah angsuran (bulan) |
+| `interest_rate_bp` | integer | bunga flat per bulan dari pokok, basis poin (100 = 1%) |
+| `admin_fee` | integer | biaya admin saat pencairan |
+| `total_interest` | integer | bunga seluruh jadwal |
+| `principal_paid`, `interest_paid` | integer | yang sudah dibayar |
+| `remaining_principal`, `remaining_interest` | integer | sisa |
+| `installments_paid` | integer | jumlah angsuran yang sudah dibayar |
+| `disbursed_at`, `paid_off_at` | ISO 8601 UTC | pencairan dan pelunasan |
+| `updated_at` | ISO 8601 UTC | berubah juga setiap ada pembayaran |
+
+**Jadwal angsuran** (`GET /loans/{number}/installments`): `number`, `period` (YYYY-MM), `principal`, `interest`, `total`, `paid_at`, `payment_id`, `payment_type`, `is_overdue` (belum dibayar dan periodenya sudah lewat atau sudah diposting), dan `deduction_failure` (alasan gagal potong gaji). `meta.overdue_cutoff` = periode pertama yang belum terhitung menunggak.
+
+**Pembayaran pinjaman** (`GET /loan-payments`): `id` (kunci), `loan_number`, data anggota, `type` (`payroll_deduction` potong gaji, `cash_installment` tunai, `early_payoff` pelunasan dipercepat, `migration` terbayar di sistem lama), `principal`, `interest`, `total`, `installment_numbers`, `description`, `created_at`. Pembayaran tidak pernah diubah.
+
+**Daftar potongan** (`GET /deductions?period=YYYY-MM`)
+
+Daftar potongan gaji simpan pinjam yang dikirim koperasi ke bagian keuangan; angkanya sama dengan berkas daftar potongan.
+
+- Per anggota: data anggota, `wajib_amount`, `installment_amount`, `credit_amount` (angsuran kredit belanja), `total_amount`, rincian `installments[]` (per pinjaman) dan `credit_installments[]` (per kredit belanja), serta `realization`.
+- `meta.period_status`: `closed` bila periode sudah diposting (final), `open` bila belum. Periode `open` ditolak 409 `PERIOD_NOT_CLOSED`, kecuali diberi `include_open=1` (angka sementara, bisa berubah).
+- Realisasi (`realization`, `outcome`, `failure_reason`, `meta.realization`) hanya diisi untuk periode `closed`. `outcome`: `paid`, `failed` (menjadi tunggakan), atau `skipped` (sudah dibayar dengan cara lain atau kredit dibatalkan).
+- `meta.totals` berisi total seluruh periode. Halaman memakai `cursor` dan `limit` seperti §5. Periode tanpa daftar potongan dijawab 404.
+
 ## 5. Sinkron bertahap
 
-`GET /members` dan `GET /savings/transactions` tidak memakai nomor halaman, karena nomor halaman bisa melompati baris yang berubah di tengah sinkron. Gantinya:
+`GET /members`, `GET /savings/transactions`, `GET /loans`, dan `GET /loan-payments` tidak memakai nomor halaman, karena nomor halaman bisa melompati baris yang berubah di tengah sinkron. Gantinya:
 
 | Parameter | Keterangan |
 |---|---|
-| `updated_since` | hanya baris dengan `updated_at` (anggota) atau `created_at` (mutasi) **pada atau sesudah** waktu ini (ISO 8601; zona apa pun) |
+| `updated_since` | hanya baris dengan `updated_at` (anggota, pinjaman) atau `created_at` (mutasi, pembayaran) **pada atau sesudah** waktu ini (ISO 8601; zona apa pun) |
 | `cursor` | `meta.next_cursor` dari halaman sebelumnya |
 | `limit` | 1–500 baris per halaman, bawaan 100 |
 
@@ -126,7 +162,7 @@ Respons:
 }
 ```
 
-Urutan selalu `updated_at` (mutasi: `created_at`), lalu `id`. Alurnya:
+Urutan selalu `updated_at` (mutasi dan pembayaran: `created_at`), lalu `id`. Alurnya:
 
 1. **Sinkron pertama:** panggil endpoint tanpa `updated_since`.
 2. Simpan `meta.server_time` dari **halaman pertama** (sebut `T`).
@@ -136,7 +172,7 @@ Urutan selalu `updated_at` (mutasi: `created_at`), lalu `id`. Alurnya:
 
 Baris yang berubah di tengah sinkron pindah ke ujung urutan, sehingga tetap terambil di halaman berikutnya. Anggota tidak pernah dihapus dari RST; anggota yang keluar berubah `membership_status`-nya.
 
-Khusus mutasi simpanan, `meta.server_time` **dimundurkan 5 menit**. Mutasi yang sedang disimpan saat permintaan diterima bisa baru terlihat sesudahnya; dengan jarak ini mutasi itu terambil di sinkron berikutnya. Akibatnya sebagian mutasi terkirim ulang, dan upsert menurut `id` membuatnya aman.
+Khusus mutasi simpanan dan pembayaran pinjaman, `meta.server_time` **dimundurkan 5 menit**. Mutasi yang sedang disimpan saat permintaan diterima bisa baru terlihat sesudahnya; dengan jarak ini mutasi itu terambil di sinkron berikutnya. Akibatnya sebagian mutasi terkirim ulang, dan upsert menurut `id` membuatnya aman.
 
 Kursor yang rusak atau buatan sendiri ditolak dengan 422 `VALIDATION_FAILED`. Bila itu terjadi, ulangi sinkron dari langkah 1 dengan `updated_since` terakhir yang berhasil.
 
@@ -152,6 +188,8 @@ curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/members/199001012020011000"
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/savings/balances?limit=500&as_of=2026-12-31"
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/savings/transactions?limit=500&updated_since=2026-12-21T00:00:00Z"
+curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/loans?limit=500&updated_since=2026-12-21T00:00:00Z"
+curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/deductions?period=2026-11&limit=500"
 ```
 
 **PHP (ekstensi curl, tanpa pustaka tambahan)**
@@ -200,7 +238,7 @@ do {
 saveLastSync($nextSince);
 ```
 
-`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD. Mutasi simpanan disinkronkan dengan pola yang sama: ganti path menjadi `/savings/transactions`, simpan `server_time` terpisah, dan upsert menurut `id` mutasi.
+`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD. Mutasi simpanan, pinjaman, dan pembayaran pinjaman disinkronkan dengan pola yang sama: ganti path menjadi `/savings/transactions`, simpan `server_time` terpisah, dan upsert menurut `id` mutasi.
 
 ## 7. Error
 
@@ -217,7 +255,8 @@ Semua error berbentuk:
 | 401 | `INTEGRATION_UNAUTHENTICATED` | token tidak ada, salah, dicabut, kedaluwarsa, atau klien dicabut | minta token baru ke koperasi; jangan diulang otomatis |
 | 403 | `INTEGRATION_FORBIDDEN_IP` | IP pemanggil tidak terdaftar | kirim IP server ke koperasi |
 | 403 | `INTEGRATION_SCOPE_MISSING` | token tidak punya cakupan endpoint itu | minta cakupan tambahan |
-| 404 | `NOT_FOUND` | data (mis. NRP) tidak ada | |
+| 404 | `NOT_FOUND` | data (mis. NRP, nomor pinjaman, atau daftar potongan periode itu) tidak ada | |
+| 409 | `PERIOD_NOT_CLOSED` | periode potong gaji belum diposting | ulangi setelah koperasi memposting, atau kirim `include_open=1` untuk angka sementara |
 | 422 | `VALIDATION_FAILED` | parameter salah; rincian di `errors` | perbaiki parameter |
 | 429 | `TOO_MANY_REQUESTS` | melewati 60 permintaan per menit | tunggu `Retry-After` detik |
 | 503 | `INTEGRATION_DISABLED` | API sedang dimatikan koperasi (pemeliharaan/insiden) | ulangi beberapa menit lagi |
