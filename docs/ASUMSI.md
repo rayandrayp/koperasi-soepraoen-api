@@ -625,6 +625,30 @@ Rencana lengkap: `docs/RENCANA-BRIDGING.md`, disetujui dengan usulan bawaan K3�
   - Rollback = deploy tag sebelumnya, dengan aturan migrasi aditif.
   - Skrip hanya diperiksa sintaks dan validasi argumennya di lokal; belum dijalankan di server sungguhan.
 - Deploy otomatis dari GitHub Actions belum dipakai (K7).
+## B5 — paket sandbox PUSKOPAD (rencana disetujui pemilik proyek, 2026-12-22)
+
+Kontrak bridging 0.2.0. Kontrak API utama tidak berubah. B5 dikerjakan sebelum B2–B4 karena K1 belum terjawab (RENCANA-BRIDGING §8).
+
+**Endpoint anggota**
+- `GET /members`, `GET /members/{member_number}`, `GET /master/ranks`, dan `GET /master/satkers`, semuanya dengan cakupan `members`.
+- `phone` ikut dikirim karena tercantum di §5 yang sudah disetujui. K4 hanya menyangkut data pribadi yang belum disimpan RST.
+- Anggota dicari menurut NRP di controller, bukan lewat route model binding. Akibatnya token tanpa cakupan selalu mendapat 403, termasuk untuk NRP yang tidak ada, sehingga keberadaan NRP tidak bisa ditebak. Dengan binding, `SubstituteBindings` di grup berjalan sebelum `bridging.scope` dan menjawab 404 lebih dulu.
+- Validasi parameter memakai `$request->validate()`, bukan FormRequest, karena jumlah baris untuk log akses disimpan di atribut request asli. Salinan atribut milik FormRequest tidak terbaca middleware log, dan Laravel tidak menyuntikkan FormRequest dan `Request` sekaligus.
+- Respons 404 untuk endpoint berparameter path ditambahkan ke OpenAPI lewat transformer, karena Scramble tidak mendeteksi `firstOrFail()` pada query builder.
+
+**Sinkron bertahap** (`App\Support\SyncCursor`, dipakai ulang di B2–B4)
+- Urutan `(updated_at, id)` dengan indeks baru `members(updated_at, id)`. `updated_since` bersifat inklusif (`>=`), sehingga baris di detik yang sama dengan `server_time` tidak terlewat. Duplikat ditangani upsert per `id` di sisi PUSKOPAD.
+- PUSKOPAD menyimpan `server_time` dari **halaman pertama**, bukan halaman terakhir. Perubahan yang terjadi selama sinkron pasti punya `updated_at` sesudah waktu itu, sehingga sinkron berikutnya tetap mengambilnya walau transaksinya baru commit setelah halaman terakhir diambil.
+- Kursor berisi `[updated_at UTC, id]` dalam base64url. Kursor tidak terikat filter, jadi pemanggil wajib mengirim ulang filter yang sama. Isi kursor divalidasi ketat (format waktu, id positif); kursor yang tidak valid menghasilkan 422 pada field `cursor`.
+
+**Sandbox**
+- `BridgingSandboxSeeder` menjalankan `DemoSeeder` (10 anggota), lalu menambah 40 anggota sintetis dan satker "Satker Uji Sandbox". Data dibuat deterministik tanpa Faker, karena di server dev composer dipasang `--no-dev`.
+- Distribusi: 38 aktif, dan masing-masing 4 mutasi, pensiun, serta meninggal. Anggota tidak aktif mendapat status akun `inactive`. Separuh NRP 18 digit. Sebagian tanpa ID Pelanggan USIPA, pangkat, satker, atau telepon.
+- Seeder ditolak bila `APP_ENV=production` atau `BRIDGING_ENVIRONMENT=production`, dan dilewati bila sudah pernah dijalankan.
+- `bridging:sandbox-reset` hanya berjalan bila APP_ENV bukan production **dan** `BRIDGING_ENVIRONMENT=sandbox`, serta meminta konfirmasi (kecuali `--force`). Urutannya: `migrate:fresh`, `DatabaseSeeder`, `BridgingSandboxSeeder`, lalu membuat klien "PUSKOPAD Sandbox" (semua IPv4/IPv6) dengan token berisi semua cakupan. Test hanya mencakup penjaga dan konfirmasi, karena `migrate:fresh` tidak bisa dijalankan di dalam transaksi test. Alur penuh diuji manual di database lokal terpisah, lalu `scripts/bridging-smoke.sh` dijalankan ke server lokal dan lolos.
+- Data simpanan, pinjaman, potongan, dan toko untuk sandbox ditambahkan di B2–B4 bersama endpointnya.
+
+**Belum bisa dicentang dari sisi kode:** "PUSKOPAD berhasil memanggil semua endpoint di dev" dan "checklist go-live disetujui pengurus". Keduanya menunggu instans dev terpasang dan konfirmasi dari pihak luar.
 ## B1 — fondasi API bridging (rencana disetujui pemilik proyek, 2026-12-22)
 
 Kontrak API utama 0.20.0; kontrak bridging 0.1.0 (`docs/CHANGELOG-BRIDGING.md`).

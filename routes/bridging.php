@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Bridging\MasterDataController;
+use App\Http\Controllers\Bridging\MemberController;
 use App\Http\Controllers\Bridging\PingController;
 use Illuminate\Support\Facades\Route;
 
@@ -10,3 +12,10 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/ping', PingController::class)->name('ping');
+
+Route::middleware('bridging.scope:members')->group(function () {
+    Route::get('/members', [MemberController::class, 'index'])->name('members.index');
+    Route::get('/members/{member_number}', [MemberController::class, 'show'])->name('members.show');
+    Route::get('/master/ranks', [MasterDataController::class, 'ranks'])->name('master.ranks');
+    Route::get('/master/satkers', [MasterDataController::class, 'satkers'])->name('master.satkers');
+});

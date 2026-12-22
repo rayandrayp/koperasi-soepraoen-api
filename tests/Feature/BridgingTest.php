@@ -4,7 +4,6 @@ use App\Enums\BridgingScope;
 use App\Enums\IntegrationClientStatus;
 use App\Enums\Role;
 use App\Models\IntegrationAccessLog;
-use App\Models\IntegrationClient;
 use App\Services\IntegrationClientService;
 use App\Support\BridgingApi;
 use Illuminate\Support\Facades\File;
@@ -14,22 +13,6 @@ use Laravel\Sanctum\PersonalAccessToken;
 beforeEach(function () {
     config(['koperasi.bridging.enabled' => true, 'koperasi.bridging.environment' => 'sandbox']);
 });
-
-/**
- * @param  list<string>  $ips
- */
-function integrationClient(array $ips = ['127.0.0.1'], string $name = 'PUSKOPAD Sandbox'): IntegrationClient
-{
-    return app(IntegrationClientService::class)->create($name, $ips, null, null);
-}
-
-/**
- * @param  list<BridgingScope>  $scopes
- */
-function integrationToken(IntegrationClient $client, array $scopes = [BridgingScope::Members], ?int $days = null): string
-{
-    return app(IntegrationClientService::class)->issueToken($client, 'uji', $scopes, $days)->plainTextToken;
-}
 
 it('ping mengembalikan klien, lingkungan, cakupan, dan versi kontrak', function () {
     $this->travelTo('2026-12-22 03:00:00');
@@ -151,7 +134,7 @@ it('membatasi jumlah permintaan per klien', function () {
 
     $this->withToken($first)->getJson('/api/bridging/v1/ping')->assertOk();
     $this->withToken($first)->getJson('/api/bridging/v1/ping')->assertOk();
-    $this->withToken($first)->getJson('/api/bridging/v1/ping')->assertStatus(429)->assertJsonPath('code', 'TOO_MANY_REQUESTS');
+    $this->withToken($first)->getJson('/api/bridging/v1/ping')->assertStatus(429)->assertJsonPath('code', 'TOO_MANY_REQUESTS')->assertHeader('Retry-After');
     $this->withToken($second)->getJson('/api/bridging/v1/ping')->assertOk();
 });
 
@@ -198,8 +181,9 @@ it('menerbitkan kontrak bridging terpisah dengan versi sesuai changelog', functi
     preg_match('/^## (\d+\.\d+\.\d+) /m', (string) File::get(base_path('docs/CHANGELOG-BRIDGING.md')), $match);
 
     expect($doc['info']['version'])->toBe(BridgingApi::VERSION)->toBe($match[1] ?? null)
-        ->and(array_keys($doc['paths']))->toBe(['/ping'])
+        ->and(array_keys($doc['paths']))->toBe(['/master/ranks', '/master/satkers', '/members', '/members/{member_number}', '/ping'])
         ->and(array_keys($doc['paths']['/ping']['get']['responses']))->toBe([200, 401, 403, 429, 503])
+        ->and(array_keys($doc['paths']['/members/{member_number}']['get']['responses']))->toBe([200, 401, 403, 429, 503, 404])
         ->and($doc['components']['securitySchemes'] ?? [])->toHaveKey('http')
         ->and(json_encode($doc))->not->toContain('integration-clients');
 });

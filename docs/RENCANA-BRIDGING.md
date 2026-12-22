@@ -196,6 +196,8 @@ Perkiraan: B0 dan B1 masing-masing satu sesi; B2–B4 masing-masing satu sesi; B
 
 Urutan yang disarankan: **B0 → B1 → B5 (sandbox lebih dulu, dengan `/ping` dan `/members`) → B2 → B3 → B4.** Dengan urutan ini PUSKOPAD bisa mulai membangun pemanggilnya sejak B1, sementara endpoint lain menyusul.
 
+**Pelaksanaan B5 (22 Desember 2026), sebelum B2–B4.** Selesai: `/members`, `/members/{member_number}`, `/master/ranks`, `/master/satkers`, `BridgingSandboxSeeder` (anggota saja), `bridging:sandbox-reset`, `scripts/bridging-smoke.sh`, dan `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`. Data sandbox untuk simpanan, pinjaman, dan toko ditambahkan di B2–B4. Kriteria "PUSKOPAD berhasil memanggil di dev" dan persetujuan checklist go-live menunggu pihak luar.
+
 **Pelaksanaan B1 (22 Desember 2026).** Log akses dilihat lewat `GET /integration-access-logs` (semua klien, filter `integration_client_id`/`unauthenticated`), bukan per klien, agar panggilan tanpa token sah ikut terlihat. Bentuk token mengikuti Sanctum, `<id>|<prefix>…`, sehingga prefix lingkungan berada setelah ID. Rincian di `docs/ASUMSI.md` bagian B1.
 
 **Pelaksanaan B0 (22 Desember 2026).** Kode B0 hanya memuat konfigurasi yang langsung dipakai: `BRIDGING_ENVIRONMENT`, `SANCTUM_TOKEN_PREFIX` (sudah ada di `config/sanctum.php`), dan `SCRAMBLE_DOCS_ENABLED`. Saklar, rate limit, retensi log, dan masa berlaku token ditambahkan di B1 bersama kode yang memakainya. Pemasangan instans dev di server dikerjakan pemilik proyek mengikuti `docs/DEPLOYMENT.md` §12.

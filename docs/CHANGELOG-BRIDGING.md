@@ -2,6 +2,16 @@
 
 Perubahan kontrak API bridging PUSKOPAD (`/api/bridging/v1`, `docs/bridging-openapi.json`), terbaru di atas. Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Penambahan field boleh terjadi di v1, dan pemanggil harus mengabaikan field yang tidak dikenal. Rancangan lengkap ada di `docs/RENCANA-BRIDGING.md`.
 
+## 0.2.0 — 2026-12-22 (anggota dan master, B5)
+
+Panduan untuk tim PUSKOPAD: `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`.
+
+**Baru** (cakupan `members`)
+- `GET /members`: sinkron bertahap. Parameter `updated_since` (inklusif), `cursor`, dan `limit` (1–500, bawaan 100), urut `updated_at, id`. Respons `{data, meta: {next_cursor, has_more, server_time}}`. Filter `membership_status`.
+- `GET /members/{member_number}`: satu anggota; 404 `NOT_FOUND` bila NRP tidak ada.
+- Field anggota: `id`, `member_number`, `usipa_customer_id`, `name`, `rank_id`, `rank`, `satker_id`, `satker`, `work_unit`, `membership_status`, `account_status`, `phone`, `joined_at`, `updated_at`.
+- `GET /master/ranks` (`id`, `name`, `sort_order`, `is_active`, `updated_at`) dan `GET /master/satkers` (`id`, `name`, `is_active`, `updated_at`), termasuk yang nonaktif.
+- Kursor yang tidak valid ditolak dengan 422 `VALIDATION_FAILED` pada field `cursor`.
 ## 0.1.0 — 2026-12-22 (fondasi, B1)
 
 **Autentikasi dan pengamanan** (berlaku di semua endpoint)

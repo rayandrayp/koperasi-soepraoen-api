@@ -1,16 +1,19 @@
 <?php
 
+use App\Enums\BridgingScope;
 use App\Enums\Role;
 use App\Enums\SavingKind;
 use App\Enums\SavingsTransactionType;
 use App\Enums\StockMovementType;
 use App\Enums\WalletTransactionType;
 use App\Models\CashShift;
+use App\Models\IntegrationClient;
 use App\Models\Member;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\CashShiftService;
+use App\Services\IntegrationClientService;
 use App\Services\SavingsLedger;
 use App\Services\StockLedger;
 use App\Services\WalletLedger;
@@ -165,4 +168,22 @@ function exportedOpenApi(): array
     }
 
     return $doc;
+}
+
+/**
+ * Klien integrasi API bridging dengan IP yang diizinkan.
+ *
+ * @param  list<string>  $ips
+ */
+function integrationClient(array $ips = ['127.0.0.1'], string $name = 'PUSKOPAD Sandbox'): IntegrationClient
+{
+    return app(IntegrationClientService::class)->create($name, $ips, null, null);
+}
+
+/**
+ * @param  list<BridgingScope>  $scopes
+ */
+function integrationToken(IntegrationClient $client, array $scopes = [BridgingScope::Members], ?int $days = null): string
+{
+    return app(IntegrationClientService::class)->issueToken($client, 'uji', $scopes, $days)->plainTextToken;
 }

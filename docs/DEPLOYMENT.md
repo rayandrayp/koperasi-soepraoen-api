@@ -312,7 +312,7 @@ cd /var/www/koperasi-dev && git clone <repo> api && cd api
 composer install --no-dev --optimize-autoloader
 cp .env.example .env && php artisan key:generate   # isi .env sesuai kolom Dev di §12.1
 php artisan migrate --force
-php artisan db:seed --force && php artisan db:seed --class=DemoSeeder --force
+php artisan db:seed --force && php artisan db:seed --class=BridgingSandboxSeeder --force   # data demo + 40 anggota sintetis
 php artisan storage:link && php artisan optimize
 ```
 
@@ -362,7 +362,7 @@ cabang fitur ──PR──▶ main ──deploy──▶ DEV ──uji──▶
 
 1. PR ke `main`; CI memeriksa Pint, Larastan, Pest, dan `openapi.json`.
 2. Setelah merge, deploy ke dev: `scripts/deploy.sh dev`.
-3. Uji di dev: `curl https://dev.koperasi.example/api/v1/health`, login, alur yang berubah, dan uji dari pihak PUSKOPAD bila kontrak bridging berubah.
+3. Uji di dev: `curl https://dev.koperasi.example/api/v1/health`, login, alur yang berubah, `scripts/bridging-smoke.sh https://dev.koperasi.example/api/bridging/v1 <token-sandbox>`, dan uji dari pihak PUSKOPAD bila kontrak bridging berubah.
 4. Buat tag rilis di `main` (`git tag v1.4.0 && git push origin v1.4.0`), lalu deploy ke prod: `scripts/deploy.sh prod v1.4.0`.
 
 `scripts/deploy.sh` dijalankan di server sebagai user `deploy`. Urutannya:
@@ -393,3 +393,30 @@ curl -H "Authorization: Bearer <token>" https://dev.koperasi.example/api/bridgin
 - Saat insiden: isi `BRIDGING_ENABLED=false` lalu `php artisan config:cache`. Semua rute bridging langsung menjawab 503 tanpa perlu deploy.
 - Di prod, `--ip` harus berisi IP server PUSKOPAD. `0.0.0.0/0` ditolak.
 - Bila Nginx berada di belakang proxy lain, atur `trustProxies` agar IP yang diperiksa adalah IP PUSKOPAD, bukan IP proxy.
+
+### 12.5 Sandbox PUSKOPAD (instans dev)
+
+Isi `BRIDGING_ENABLED=true` di `.env` dev, lalu reset sandbox:
+
+```bash
+cd /var/www/koperasi-dev/api
+php artisan bridging:sandbox-reset          # minta konfirmasi; --force untuk tanpa tanya
+scripts/bridging-smoke.sh https://dev.koperasi.example/api/bridging/v1 '<token yang tampil>'
+```
+
+- Reset **menghapus seluruh database dev**, termasuk akun staf dev. Command menolak berjalan bila `APP_ENV=production` atau `BRIDGING_ENVIRONMENT` bukan `sandbox`.
+- Setelah reset, token sandbox lama tidak berlaku. Kirim token baru ke PUSKOPAD lewat saluran aman.
+- Panduan untuk tim PUSKOPAD: `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`. Kirim bersama base URL dev dan token.
+- Smoke test memanggil `/ping`, `/members` (dua halaman), `/members/{nrp}`, dan kedua master, lalu keluar dengan kode 1 pada kegagalan pertama. Butuh `curl` dan `php`.
+
+### 12.6 Checklist go-live prod (API bridging)
+
+Disetujui pengurus sebelum token prod dibuat:
+
+- [ ] Perjanjian kerja sama atau persetujuan tertulis pengurus untuk berbagi data anggota dengan PUSKOPAD.
+- [ ] IP server PUSKOPAD (prod) diketahui dan didaftarkan lewat `bridging:client-create --ip=...`.
+- [ ] PUSKOPAD lolos uji di dev untuk semua endpoint yang dipakai.
+- [ ] Token prod dibuat dengan cakupan seperlunya dan diserahkan lewat saluran aman; penerimanya dicatat.
+- [ ] Pemantau uptime memanggil `/api/bridging/v1/ping` dengan token pemantau tanpa cakupan (klien terpisah).
+- [ ] `BRIDGING_ENABLED=true` di `.env` prod, lalu `php artisan config:cache`.
+- [ ] Prosedur insiden dipahami admin: matikan `BRIDGING_ENABLED`, cabut token, periksa `/api/v1/integration-access-logs`.

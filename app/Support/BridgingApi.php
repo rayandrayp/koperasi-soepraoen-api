@@ -12,7 +12,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 final class BridgingApi
 {
     /** Versi kontrak bridging; samakan dengan entri teratas docs/CHANGELOG-BRIDGING.md (dicek test). */
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
 
     public const PREFIX = 'api/bridging/v1';
 
@@ -42,7 +42,10 @@ final class BridgingApi
         return $token instanceof PersonalAccessToken ? $token : null;
     }
 
-    /** Jumlah baris data yang dikirim, untuk log akses. */
+    /**
+     * Jumlah baris data yang dikirim, untuk log akses. Berikan request asli, bukan FormRequest: atribut salinan
+     * FormRequest tidak terbaca middleware log.
+     */
     public static function recordRows(Request $request, int $rows): void
     {
         $request->attributes->set(self::ROWS, $rows);
