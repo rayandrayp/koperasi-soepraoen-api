@@ -8,7 +8,7 @@ Anggota berbelanja di kasir toko, lalu membayarnya dengan cicilan yang dipotong 
 |---|---|---|
 | KB1 | Limit per pangkat dan per anggota, pembayaran kredit di kasir lewat QR tagihan, jadwal angsuran, pembatalan saat void/retur, struk kredit, halaman kredit anggota dan admin | selesai |
 | KB2 | Angsuran kredit masuk daftar potongan gaji bulanan (bersama simpanan wajib dan angsuran pinjaman), alokasi hasil potongan, tunggakan, pembayaran tunggakan secara tunai | selesai |
-| KB3 | Laporan dan cetakan kredit, impor kredit lama dari sistem PUSKOPAD per 31 Desember 2026 | dikerjakan |
+| KB3 | Laporan dan cetakan kredit, impor kredit lama dari sistem PUSKOPAD per 31 Desember 2026 | selesai |
 
 ## Keputusan (disetujui pemilik proyek, 2026-12-22)
 

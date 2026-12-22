@@ -4,7 +4,7 @@
 #   scripts/bridging-smoke.sh https://dev.koperasi.example/api/bridging/v1 <token>
 #
 # Butuh curl dan php (pemeriksaan JSON memakai php -r karena jq belum tentu terpasang).
-# Token butuh cakupan members. Keluar dengan kode 1 pada kegagalan pertama.
+# Token butuh cakupan members dan savings. Keluar dengan kode 1 pada kegagalan pertama.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -63,5 +63,13 @@ fi
 call "/members/$NRP" data.id,data.member_number
 call /master/ranks 'data.[].id,data.[].name'
 call /master/satkers 'data.[].id,data.[].name'
+
+call '/savings/balances?limit=2' 'data.[].member_id,data.[].member_number,data.[].pokok,data.[].wajib,data.[].sukarela,data.[].total,meta.has_more,meta.next_cursor'
+CURSOR="$(json '$d["meta"]["next_cursor"] ?? ""')"
+if [ -n "$CURSOR" ]; then
+  call "/savings/balances?limit=2&cursor=$CURSOR" 'data.[].member_id,meta.has_more'
+fi
+call "/savings/balances?limit=2&as_of=$(date -u -d '7 days ago' +%F 2>/dev/null || date -u -v-7d +%F)" 'data.[].total,meta.as_of'
+call '/savings/transactions?limit=5' 'data.[].id,data.[].member_number,data.[].kind,data.[].type,data.[].amount,data.[].created_at,meta.server_time'
 
 echo "Semua endpoint OK."

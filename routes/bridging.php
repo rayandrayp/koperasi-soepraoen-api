@@ -3,6 +3,7 @@
 use App\Http\Controllers\Bridging\MasterDataController;
 use App\Http\Controllers\Bridging\MemberController;
 use App\Http\Controllers\Bridging\PingController;
+use App\Http\Controllers\Bridging\SavingsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -18,4 +19,9 @@ Route::middleware('bridging.scope:members')->group(function () {
     Route::get('/members/{member_number}', [MemberController::class, 'show'])->name('members.show');
     Route::get('/master/ranks', [MasterDataController::class, 'ranks'])->name('master.ranks');
     Route::get('/master/satkers', [MasterDataController::class, 'satkers'])->name('master.satkers');
+});
+
+Route::middleware('bridging.scope:savings')->group(function () {
+    Route::get('/savings/balances', [SavingsController::class, 'balances'])->name('savings.balances');
+    Route::get('/savings/transactions', [SavingsController::class, 'transactions'])->name('savings.transactions');
 });

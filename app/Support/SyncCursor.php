@@ -54,6 +54,38 @@ final class SyncCursor
         ];
     }
 
+    /**
+     * Halaman berurut id tanpa filter waktu, untuk data posisi (mis. saldo per anggota).
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return array{items: Collection<int, TModel>, next_cursor: string|null, has_more: bool}
+     */
+    public static function byId(Builder $query, ?string $cursor, int $limit): array
+    {
+        $idColumn = $query->getModel()->getTable().'.id';
+
+        if ($cursor !== null) {
+            $decoded = json_decode((string) base64_decode(strtr($cursor, '-_', '+/'), true), true);
+            if (! is_array($decoded) || count($decoded) !== 1 || ! is_int($decoded[0]) || $decoded[0] < 1) {
+                throw ValidationException::withMessages(['cursor' => 'Kursor tidak valid; mulai ulang sinkron tanpa kursor.']);
+            }
+            $query->where($idColumn, '>', $decoded[0]);
+        }
+
+        $rows = $query->orderBy($idColumn)->limit($limit + 1)->get();
+        $hasMore = $rows->count() > $limit;
+        $items = $rows->take($limit)->values();
+        $last = $items->last();
+
+        return [
+            'items' => $items,
+            'next_cursor' => $hasMore && $last !== null ? rtrim(strtr(base64_encode((string) json_encode([$last->getKey()])), '+/', '-_'), '=') : null,
+            'has_more' => $hasMore,
+        ];
+    }
+
     private static function encode(Model $row, string $column): string
     {
         $time = $row->getAttribute($column);

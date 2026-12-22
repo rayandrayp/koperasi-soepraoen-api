@@ -2,6 +2,13 @@
 
 Perubahan kontrak API bridging PUSKOPAD (`/api/bridging/v1`, `docs/bridging-openapi.json`), terbaru di atas. Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Penambahan field boleh terjadi di v1, dan pemanggil harus mengabaikan field yang tidak dikenal. Rancangan lengkap ada di `docs/RENCANA-BRIDGING.md`.
 
+## 0.3.0 — 2026-12-23 (simpanan, B2)
+
+**Baru** (cakupan `savings`)
+- `GET /savings/balances`: saldo `pokok`, `wajib`, `sukarela`, `total` per anggota beserta `member_id`, `member_number`, `usipa_customer_id`, `name`. Tanpa `as_of` = saldo saat ini; `as_of=YYYY-MM-DD` = saldo akhir tanggal itu (WIB) dari mutasi, tidak boleh di masa depan. Halaman berkursor urut `member_id` (`cursor`, `limit`), tanpa `updated_since`. Filter `membership_status`. `meta.as_of` mengulang tanggal yang dipakai.
+- `GET /savings/transactions`: mutasi simpanan, sinkron bertahap urut `created_at, id` (`updated_since`, `cursor`, `limit`). Field `id`, `number`, `member_id`, `member_number`, `usipa_customer_id`, `kind`, `type`, `amount`, `balance_after`, `reversed_transaction_id`, `description`, `created_at`. Filter `member_number`, `kind`. `meta.server_time` dimundurkan 5 menit; upsert menurut `id`.
+- Sandbox: anggota sandbox kini punya simpanan (saldo awal bertanggal sebulan sebelum reset, setoran, dan satu koreksi).
+
 ## 0.2.0 — 2026-12-22 (anggota dan master, B5)
 
 Panduan untuk tim PUSKOPAD: `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`.

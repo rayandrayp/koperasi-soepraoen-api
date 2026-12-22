@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "description": "API baca-saja untuk PUSKOPAD. Autentikasi: header `Authorization: Bearer <token>` milik klien integrasi; IP pemanggil harus terdaftar. Rincian: docs/RENCANA-BRIDGING.md dan docs/CHANGELOG-BRIDGING.md."
     },
     "servers": [
@@ -543,7 +543,7 @@
                                                 "api_version": {
                                                     "type": "string",
                                                     "description": "Versi kontrak API bridging.",
-                                                    "const": "0.2.0"
+                                                    "const": "0.3.0"
                                                 }
                                             },
                                             "required": [
@@ -567,6 +567,388 @@
                                 "$ref": "#/components/headers/X-Request-Id"
                             }
                         }
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/savings/balances": {
+            "get": {
+                "operationId": "bridging.savings.balances",
+                "description": "Semua anggota (termasuk yang sudah keluar dan yang saldonya 0), urut `member_id`. Tanpa `as_of`: saldo saat\nini, sama dengan Laporan Simpanan Anggota. Dengan `as_of`: saldo pada akhir tanggal itu (WIB), dihitung dari\nmutasi. Ikuti `meta.next_cursor` sampai `meta.has_more` false. Cakupan: `savings`.",
+                "summary": "Saldo simpanan per anggota",
+                "tags": [
+                    "Savings"
+                ],
+                "parameters": [
+                    {
+                        "name": "as_of",
+                        "in": "query",
+                        "description": "Tanggal posisi saldo (YYYY-MM-DD, WIB); tidak boleh di masa depan. Kosong = saat ini.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya; kirim ulang filter yang sama.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    },
+                    {
+                        "name": "membership_status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/MembershipStatus"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "member_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "member_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "usipa_customer_id": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "pokok": {
+                                                        "type": "integer"
+                                                    },
+                                                    "wajib": {
+                                                        "type": "integer"
+                                                    },
+                                                    "sukarela": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "member_id",
+                                                    "member_number",
+                                                    "usipa_customer_id",
+                                                    "name",
+                                                    "pokok",
+                                                    "wajib",
+                                                    "sukarela",
+                                                    "total"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "as_of": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Tanggal posisi saldo; null = saat permintaan diterima."
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "as_of",
+                                                "next_cursor",
+                                                "has_more",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/savings/transactions": {
+            "get": {
+                "operationId": "bridging.savings.transactions",
+                "description": "Urut `created_at, id`; mutasi tidak pernah berubah, koreksi muncul sebagai baris `reversal` baru. Sinkron\npertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai `meta.has_more` false. Simpan `meta.server_time`\ndari **halaman pertama** sebagai `updated_since` sinkron berikutnya. `server_time` dimundurkan 5 menit, jadi\nsebagian baris terkirim ulang; simpan dengan upsert per `id`. Cakupan: `savings`.",
+                "summary": "Mutasi simpanan (sinkron bertahap)",
+                "tags": [
+                    "Savings"
+                ],
+                "parameters": [
+                    {
+                        "name": "updated_since",
+                        "in": "query",
+                        "description": "Hanya mutasi yang tercatat pada/sesudah waktu ini (ISO 8601). Isi dengan `meta.server_time` halaman pertama sinkron sebelumnya.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya; kirim ulang filter yang sama.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    },
+                    {
+                        "name": "member_number",
+                        "in": "query",
+                        "description": "Hanya mutasi satu anggota (NRP).",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 50
+                        }
+                    },
+                    {
+                        "name": "kind",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SavingKind"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `BridgingSavingsTransactionResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/BridgingSavingsTransactionResource"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima dikurangi 5 menit (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor",
+                                                "has_more",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
@@ -897,6 +1279,82 @@
                 ],
                 "title": "BridgingSatkerResource"
             },
+            "BridgingSavingsTransactionResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Nomor bukti setoran sukarela tunai; null untuk mutasi lain."
+                    },
+                    "member_id": {
+                        "type": "integer"
+                    },
+                    "member_number": {
+                        "type": "string"
+                    },
+                    "usipa_customer_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "ID Pelanggan USIPA; null bila belum diisi koperasi."
+                    },
+                    "kind": {
+                        "description": "`pokok`, `wajib`, atau `sukarela`.",
+                        "$ref": "#/components/schemas/SavingKind"
+                    },
+                    "type": {
+                        "description": "`opening_balance` (saldo awal dari sistem lama), `deposit` (setoran), atau `reversal` (koreksi).",
+                        "$ref": "#/components/schemas/SavingsTransactionType"
+                    },
+                    "amount": {
+                        "type": "integer",
+                        "description": "Rupiah; negatif untuk koreksi."
+                    },
+                    "balance_after": {
+                        "type": "integer",
+                        "description": "Saldo jenis simpanan ini sesudah mutasi."
+                    },
+                    "reversed_transaction_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Mutasi yang dikoreksi baris ini (`reversal`)."
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "description": "Waktu mutasi (ISO 8601 UTC)."
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "member_id",
+                    "member_number",
+                    "usipa_customer_id",
+                    "kind",
+                    "type",
+                    "amount",
+                    "balance_after",
+                    "reversed_transaction_id",
+                    "description",
+                    "created_at"
+                ],
+                "title": "BridgingSavingsTransactionResource"
+            },
             "MemberStatus": {
                 "type": "string",
                 "enum": [
@@ -915,6 +1373,26 @@
                     "deceased"
                 ],
                 "title": "MembershipStatus"
+            },
+            "SavingKind": {
+                "type": "string",
+                "description": "Jenis simpanan anggota. Simpanan terpisah dari saldo belanja dan tidak dapat ditarik.\n",
+                "enum": [
+                    "pokok",
+                    "wajib",
+                    "sukarela"
+                ],
+                "title": "SavingKind"
+            },
+            "SavingsTransactionType": {
+                "type": "string",
+                "description": "Tipe mutasi simpanan. Tidak ada penarikan; baris yang salah dikoreksi dengan `reversal`.\n",
+                "enum": [
+                    "opening_balance",
+                    "deposit",
+                    "reversal"
+                ],
+                "title": "SavingsTransactionType"
             }
         },
         "responses": {
