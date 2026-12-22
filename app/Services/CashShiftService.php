@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  *     returns_count: int,
  *     returns_cash_refunded: int,
  *     order_refunds_cash: int,
- *     payments: array{cash: int, wallet: int, qris: int},
+ *     payments: array{cash: int, wallet: int, qris: int, credit: int},
  *     qris_unallocated: array{count: int, amount: int},
  *     cash_in: int,
  *     cash_out: int,
@@ -186,6 +186,7 @@ class CashShiftService
                 'cash' => (int) ($payments[PaymentMethod::Cash->value] ?? 0),
                 'wallet' => (int) ($payments[PaymentMethod::Wallet->value] ?? 0),
                 'qris' => (int) ($payments[PaymentMethod::Qris->value] ?? 0),
+                'credit' => (int) ($payments[PaymentMethod::Credit->value] ?? 0),
             ],
             'qris_unallocated' => [
                 'count' => (int) $unallocated?->getAttribute('aggregate_count'),

@@ -43,6 +43,7 @@ use LogicException;
  * @property-read Collection<int, SaleItem> $items
  * @property-read Collection<int, SalePayment> $payments
  * @property-read SaleReversal|null $reversal
+ * @property-read StoreCredit|null $storeCredit
  * @property-read Order|null $order
  */
 class Sale extends Model
@@ -132,6 +133,14 @@ class Sale extends Model
     public function reversal(): HasOne
     {
         return $this->hasOne(SaleReversal::class);
+    }
+
+    /**
+     * @return HasOne<StoreCredit, $this>
+     */
+    public function storeCredit(): HasOne
+    {
+        return $this->hasOne(StoreCredit::class);
     }
 
     /**

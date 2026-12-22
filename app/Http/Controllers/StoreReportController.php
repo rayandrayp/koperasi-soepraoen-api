@@ -28,7 +28,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Laporan toko format PUSKOPAD yang belum ada padanannya (E2): rekap belanja anggota, rekap bulanan toko, dan riwayat
  * stok opname. Cara bayar dipetakan ke kolom PUSKOPAD: tunai → Tunai, QRIS → Transfer, saldo anggota → Saldo (kolom
- * tambahan); Kredit dan Kupon 0 sampai fiturnya ada. Jasa = total item setelah diskon − harga beli snapshot × qty.
+ * tambahan), kredit belanja → Kredit; Kupon 0 sampai fiturnya ada. Jasa = total item setelah diskon − harga beli snapshot × qty.
  */
 class StoreReportController extends Controller
 {
@@ -38,7 +38,7 @@ class StoreReportController extends Controller
      * Rekapitulasi belanja anggota
      *
      * Per anggota dengan ≥ 1 penjualan selesai dalam rentang (kasir dan online): jumlah transaksi, nominal per cara bayar
-     * (`credit` dan `coupon` selalu 0 sampai fiturnya ada; `transfer` = QRIS), total belanja, dan jasa. Transaksi tanpa
+     * (`credit` = kredit belanja; `coupon` selalu 0 sampai fiturnya ada; `transfer` = QRIS), total belanja, dan jasa. Transaksi tanpa
      * anggota tidak masuk. `nrp` = NRP (`member_number`); `rank` null bila pangkat belum diisi. `totals` dari seluruh hasil filter.
      */
     public function memberPurchases(MemberPurchaseReportRequest $request): JsonResponse|Response
@@ -52,7 +52,7 @@ class StoreReportController extends Controller
         $query = $this->reports->memberPurchases($range, $search, $workUnitId, $rankId, $satkerId);
 
         $totals = DB::query()->fromSub((clone $query)->reorder(), 'r')
-            ->selectRaw('COUNT(*) AS members, COALESCE(SUM(transactions), 0) AS transactions, COALESCE(SUM(cash), 0) AS cash, COALESCE(SUM(wallet), 0) AS wallet, COALESCE(SUM(qris), 0) AS qris, COALESCE(SUM(total), 0) AS total, COALESCE(SUM(service), 0) AS service')
+            ->selectRaw('COUNT(*) AS members, COALESCE(SUM(transactions), 0) AS transactions, COALESCE(SUM(cash), 0) AS cash, COALESCE(SUM(wallet), 0) AS wallet, COALESCE(SUM(qris), 0) AS qris, COALESCE(SUM(credit), 0) AS credit, COALESCE(SUM(total), 0) AS total, COALESCE(SUM(service), 0) AS service')
             ->first();
         $int = fn (object $r, string $key) => (int) ((array) $r)[$key];
 
@@ -78,14 +78,14 @@ class StoreReportController extends Controller
                     Column::code('nrp_nip', 'NRP/NIP', fn (object $r) => ((array) $r)['member_number'])->width(14),
                     Column::integer('jml_transaksi', 'Jml Trans.', fn (object $r) => $int($r, 'transactions'))->withTotal(),
                     Column::money('tunai', 'Tunai', fn (object $r) => $int($r, 'cash'))->withTotal(),
-                    Column::money('kredit', 'Kredit', fn () => 0)->withTotal(),
+                    Column::money('kredit', 'Kredit', fn (object $r) => $int($r, 'credit'))->withTotal(),
                     Column::money('kupon', 'Kupon', fn () => 0)->withTotal(),
                     Column::money('saldo', 'Saldo', fn (object $r) => $int($r, 'wallet'))->withTotal(),
                     Column::money('transfer', 'Transfer', fn (object $r) => $int($r, 'qris'))->withTotal(),
                     Column::money('total_belanja', 'Total Belanja', fn (object $r) => $int($r, 'total'))->withTotal(),
                     Column::money('total_jasa', 'Total Jasa', fn (object $r) => $int($r, 'service'))->withTotal(),
                 ], $query)
-                ->note('Transfer = QRIS; Saldo = saldo anggota. Kredit dan Kupon belum tersedia.')
+                ->note('Transfer = QRIS; Saldo = saldo anggota; Kredit = kredit belanja potong gaji. Kupon belum tersedia.')
                 ->note('Hanya transaksi selesai milik anggota. Transaksi tanpa anggota: '.(int) ($guests->count ?? 0).' transaksi, Rp '.number_format((int) ($guests->total ?? 0), 0, ',', '.').'.')
                 ->download($request, $format);
         }
@@ -98,7 +98,7 @@ class StoreReportController extends Controller
                 'member' => ['id' => $int($r, 'id'), 'member_number' => (string) ((array) $r)['member_number'], 'name' => (string) ((array) $r)['name'], 'nrp' => (string) ((array) $r)['member_number'], 'rank' => ((array) $r)['rank_name'] ?? null],
                 'transactions' => $int($r, 'transactions'),
                 'cash' => $int($r, 'cash'),
-                'credit' => 0,
+                'credit' => $int($r, 'credit'),
                 'coupon' => 0,
                 'wallet' => $int($r, 'wallet'),
                 'transfer' => $int($r, 'qris'),
@@ -110,7 +110,7 @@ class StoreReportController extends Controller
                 'members' => (int) ($totals->members ?? 0),
                 'transactions' => (int) ($totals->transactions ?? 0),
                 'cash' => (int) ($totals->cash ?? 0),
-                'credit' => 0,
+                'credit' => (int) ($totals->credit ?? 0),
                 'coupon' => 0,
                 'wallet' => (int) ($totals->wallet ?? 0),
                 'transfer' => (int) ($totals->qris ?? 0),
@@ -124,8 +124,8 @@ class StoreReportController extends Controller
     /**
      * Rekapitulasi bulanan toko
      *
-     * Penjualan bersih bulan itu beserta rincian cara bayar (`credit` dan `coupon` 0 sampai fiturnya ada; `transfer` =
-     * QRIS), HPP, qty terjual, pembelian/kulakan (faktur aktif dengan tanggal pembelian di bulan itu), dan jasa
+     * Penjualan bersih bulan itu beserta rincian cara bayar (`credit` = kredit belanja; `coupon` 0 sampai fiturnya ada;
+     * `transfer` = QRIS), HPP, qty terjual, pembelian/kulakan (faktur aktif dengan tanggal pembelian di bulan itu), dan jasa
      * (penjualan − HPP). Angka sama dengan laporan penjualan untuk rentang bulan yang sama.
      */
     public function monthly(MonthlyReportRequest $request): JsonResponse|Response
@@ -160,7 +160,7 @@ class StoreReportController extends Controller
                     Column::text('keterangan', 'Keterangan', fn (array $r) => $r[1])->width(32),
                     Column::integer('nilai', 'Jumlah/Nilai', fn (array $r) => $r[2])->width(18),
                 ], $rows)
-                ->note('Penjualan = transaksi selesai pada bulan itu (WIB), setelah diskon; void/retur tidak dihitung. Kredit dan Kupon belum tersedia.')
+                ->note('Penjualan = transaksi selesai pada bulan itu (WIB), setelah diskon; void/retur tidak dihitung. Kupon belum tersedia.')
                 ->note('Pembelian/Kulakan = faktur aktif dengan tanggal pembelian pada bulan itu; metode bayar pembelian belum dicatat.')
                 ->download($request, $format);
         }

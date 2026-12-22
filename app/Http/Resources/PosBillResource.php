@@ -26,6 +26,8 @@ class PosBillResource extends JsonResource
             'id' => $this->id,
             /** Isi QR yang dipindai aplikasi anggota. */
             'code' => $this->code,
+            /** `wallet` (saldo) atau `credit` (kredit belanja). */
+            'type' => $this->type,
             'amount' => $this->amount,
             /** `waiting` → `authorized` → `completed`; cabang `cancelled`, `expired`. */
             'status' => $status,
@@ -36,8 +38,16 @@ class PosBillResource extends JsonResource
             ],
             /** Saldo yang disetujui anggota; kirim sebagai `payments[].amount` metode `wallet`. */
             'wallet_amount' => $this->wallet_amount,
+            /** Kredit yang disetujui anggota; kirim sebagai `payments[].amount` metode `credit`. */
+            'credit_amount' => $this->credit_amount,
+            /** Tenor kredit pilihan anggota (bulan). */
+            'credit_tenor' => $this->credit_tenor,
             /** Sisa yang harus dibayar dengan metode lain. */
-            'remaining_amount' => $this->wallet_amount === null ? null : $this->amount - $this->wallet_amount,
+            'remaining_amount' => match (true) {
+                $this->credit_amount !== null => $this->amount - $this->credit_amount,
+                $this->wallet_amount !== null => $this->amount - $this->wallet_amount,
+                default => null,
+            },
             'authorization_expires_at' => $status === PosBillStatus::Authorized ? $this->authorization_expires_at?->toIso8601String() : null,
             'sale_number' => $this->sale?->number,
         ];

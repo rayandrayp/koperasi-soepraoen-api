@@ -33,6 +33,8 @@ class MemberResource extends JsonResource
             'membership_status' => $this->membership_status,
             'joined_at' => $this->joined_at->toDateString(),
             'salary_deduction_amount' => $this->salary_deduction_amount,
+            /** Batas kredit belanja khusus anggota (rupiah); null = ikut pangkat/bawaan. Limit efektif: `GET /members/{id}/store-credit`. */
+            'credit_limit' => $this->credit_limit,
             /** Saldo belanja saat ini (rupiah). */
             'balance' => $this->wallet->balance,
             'account' => [

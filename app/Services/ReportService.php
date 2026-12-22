@@ -150,11 +150,11 @@ class ReportService
         $paid = fn (PaymentMethod $m) => "COALESCE(SUM(CASE WHEN sale_payments.method = '{$m->value}' THEN sale_payments.amount END), 0)";
         $payments = $completed(DB::table('sale_payments')->join('sales', 'sales.id', '=', 'sale_payments.sale_id'))
             ->groupBy('sales.member_id')
-            ->selectRaw("sales.member_id, {$paid(PaymentMethod::Cash)} AS cash, {$paid(PaymentMethod::Wallet)} AS wallet, {$paid(PaymentMethod::Qris)} AS qris");
+            ->selectRaw("sales.member_id, {$paid(PaymentMethod::Cash)} AS cash, {$paid(PaymentMethod::Wallet)} AS wallet, {$paid(PaymentMethod::Qris)} AS qris, {$paid(PaymentMethod::Credit)} AS credit");
 
         $service = $completed(DB::table('sale_items')->join('sales', 'sales.id', '=', 'sale_items.sale_id'))
             ->groupBy('sales.member_id')
-            ->selectRaw('sales.member_id, SUM(CAST(sale_items.total AS SIGNED) - CAST(sale_items.unit_cost AS SIGNED) * sale_items.quantity) AS service');
+            ->selectRaw('sales.member_id, SUM(CAST(sale_items.total AS SIGNED) - CAST(sale_items.unit_cost AS SIGNED) * CAST(sale_items.quantity AS SIGNED)) AS service');
 
         return DB::table('members')
             ->joinSub($sales, 's', 's.member_id', '=', 'members.id')
@@ -168,7 +168,7 @@ class ReportService
             ->when($rankId !== null, fn (QueryBuilder $q) => $q->where('members.rank_id', $rankId))
             ->when($satkerId !== null, fn (QueryBuilder $q) => $q->where('members.satker_id', $satkerId))
             ->select('members.id', 'members.member_number', 'members.name', 'ranks.name AS rank_name')
-            ->selectRaw('s.transactions, s.total, COALESCE(p.cash, 0) AS cash, COALESCE(p.wallet, 0) AS wallet, COALESCE(p.qris, 0) AS qris, COALESCE(j.service, 0) AS service')
+            ->selectRaw('s.transactions, s.total, COALESCE(p.cash, 0) AS cash, COALESCE(p.wallet, 0) AS wallet, COALESCE(p.qris, 0) AS qris, COALESCE(p.credit, 0) AS credit, COALESCE(j.service, 0) AS service')
             ->orderBy('members.name')
             ->orderBy('members.id');
     }
@@ -204,7 +204,7 @@ class ReportService
             'sales' => [
                 'total' => $total,
                 'cash' => (int) ($methods[PaymentMethod::Cash->value] ?? 0),
-                'credit' => 0,
+                'credit' => (int) ($methods[PaymentMethod::Credit->value] ?? 0),
                 'coupon' => 0,
                 'wallet' => (int) ($methods[PaymentMethod::Wallet->value] ?? 0),
                 'transfer' => (int) ($methods[PaymentMethod::Qris->value] ?? 0),

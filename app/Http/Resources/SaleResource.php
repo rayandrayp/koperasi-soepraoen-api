@@ -31,7 +31,7 @@ class SaleResource extends JsonResource
             /** Kosong untuk pesanan online yang dibayar sebelum diserahkan. */
             'cash_shift_id' => $this->cash_shift_id,
             'cashier' => new ActorResource($this->whenLoaded('cashier')),
-            /** Anggota yang membayar dengan saldo (terisi dari kode bayar / QR tagihan). */
+            /** Anggota yang membayar dengan saldo atau kredit (terisi dari kode bayar / QR tagihan). */
             'member' => $this->whenLoaded('member', fn () => $this->member === null ? null : [
                 'id' => $this->member->id,
                 'member_number' => $this->member->member_number,
@@ -70,12 +70,21 @@ class SaleResource extends JsonResource
                 /** Pembayaran QRIS (`GET /qris-payments/{id}`). */
                 'qris_payment_id' => $payment->payment_id,
             ])->all()),
+            /** Kredit belanja dari pembayaran `credit`; null bila tidak ada. Rincian: `GET /store-credits/{id}`. */
+            'store_credit' => $this->whenLoaded('storeCredit', fn () => $this->storeCredit === null ? null : [
+                'id' => $this->storeCredit->id,
+                'number' => $this->storeCredit->number,
+                'tenor' => $this->storeCredit->tenor,
+                'status' => $this->storeCredit->status,
+            ]),
             'reversal' => $this->whenLoaded('reversal', fn () => $this->reversal === null ? null : [
                 /** `void` atau `return`. */
                 'type' => $this->reversal->type,
                 'reason' => $this->reversal->reason,
                 'cash_refunded' => $this->reversal->cash_refunded,
                 'wallet_refunded' => $this->reversal->wallet_refunded,
+                /** Kredit belanja yang dibatalkan (tanpa uang keluar). */
+                'credit_cancelled' => $this->reversal->credit_cancelled,
                 /** Porsi QRIS yang dikembalikan tunai dari kas. */
                 'qris_refunded_cash' => $this->reversal->qris_refunded_cash,
                 'cash_shift_id' => $this->reversal->cash_shift_id,

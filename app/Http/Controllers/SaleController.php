@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Gate;
 
 class SaleController extends Controller
 {
-    private const RELATIONS = ['cashier', 'member', 'order', 'discountAuthorizer', 'items', 'payments', 'reversal.requester', 'reversal.authorizer'];
+    private const RELATIONS = ['cashier', 'member', 'order', 'discountAuthorizer', 'items', 'payments', 'storeCredit', 'reversal.requester', 'reversal.authorizer'];
 
     public function __construct(
         private readonly SaleService $sales,
@@ -141,7 +141,7 @@ class SaleController extends Controller
     {
         Gate::authorize('view', $sale);
 
-        return new SaleReceiptResource($sale->load(['cashier', 'member', 'items', 'payments']));
+        return new SaleReceiptResource($sale->load(['cashier', 'member', 'items', 'payments', 'storeCredit.installments']));
     }
 
     /**

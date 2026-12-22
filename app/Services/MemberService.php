@@ -24,7 +24,7 @@ class MemberService
      * Password sementara dikembalikan sekali dan tidak disimpan dalam bentuk asli.
      * $recordPrincipal: catat simpanan pokok pendaftaran (anggota baru; anggota lama lewat impor simpanan awal).
      *
-     * @param  array{member_number: string, name: string, work_unit_id: int, usipa_customer_id?: string|null, rank_id?: int|null, satker_id?: int|null, phone?: string|null, joined_at: string, salary_deduction_amount?: int, status?: MemberStatus, membership_status?: MembershipStatus}  $data
+     * @param  array{member_number: string, name: string, work_unit_id: int, usipa_customer_id?: string|null, rank_id?: int|null, satker_id?: int|null, phone?: string|null, joined_at: string, salary_deduction_amount?: int, credit_limit?: int|null, status?: MemberStatus, membership_status?: MembershipStatus}  $data
      * @return array{member: Member, password: string|null}
      */
     public function create(array $data, bool $withPassword = true, bool $recordPrincipal = false): array
@@ -56,6 +56,7 @@ class MemberService
                 'membership_status' => $data['membership_status'] ?? MembershipStatus::Active,
                 'joined_at' => $data['joined_at'],
                 'salary_deduction_amount' => $data['salary_deduction_amount'] ?? 0,
+                'credit_limit' => $data['credit_limit'] ?? null,
             ]);
 
             if ($recordPrincipal) {
@@ -75,7 +76,12 @@ class MemberService
     {
         return DB::transaction(function () use ($member, $data) {
             $oldNumber = $member->member_number;
+            $oldLimit = $member->credit_limit;
             $member->update($data);
+
+            if ($member->wasChanged('credit_limit')) {
+                $this->audit->record('member.credit_limit_changed', $member, ['credit_limit' => $oldLimit], ['credit_limit' => $member->credit_limit]);
+            }
 
             if ($member->wasChanged('name')) {
                 $member->user->update(['name' => $member->name]);

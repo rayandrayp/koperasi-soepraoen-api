@@ -680,7 +680,39 @@ Kontrak API utama 0.20.0; kontrak bridging 0.1.0 (`docs/CHANGELOG-BRIDGING.md`).
 - Respons 401/403/429/503 dari middleware ditambahkan ke setiap operasi lewat transformer, karena Scramble tidak membacanya dari middleware.
 - Dokumentasi interaktif `/docs/bridging` memakai gate yang sama dengan `/docs/api`, jadi hanya terbuka di dev.
 - `composer openapi` kini memakai `memory_limit=1G`. Dengan batas bawaan 128M, ekspor berhenti diam-diam tanpa pesan dan tanpa menulis berkas.
+## KB1 — kredit belanja potong gaji (rencana disetujui pemilik proyek, 2026-12-22)
+
+Kontrak API 0.21.0. Rencana dan jawaban tujuh pertanyaan ada di `docs/RENCANA-KREDIT-BELANJA.md`.
+
+**Limit**
+- Limit efektif = batas khusus anggota (`members.credit_limit`) → batas pangkat (`ranks.credit_limit`) → `STORE_CREDIT_DEFAULT_LIMIT` (bawaan 0). Nilai 0 di level mana pun berarti tidak boleh kredit; null berarti ikut level berikutnya.
+- Terpakai = sisa **pokok** kredit berjalan yang belum dibayar. Jasa tidak mengurangi limit.
+- Batas kredit kelipatan Rp 1.000, paling besar Rp 100.000.000. Perubahan batas tercatat di audit log.
+
+**Persetujuan dan pembayaran**
+- QR tagihan yang sudah ada dipakai ulang dengan kolom `type`. Membuat tagihan baru hanya membatalkan tagihan menunggu milik kasir itu yang **jenisnya sama**, sehingga kasir bisa menyiapkan QR saldo dan QR kredit untuk satu transaksi.
+- Saat menyetujui, seluruh nominal tagihan menjadi kredit. Bagian belanja yang tidak dikredit dibayar dengan metode lain di `POST /sales`.
+- Limit dan tunggakan diperiksa dua kali: saat anggota menyetujui dan saat kasir menyelesaikan penjualan (baris anggota dikunci). Pemeriksaan kedua menangkap dua kredit yang disetujui bersamaan di dua kasir.
+- Pembayaran saldo dan kredit dalam satu penjualan harus milik anggota yang sama.
+- `sale_payments.method` mendapat nilai `credit`. Constraint baru `sale_payments_credit_check` mewajibkan `pos_bill_id` untuk pembayaran kredit.
+- Nomor kredit `KRD-YYMM-0001`, berurutan per bulan.
+
+**Jadwal**
+- Jasa per bulan = pokok × `STORE_CREDIT_SERVICE_RATE_BP`, dibulatkan seperti bunga pinjaman. Persen jasa disalin ke kredit saat dibuat.
+- Pokok dibagi dengan aturan pinjaman: dibulatkan ke atas ke `LOAN_PRINCIPAL_ROUNDING`, selisihnya di angsuran terakhir. Nominal yang terlalu kecil untuk dibagi ke tenor itu ditolak.
+- Angsuran pertama = `SavingsLoanPeriods::firstInstallment()` (periode potong gaji pertama yang daftarnya belum dibuat). Tunggakan memakai batas yang sama dengan pinjaman (`overdueCutoff`).
+- KB1 belum memotong angsuran dari gaji. Angsuran baru bisa ditandai dibayar di KB2. Sampai KB2 berjalan, angsuran yang periodenya lewat akan terlihat menunggak dan menahan kredit baru, jadi **fitur ini sebaiknya baru dibuka untuk anggota bersamaan dengan KB2** (limit bawaan 0 menjaga hal ini).
+
+**Void/retur**
+- Penjualan berkredit yang di-void/diretur membatalkan kreditnya (`status: cancelled`, `sale_reversal_id`, `cancelled_at`). Tidak ada uang keluar untuk bagian kredit; `sale_reversals.credit_cancelled` mencatat nominalnya.
+- Retur kredit yang angsurannya sudah dibayar sebagian akan diatur di KB2. Di KB1 belum ada angsuran yang bisa dibayar.
+
+**Laporan**
+- Kolom "Kredit" pada rekap belanja anggota dan rekap bulanan kini berisi pembayaran `credit`. Kupon tetap 0.
+- Perbaikan yang ditemukan saat pengujian: rumus jasa di rekap belanja anggota melakukan pengurangan tak bertanda (unsigned), sehingga gagal untuk barang yang dijual di bawah harga beli. Kini `quantity` juga di-cast ke signed.
+
 ## Belum diputuskan / diketahui terbuka
+- **Persen jasa dan batas kredit belanja per pangkat** (KB1) perlu ditetapkan pengurus. Sampai ada keputusan, jasa 0 dan batas bawaan 0.
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.
 - **Pesan validasi** baru diterjemahkan untuk aturan yang dipakai sampai M1. Frontend tetap sebaiknya memakai `code` dan nama field, bukan teks pesan.

@@ -17,6 +17,9 @@ final class MemberRules
 
     public const SALARY_DEDUCTION = ['integer', 'min:0', 'max:2000000', 'multiple_of:1000'];
 
+    /** Batas kredit belanja (rupiah); null = ikut batas pangkat/bawaan. */
+    public const CREDIT_LIMIT = ['nullable', 'integer', 'min:0', 'max:100000000', 'multiple_of:1000'];
+
     /** NRP/NIP/No Anggota USIPA: 1–18 angka. */
     public const NUMBER_PATTERN = '/^\d{1,18}$/';
 
@@ -50,6 +53,8 @@ final class MemberRules
             'phone' => ['sometimes', ...self::PHONE],
             'joined_at' => [$required, ...self::joinedAt()],
             'salary_deduction_amount' => [$required, ...self::SALARY_DEDUCTION],
+            /** Batas kredit belanja khusus anggota ini; null = ikut batas pangkat, lalu batas bawaan. 0 = tidak boleh kredit. */
+            'credit_limit' => ['sometimes', ...self::CREDIT_LIMIT],
         ];
     }
 }

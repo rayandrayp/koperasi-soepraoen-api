@@ -164,7 +164,7 @@ class ReportController extends Controller
 
         if ($format = ReportExport::requested($request)) {
             $profit = fn (Sale $s) => $s->status === SaleStatus::Completed ? $s->total - (int) $s->getAttribute('cost') : 0;
-            $methods = [PaymentMethod::Wallet, PaymentMethod::Cash, PaymentMethod::Qris];
+            $methods = [PaymentMethod::Wallet, PaymentMethod::Credit, PaymentMethod::Cash, PaymentMethod::Qris];
             $paymentText = fn (Sale $s) => implode(' + ', array_map(
                 fn (PaymentMethod $m) => Labels::of($m),
                 array_values(array_filter($methods, fn (PaymentMethod $m) => $paid($s, $m->value) > 0)),

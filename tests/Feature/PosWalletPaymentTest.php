@@ -79,7 +79,7 @@ it('membayar dengan kode bayar + tunai: saldo dipotong atomik, struk memuat sisa
     claimCode($this->kasir, $code, 1000)->assertConflict()->assertJsonPath('code', 'PAY_CODE_USED');
 
     $summary = app(CashShiftService::class)->summarize($this->shift);
-    expect($summary['payments'])->toBe(['cash' => 14000, 'wallet' => 50000, 'qris' => 0])
+    expect($summary['payments'])->toBe(['cash' => 14000, 'wallet' => 50000, 'qris' => 0, 'credit' => 0])
         ->and($summary['expected_cash'])->toBe(114000);
 
     $this->artisan('wallet:check')->assertSuccessful();
@@ -224,6 +224,7 @@ it('membayar dengan QR tagihan yang disetujui anggota dengan PIN', function () {
             'sale_total' => 64000,
             'wallet_amount' => 50000,
             'balance_after' => 0,
+            'credit_number' => null,
         ]);
     $other = memberWithBalance(1000);
     $this->actingAs($other->user)->getJson("/api/v1/me/pos-bills/{$bill['code']}")->assertNotFound();

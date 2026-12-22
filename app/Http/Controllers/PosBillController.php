@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PosBillType;
 use App\Enums\Role;
 use App\Http\Requests\Wallet\StorePosBillRequest;
 use App\Http\Resources\PosBillResource;
@@ -24,9 +25,9 @@ class PosBillController extends Controller
     /**
      * Buat QR tagihan
      *
-     * Butuh shift terbuka. Berlaku 5 menit; tagihan menunggu sebelumnya milik kasir ini dibatalkan.
+     * Butuh shift terbuka. Berlaku 5 menit; tagihan menunggu sebelumnya milik kasir ini dengan jenis sama dibatalkan.
      * Pantau dengan `GET /pos-bills/{id}` sampai `authorized`, lalu selesaikan dengan `POST /sales`
-     * (pembayaran `wallet` + `pos_bill_id`).
+     * (pembayaran `wallet` atau `credit` + `pos_bill_id`). Tagihan `credit` tidak untuk pesanan online.
      */
     public function store(StorePosBillRequest $request): JsonResponse
     {
@@ -37,7 +38,9 @@ class PosBillController extends Controller
 
         $order = $request->filled('order_id') ? Order::query()->find($request->integer('order_id')) : null;
 
-        return (new PosBillResource($this->bills->create($user, $request->integer('amount'), $order)))->response()->setStatusCode(201);
+        $type = $request->filled('type') ? PosBillType::from($request->string('type')->value()) : PosBillType::Wallet;
+
+        return (new PosBillResource($this->bills->create($user, $request->integer('amount'), $order, $type)))->response()->setStatusCode(201);
     }
 
     /**

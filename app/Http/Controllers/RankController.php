@@ -7,6 +7,7 @@ use App\Http\Requests\MasterData\RankRequest;
 use App\Http\Resources\RankResource;
 use App\Http\Support\ListQuery;
 use App\Models\Rank;
+use App\Services\AuditLogger;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 
@@ -41,13 +42,18 @@ class RankController extends Controller
     /**
      * Ubah pangkat
      *
-     * Tidak ada hapus; nonaktifkan dengan `is_active: false`.
+     * Tidak ada hapus; nonaktifkan dengan `is_active: false`. Perubahan `credit_limit` dicatat di log audit.
      */
-    public function update(RankRequest $request, Rank $rank): RankResource
+    public function update(RankRequest $request, Rank $rank, AuditLogger $audit): RankResource
     {
         Gate::authorize('update', $rank);
 
+        $oldLimit = $rank->credit_limit;
         $rank->update($request->validated());
+
+        if ($rank->wasChanged('credit_limit')) {
+            $audit->record('rank.credit_limit_changed', $rank, ['credit_limit' => $oldLimit], ['credit_limit' => $rank->credit_limit]);
+        }
 
         return new RankResource($rank);
     }

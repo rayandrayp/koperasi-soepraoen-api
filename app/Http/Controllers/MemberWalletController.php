@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PosBillType;
 use App\Enums\Role;
+use App\Http\Requests\Wallet\AuthorizePosBillRequest;
 use App\Http\Requests\Wallet\ChangePinRequest;
 use App\Http\Requests\Wallet\ListWalletTransactionsRequest;
 use App\Http\Requests\Wallet\PinRequest;
@@ -18,6 +20,7 @@ use App\Models\User;
 use App\Models\WalletPayToken;
 use App\Services\PayTokenService;
 use App\Services\PosBillService;
+use App\Services\StoreCreditService;
 use App\Services\WalletPinService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +29,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Saldo milik anggota yang sedang masuk (aplikasi anggota).
+ *
+ * @phpstan-import-type CreditSummary from StoreCreditService
+ * @phpstan-import-type CreditQuote from StoreCreditService
  */
 class MemberWalletController extends Controller
 {
@@ -33,6 +39,7 @@ class MemberWalletController extends Controller
         private readonly WalletPinService $pins,
         private readonly PayTokenService $tokens,
         private readonly PosBillService $bills,
+        private readonly StoreCreditService $credits,
     ) {}
 
     /**
@@ -109,22 +116,40 @@ class MemberWalletController extends Controller
         $bill = PosBill::query()->with('cashier')->where('code', $code)->firstOrFail();
         abort_if($bill->member_id !== null && $bill->member_id !== $member->id, 404);
 
-        return new PosBillScanResource($bill, $member->wallet);
+        return new PosBillScanResource($bill, $member->wallet, $this->creditOptions($bill, $member));
     }
 
     /**
-     * Bayar QR tagihan dengan saldo
+     * Setujui QR tagihan (saldo atau kredit)
      *
-     * Menyetujui tagihan dengan PIN. Saldo baru dipotong saat kasir menyelesaikan penjualan.
-     * Error: `PIN_INVALID`, `PIN_LOCKED`, `POS_BILL_EXPIRED`, `POS_BILL_CLOSED`, `WALLET_EMPTY`, `MEMBER_INACTIVE`.
+     * Menyetujui tagihan dengan PIN. Tagihan `wallet`: saldo baru dipotong saat kasir menyelesaikan penjualan.
+     * Tagihan `credit`: wajib `tenor` dari `credit.options`; kredit dan jadwal angsurannya dibuat saat kasir
+     * menyelesaikan penjualan. Error: `PIN_INVALID`, `PIN_LOCKED`, `POS_BILL_EXPIRED`, `POS_BILL_CLOSED`,
+     * `WALLET_EMPTY`, `MEMBER_INACTIVE`, `STORE_CREDIT_LIMIT_EXCEEDED`, `STORE_CREDIT_OVERDUE`, `VALIDATION_FAILED`.
      */
-    public function authorizeBill(PinRequest $request, string $code): PosBillScanResource
+    public function authorizeBill(AuthorizePosBillRequest $request, string $code): PosBillScanResource
     {
         $member = $this->member($request);
         $bill = PosBill::query()->with('cashier')->where('code', $code)->firstOrFail();
-        $authorized = $this->bills->authorize($bill, $member, $request->string('pin')->value());
+        $tenor = $request->filled('tenor') ? $request->integer('tenor') : null;
+        $authorized = $this->bills->authorize($bill, $member, $request->string('pin')->value(), $tenor);
 
-        return new PosBillScanResource($authorized->load('cashier'), $member->wallet);
+        return new PosBillScanResource($authorized->load('cashier'), $member->wallet, $this->creditOptions($authorized, $member->refresh()));
+    }
+
+    /**
+     * @return array{summary: CreditSummary, options: list<CreditQuote>}|null
+     */
+    private function creditOptions(PosBill $bill, Member $member): ?array
+    {
+        if ($bill->type !== PosBillType::Credit) {
+            return null;
+        }
+
+        return [
+            'summary' => $this->credits->summary($member),
+            'options' => array_values(array_filter(array_map(fn (int $tenor) => $this->credits->quote($bill->amount, $tenor), $this->credits->tenors()))),
+        ];
     }
 
     private function member(Request $request): Member

@@ -82,6 +82,10 @@ enum ErrorCode: string
     case UserHasOpenShift = 'USER_HAS_OPEN_SHIFT';
     case MemberDeceased = 'MEMBER_DECEASED';
 
+    // Kredit belanja
+    case StoreCreditLimitExceeded = 'STORE_CREDIT_LIMIT_EXCEEDED';
+    case StoreCreditOverdue = 'STORE_CREDIT_OVERDUE';
+
     // Simpan pinjam
     case LoanNotEligible = 'LOAN_NOT_ELIGIBLE';
     case LoanInvalidStatus = 'LOAN_INVALID_STATUS';

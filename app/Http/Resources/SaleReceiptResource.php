@@ -7,6 +7,7 @@ use App\Enums\WalletTransactionType;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
+use App\Models\StoreCreditInstallment;
 use App\Models\WalletTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -37,7 +38,7 @@ class SaleReceiptResource extends JsonResource
             /** Waktu transaksi (UTC); tampilkan dalam zona waktu toko. */
             'completed_at' => $this->completed_at->toIso8601String(),
             'cashier_name' => $this->cashier->name,
-            /** Anggota yang membayar dengan saldo. */
+            /** Anggota yang membayar dengan saldo atau kredit. */
             'member' => $this->member === null ? null : [
                 'member_number' => $this->member->member_number,
                 'name' => $this->member->name,
@@ -60,6 +61,22 @@ class SaleReceiptResource extends JsonResource
                 'method' => $payment->method,
                 'amount' => $payment->amount,
             ])->all(),
+            /** Struk kredit: nomor kredit dan jadwal angsuran potong gaji; null bila tidak ada pembayaran `credit`. */
+            'store_credit' => $this->storeCredit === null ? null : [
+                'number' => $this->storeCredit->number,
+                'amount' => $this->storeCredit->amount,
+                'tenor' => $this->storeCredit->tenor,
+                'total_service' => $this->storeCredit->total_service,
+                /** @var list<array{number: int, period: string, principal: int, service: int, total: int}> */
+                'installments' => $this->storeCredit->installments->map(fn (StoreCreditInstallment $installment) => [
+                    'number' => $installment->number,
+                    /** Periode potong gaji (YYYY-MM). */
+                    'period' => $installment->period,
+                    'principal' => $installment->principal,
+                    'service' => $installment->service,
+                    'total' => $installment->total(),
+                ])->all(),
+            ],
             'cash_received' => $cash?->cash_received,
             'change_amount' => $cash?->change_amount,
             /**
