@@ -138,6 +138,18 @@ return [
         'approver_title' => env('EXPORT_APPROVER_TITLE', 'Pengurus Koperasi'),
     ],
 
+    /*
+    | Lingkungan untuk integrasi PUSKOPAD (docs/RENCANA-BRIDGING.md). `sandbox` = instans dev berisi data sintetis,
+    | `production` = data koperasi. Di APP_ENV=production nilai selain `production` membuat API menolak melayani
+    | (ProductionGuard), sehingga instans dev tidak bisa tanpa sengaja dijalankan sebagai prod atau sebaliknya.
+    */
+    'bridging' => [
+        'environment' => env('BRIDGING_ENVIRONMENT', 'sandbox'),
+    ],
+
+    // Dokumentasi API interaktif (/docs/api) di luar APP_ENV=local, mis. instans dev. Ditolak di production.
+    'api_docs_enabled' => (bool) env('SCRAMBLE_DOCS_ENABLED', false),
+
     // Password semua akun DemoSeeder (lokal/staging saja; seeder ditolak di production).
     'demo_password' => env('DEMO_PASSWORD', 'demo12345'),
 

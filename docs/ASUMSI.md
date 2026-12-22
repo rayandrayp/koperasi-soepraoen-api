@@ -609,6 +609,22 @@ Kontrak 0.19.0. Admin mengunduh berkas dari aplikasi, lalu mengunggahnya lewat f
 
 **Belum terbukti**
 - Milestone ini baru dianggap selesai setelah ketiga berkas berhasil diimpor ke USIPA dalam uji bersama pemilik proyek (RENCANA-PUSKOPAD A.2). Yang belum pasti: apakah pengimpor USIPA menerima CSV ber-BOM, dan apakah kolom A pinjaman boleh berisi teks pilihan yang tidak ada di sheet "Data Anggota" USIPA.
+## B0 — lingkungan dev dan prod (rencana bridging disetujui pemilik proyek, 2026-12-22)
+
+Rencana lengkap: `docs/RENCANA-BRIDGING.md`, disetujui dengan usulan bawaan K3–K8. K1 (data yang dipakai PUSKOPAD, kontak teknis) belum terjawab, sehingga B2–B4 ditahan sampai ada jawaban.
+
+- Dua instans di satu VPS (dev `dev.koperasi.example`, prod `koperasi.example`; domain contoh sampai ditentukan). Direktori, database, user DB, pool PHP-FPM, cron, dan queue terpisah. Dev hanya berisi data sintetis.
+- `BRIDGING_ENVIRONMENT` (`sandbox`/`production`) menandai instans. Bawaannya `sandbox`, sehingga prod **wajib** menyatakan `production` secara eksplisit. Instans prod yang sudah berjalan sebelum B0 harus menambahkan variabel ini sebelum deploy versi ini; tanpa itu API menolak melayani (error 500).
+- Penjaga production menolak tiga hal di APP_ENV=production: `BRIDGING_ENVIRONMENT≠production`, `SANCTUM_TOKEN_PREFIX` berawalan `rstdev_`, dan `SCRAMBLE_DOCS_ENABLED=true`. Tujuannya agar `.env` dev yang tersalin ke prod langsung gagal, bukan diam-diam melayani.
+- `SANCTUM_TOKEN_PREFIX` dipakai Sanctum saat membuat token. Token baru ada di B1; prefix sudah dikonfigurasi sekarang agar setiap token yang pernah terbit sudah berprefix lingkungan.
+- Dokumentasi API interaktif: Scramble membuka `/docs/api` hanya di APP_ENV=local. Gate `viewApiDocs` ditambahkan agar instans dev (APP_ENV=staging) bisa membukanya lewat `SCRAMBLE_DOCS_ENABLED=true`.
+- `scripts/deploy.sh dev [cabang]` / `prod vX.Y.Z`:
+  - Prod hanya dari tag rilis.
+  - Skrip menolak berjalan bila `BRIDGING_ENVIRONMENT` di `.env` direktori itu tidak cocok dengan target.
+  - Bila satu langkah gagal setelah `down`, instans dibiarkan dalam mode pemeliharaan.
+  - Rollback = deploy tag sebelumnya, dengan aturan migrasi aditif.
+  - Skrip hanya diperiksa sintaks dan validasi argumennya di lokal; belum dijalankan di server sungguhan.
+- Deploy otomatis dari GitHub Actions belum dipakai (K7).
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.

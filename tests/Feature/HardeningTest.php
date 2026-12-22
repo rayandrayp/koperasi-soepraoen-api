@@ -44,16 +44,36 @@ it('memberi X-Request-Id pada respons dan konteks log', function () {
 it('mendeteksi konfigurasi production yang tidak aman', function () {
     $unsafe = new Repository([
         'app' => ['debug' => true, 'key' => '', 'url' => 'http://koperasi.test'],
-        'koperasi' => ['payments' => ['gateway' => 'fake']],
+        'koperasi' => ['payments' => ['gateway' => 'fake'], 'bridging' => ['environment' => 'sandbox'], 'api_docs_enabled' => true],
+        'sanctum' => ['token_prefix' => 'rstdev_'],
     ]);
-    expect(ProductionGuard::problems($unsafe))->toHaveCount(4);
+    expect(ProductionGuard::problems($unsafe))->toBe([
+        'APP_DEBUG harus false.',
+        'APP_KEY belum diisi.',
+        'PAYMENT_GATEWAY tidak boleh fake.',
+        'APP_URL harus https://.',
+        'BRIDGING_ENVIRONMENT harus production.',
+        'SANCTUM_TOKEN_PREFIX tidak boleh berawalan rstdev_ (token instans dev).',
+        'SCRAMBLE_DOCS_ENABLED harus false.',
+    ]);
 
-    $safe = new Repository([
-        'app' => ['debug' => false, 'key' => 'base64:abc', 'url' => 'https://koperasi.example'],
-        'koperasi' => ['payments' => ['gateway' => 'midtrans']],
-    ]);
-    expect(ProductionGuard::problems($safe))->toBe([]);
+    expect(ProductionGuard::problems(productionConfig()))->toBe([]);
+
+    // BRIDGING_ENVIRONMENT yang tidak diisi (bawaan sandbox) juga ditolak: prod harus menyatakannya.
+    $unset = productionConfig();
+    $unset->set('koperasi.bridging', []);
+    expect(ProductionGuard::problems($unset))->toBe(['BRIDGING_ENVIRONMENT harus production.']);
 });
+
+it('membuka dokumentasi API di luar local hanya bila SCRAMBLE_DOCS_ENABLED', function (bool $enabled, int $status) {
+    $this->app['env'] = 'staging';
+    config(['koperasi.api_docs_enabled' => $enabled]);
+
+    $this->get('/docs/api.json')->assertStatus($status);
+})->with([
+    'instans dev' => [true, 200],
+    'bawaan' => [false, 403],
+]);
 
 it('menolak DemoSeeder di production', function () {
     $this->app['env'] = 'production';
@@ -75,10 +95,8 @@ it('DemoSeeder mengisi data contoh yang konsisten dengan buku mutasi', function 
 });
 
 it('menolak permintaan HTTP di production dengan konfigurasi tidak aman, tetapi tidak memblokir artisan', function (bool $console, bool $throws) {
-    $config = new Repository([
-        'app' => ['debug' => false, 'key' => '', 'url' => 'https://koperasi.example'],
-        'koperasi' => ['payments' => ['gateway' => 'midtrans']],
-    ]);
+    $config = productionConfig();
+    $config->set('app.key', '');
     $app = Mockery::mock(Application::class);
     $app->allows('isProduction')->andReturnTrue();
     $app->allows('runningInConsole')->andReturn($console);
@@ -93,3 +111,13 @@ it('menolak permintaan HTTP di production dengan konfigurasi tidak aman, tetapi 
     'permintaan HTTP' => [false, true],
     'artisan (composer install, key:generate)' => [true, false],
 ]);
+
+/** Konfigurasi production yang aman; test mengubah satu nilai untuk memeriksa satu aturan. */
+function productionConfig(): Repository
+{
+    return new Repository([
+        'app' => ['debug' => false, 'key' => 'base64:abc', 'url' => 'https://koperasi.example'],
+        'koperasi' => ['payments' => ['gateway' => 'midtrans'], 'bridging' => ['environment' => 'production'], 'api_docs_enabled' => false],
+        'sanctum' => ['token_prefix' => 'rstprod_'],
+    ]);
+}

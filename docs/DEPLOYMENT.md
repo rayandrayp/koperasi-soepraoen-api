@@ -5,7 +5,7 @@ Target: satu VPS Ubuntu 24.04 dengan Nginx, PHP-FPM 8.3, dan MySQL 8.4.
 - Nginx menyajikan frontend statis di `/` dan meneruskan `/api` ke Laravel.
 - Frontend dan API berada di satu domain, sehingga cookie sesi Sanctum dan CSRF berjalan tanpa CORS.
 
-Contoh di bawah memakai domain `koperasi.example` dan direktori `/var/www/koperasi`. Ganti sesuai server.
+Contoh di bawah memakai domain `koperasi.example` dan direktori `/var/www/koperasi`. Ganti sesuai server. Instans dev untuk integrasi PUSKOPAD dijelaskan di §12.
 
 ## 1. Paket server
 
@@ -58,7 +58,14 @@ sudo supervisorctl restart koperasi-queue:*
 
 ## 4. Daftar periksa `.env` production
 
-Di production, API **menolak melayani permintaan** (error 500, tercatat di log) bila `APP_DEBUG=true`, `APP_KEY` kosong, `PAYMENT_GATEWAY=fake`, atau `APP_URL` bukan `https://`.
+Di production, API **menolak melayani permintaan** (error 500, tercatat di log) bila:
+- `APP_DEBUG=true`;
+- `APP_KEY` kosong;
+- `PAYMENT_GATEWAY=fake`;
+- `APP_URL` bukan `https://`;
+- `BRIDGING_ENVIRONMENT` bukan `production` (juga bila tidak diisi);
+- `SANCTUM_TOKEN_PREFIX` berawalan `rstdev_`;
+- `SCRAMBLE_DOCS_ENABLED=true`.
 
 | Variabel | Nilai |
 |---|---|
@@ -81,6 +88,9 @@ Di production, API **menolak melayani permintaan** (error 500, tercatat di log) 
 | `STORE_*` | identitas toko di struk |
 | `BACKUP_PATH` | mis. `/var/backups/koperasi` (di luar direktori aplikasi) |
 | `BACKUP_KEEP_DAYS` | `14` |
+| `BRIDGING_ENVIRONMENT` | `production` |
+| `SANCTUM_TOKEN_PREFIX` | `rstprod_` |
+| `SCRAMBLE_DOCS_ENABLED` | `false` |
 
 Di dashboard Midtrans, atur URL notifikasi ke `https://koperasi.example/api/v1/webhooks/midtrans`.
 
@@ -244,3 +254,121 @@ Seeder ini membuat 12 produk, kasir `kasir.demo`, dan 10 anggota bersaldo, denga
 - Header respons memuat `Strict-Transport-Security` dan `X-Request-Id`.
 - `php artisan schedule:list` menampilkan tiga tugas di atas.
 - Login admin, ganti password, lalu kosongkan `ADMIN_PASSWORD` di `.env` dan jalankan `php artisan config:cache`.
+
+## 12. Dua lingkungan: dev dan prod
+
+Untuk integrasi PUSKOPAD (`docs/RENCANA-BRIDGING.md`) server menjalankan dua instans aplikasi yang terpisah penuh:
+
+| | **Dev / sandbox** | **Prod** |
+|---|---|---|
+| Untuk | Uji coba tim PUSKOPAD dan uji rilis sebelum prod | Data koperasi |
+| Domain | `dev.koperasi.example` | `koperasi.example` |
+| Direktori | `/var/www/koperasi-dev/{api,web}` | `/var/www/koperasi/{api,web}` |
+| Kode | cabang `main` | tag rilis `vX.Y.Z` |
+| Database / user DB | `koperasi_dev` / `koperasi_dev` | `koperasi` / `koperasi` |
+| Data | **Sintetis saja** (`DemoSeeder`); tidak pernah diisi dari backup prod | Data koperasi |
+| PHP-FPM | pool `koperasi-dev`, soket `/run/php/koperasi-dev.sock` | pool bawaan `www`, soket `/run/php/php8.3-fpm.sock` |
+| Queue (supervisor) | `koperasi-dev-queue` | `koperasi-queue` |
+| Backup | retensi 3 hari, tanpa salinan luar server | retensi 14 hari + salinan luar server |
+
+Usulan bawaan: satu VPS, subdomain `dev.`. Bila beban dev mengganggu prod, dev dipindah ke VPS kecil tersendiri dengan langkah yang sama.
+
+### 12.1 `.env` per lingkungan
+
+| Variabel | Dev | Prod |
+|---|---|---|
+| `APP_ENV` | `staging` | `production` |
+| `APP_DEBUG` | `false` | `false` |
+| `APP_URL` | `https://dev.koperasi.example` | `https://koperasi.example` |
+| `APP_KEY` | dibuat sendiri (`key:generate`) | dibuat sendiri, **berbeda** dari dev |
+| `DB_DATABASE` / `DB_USERNAME` | `koperasi_dev` / `koperasi_dev` | `koperasi` / `koperasi` |
+| `SESSION_DOMAIN`, `SANCTUM_STATEFUL_DOMAINS` | `dev.koperasi.example` | `koperasi.example` |
+| `BRIDGING_ENVIRONMENT` | `sandbox` | `production` |
+| `SANCTUM_TOKEN_PREFIX` | `rstdev_` | `rstprod_` |
+| `SCRAMBLE_DOCS_ENABLED` | `true` (`/docs/api`) | `false` |
+| `PAYMENT_GATEWAY` | `fake` atau Midtrans sandbox (`MIDTRANS_IS_PRODUCTION=false`) | `midtrans`, kunci produksi |
+| `BACKUP_PATH` / `BACKUP_KEEP_DAYS` | `/var/backups/koperasi-dev` / `3` | `/var/backups/koperasi` / `14` |
+| `BACKUP_VERIFY_DATABASE` | `koperasi_dev_restore_check` | `koperasi_restore_check` |
+
+Penjaga di prod (§4) menolak `BRIDGING_ENVIRONMENT` selain `production`, prefix token `rstdev_`, dan `SCRAMBLE_DOCS_ENABLED=true`. Kesalahan menyalin `.env` dev ke prod langsung terlihat sebagai error 500, bukan diam-diam melayani.
+
+### 12.2 Memasang instans dev
+
+Ikuti §2–§3 dengan nama dev:
+
+```sql
+CREATE DATABASE koperasi_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'koperasi_dev'@'localhost' IDENTIFIED BY '<password-lain>';
+GRANT ALL PRIVILEGES ON koperasi_dev.* TO 'koperasi_dev'@'localhost';
+GRANT ALL PRIVILEGES ON koperasi_dev_restore_check.* TO 'koperasi_dev'@'localhost';
+```
+
+```bash
+sudo mkdir -p /var/www/koperasi-dev && sudo chown deploy:www-data /var/www/koperasi-dev
+cd /var/www/koperasi-dev && git clone <repo> api && cd api
+composer install --no-dev --optimize-autoloader
+cp .env.example .env && php artisan key:generate   # isi .env sesuai kolom Dev di §12.1
+php artisan migrate --force
+php artisan db:seed --force && php artisan db:seed --class=DemoSeeder --force
+php artisan storage:link && php artisan optimize
+```
+
+User DB dev tidak diberi hak apa pun pada database `koperasi`, dan sebaliknya.
+
+**Pool PHP-FPM dev** `/etc/php/8.3/fpm/pool.d/koperasi-dev.conf`:
+
+```ini
+[koperasi-dev]
+user = deploy
+group = www-data
+listen = /run/php/koperasi-dev.sock
+listen.owner = www-data
+listen.group = www-data
+pm = ondemand
+pm.max_children = 4
+pm.process_idle_timeout = 60s
+```
+
+Pool terpisah membatasi dev ke 4 proses, sehingga uji beban PUSKOPAD di dev tidak menghabiskan PHP-FPM prod.
+
+**Nginx dev:** salin server block §5 menjadi `/etc/nginx/sites-available/koperasi-dev`, lalu ganti:
+- `server_name` dan path sertifikat menjadi `dev.koperasi.example`;
+- semua `/var/www/koperasi/` menjadi `/var/www/koperasi-dev/`;
+- `fastcgi_pass` menjadi `unix:/run/php/koperasi-dev.sock`.
+
+Tambahkan juga `add_header X-Robots-Tag "noindex, nofollow" always;` agar dev tidak terindeks mesin pencari.
+
+```bash
+sudo certbot --nginx -d dev.koperasi.example
+sudo systemctl reload php8.3-fpm nginx
+```
+
+**Cron dev** (baris kedua di `crontab -e -u deploy`):
+
+```cron
+* * * * * cd /var/www/koperasi-dev/api && php artisan schedule:run >> /dev/null 2>&1
+```
+
+**Supervisor dev** `/etc/supervisor/conf.d/koperasi-dev-queue.conf`: salin §8 dengan nama program `koperasi-dev-queue` dan path `/var/www/koperasi-dev/api`.
+
+### 12.3 Alur rilis
+
+```
+cabang fitur ──PR──▶ main ──deploy──▶ DEV ──uji──▶ tag vX.Y.Z ──deploy──▶ PROD
+```
+
+1. PR ke `main`; CI memeriksa Pint, Larastan, Pest, dan `openapi.json`.
+2. Setelah merge, deploy ke dev: `scripts/deploy.sh dev`.
+3. Uji di dev: `curl https://dev.koperasi.example/api/v1/health`, login, alur yang berubah, dan uji dari pihak PUSKOPAD bila kontrak bridging berubah.
+4. Buat tag rilis di `main` (`git tag v1.4.0 && git push origin v1.4.0`), lalu deploy ke prod: `scripts/deploy.sh prod v1.4.0`.
+
+`scripts/deploy.sh` dijalankan di server sebagai user `deploy`. Urutannya:
+- memeriksa bahwa `BRIDGING_ENVIRONMENT` di `.env` direktori itu cocok dengan target (`sandbox` untuk dev, `production` untuk prod), dan menolak bila tidak;
+- `artisan down` → checkout (dev: cabang, maju cepat saja; prod: tag) → `composer install --no-dev` → `migrate --force` → `optimize` → `up`;
+- restart queue, lalu `GET /api/v1/health` harus `ok`.
+
+Bila satu langkah gagal setelah `down`, instans **dibiarkan dalam mode pemeliharaan** agar tidak melayani kode dan skema setengah jadi. Perbaiki penyebabnya lalu jalankan ulang skrip, atau kembalikan dengan rollback.
+
+**Rollback prod:** `scripts/deploy.sh prod <tag-sebelumnya>`. Migrasi dibuat aditif: kolom atau tabel tidak dihapus dalam rilis yang sama dengan kode yang berhenti memakainya. Dengan begitu kode tag lama tetap berjalan di skema baru, dan rollback tidak perlu `migrate:rollback`.
+
+Lokasi, URL, dan nama queue bisa diubah lewat `DEPLOY_DIR_DEV`/`DEPLOY_DIR_PROD`, `DEPLOY_URL_DEV`/`DEPLOY_URL_PROD`, dan `DEPLOY_QUEUE_DEV`/`DEPLOY_QUEUE_PROD`. Deploy otomatis dari GitHub Actions belum dipakai (RENCANA-BRIDGING K7).
