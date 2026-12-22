@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.21.0",
+        "version": "0.22.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -6708,7 +6708,7 @@
                     {
                         "name": "status",
                         "in": "query",
-                        "description": "`active` atau `cancelled`.\n| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
+                        "description": "`active`, `paid_off`, atau `cancelled`.\n| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `paid_off` <br/> Semua angsuran sudah dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
                         "schema": {
                             "$ref": "#/components/schemas/StoreCreditStatus"
                         }
@@ -6903,7 +6903,7 @@
         "/me/store-credits/{storeCredit}": {
             "get": {
                 "operationId": "me.store-credits.show",
-                "description": "Termasuk jadwal angsuran.",
+                "description": "Termasuk jadwal angsuran dan riwayat pembayaran.",
                 "summary": "Detail kredit belanja saya",
                 "tags": [
                     "MemberStoreCredit"
@@ -6937,7 +6937,8 @@
                                                     "required": [
                                                         "sale",
                                                         "outstanding",
-                                                        "installments"
+                                                        "installments",
+                                                        "payments"
                                                     ]
                                                 }
                                             ]
@@ -17869,7 +17870,7 @@
                     {
                         "name": "status",
                         "in": "query",
-                        "description": "`active` atau `cancelled`.\n| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
+                        "description": "`active`, `paid_off`, atau `cancelled`.\n| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `paid_off` <br/> Semua angsuran sudah dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
                         "schema": {
                             "$ref": "#/components/schemas/StoreCreditStatus"
                         }
@@ -18106,7 +18107,7 @@
         "/store-credits/{storeCredit}": {
             "get": {
                 "operationId": "store-credits.show",
-                "description": "Termasuk jadwal angsuran.",
+                "description": "Termasuk jadwal angsuran dan riwayat pembayaran.",
                 "summary": "Detail kredit belanja",
                 "tags": [
                     "StoreCredit"
@@ -18141,7 +18142,8 @@
                                                         "member",
                                                         "sale",
                                                         "outstanding",
-                                                        "installments"
+                                                        "installments",
+                                                        "payments"
                                                     ]
                                                 }
                                             ]
@@ -18167,6 +18169,119 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/store-credits/{storeCredit}/installments/pay": {
+            "post": {
+                "operationId": "store-credits.installments.pay",
+                "description": "Melunasi angsuran tertua yang belum dibayar (termasuk tunggakan potong gaji), tunai di kantor koperasi. Kredit\notomatis `paid_off` setelah angsuran terakhir. Wajib header `Idempotency-Key`; pengulangan mengembalikan\npembayaran yang sama (200). Error: `STORE_CREDIT_INVALID_STATUS` (409, kredit tidak berjalan),\n`IDEMPOTENCY_KEY_REUSED`.",
+                "summary": "Bayar angsuran kredit tunai",
+                "tags": [
+                    "StoreCredit"
+                ],
+                "parameters": [
+                    {
+                        "name": "storeCredit",
+                        "in": "path",
+                        "required": true,
+                        "description": "The store credit ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Kunci unik per aksi, 8\u2013100 karakter (huruf, angka, titik, titik dua, garis bawah, tanda hubung), mis. UUID. Kirim ulang dengan kunci dan isi yang sama untuk mendapatkan hasil yang sama tanpa diproses dua kali; kunci sama dengan isi berbeda ditolak `IDEMPOTENCY_KEY_REUSED` (422).",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "3f1c2a9e-8b7d-4c1a-9e2f-5d6b7a8c9d0e"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pengulangan: pembayaran angsuran yang sudah dicatat dengan key ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/StoreCreditPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "Pembayaran angsuran baru dicatat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/StoreCreditPaymentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "`true` bila respons ini hasil pengulangan permintaan dengan `Idempotency-Key` yang sama.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true",
+                                        "false"
+                                    ]
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
                     }
                 }
             }
@@ -21672,6 +21787,8 @@
                             "MEMBER_DECEASED",
                             "STORE_CREDIT_LIMIT_EXCEEDED",
                             "STORE_CREDIT_OVERDUE",
+                            "STORE_CREDIT_HAS_PAYMENTS",
+                            "STORE_CREDIT_INVALID_STATUS",
                             "LOAN_NOT_ELIGIBLE",
                             "LOAN_INVALID_STATUS",
                             "SAVINGS_ALREADY_REVERSED",
@@ -25931,6 +26048,10 @@
                     "installment_amount": {
                         "type": "integer"
                     },
+                    "credit_amount": {
+                        "type": "integer",
+                        "description": "Angsuran kredit belanja periode ini."
+                    },
                     "total_amount": {
                         "type": "integer"
                     },
@@ -25977,6 +26098,9 @@
                         "type": "integer"
                     },
                     "installments_posted": {
+                        "type": "integer"
+                    },
+                    "credits_posted": {
                         "type": "integer"
                     },
                     "unallocated": {
@@ -26043,6 +26167,62 @@
                                 "loan_payment_id"
                             ]
                         }
+                    },
+                    "credit_installments": {
+                        "type": "array",
+                        "description": "Angsuran kredit belanja yang ikut dipotong, dialokasikan setelah angsuran pinjaman. `outcome` seperti\n`installments`; `skipped` juga untuk kredit yang dibatalkan sejak daftar dibuat.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "store_credit_id": {
+                                    "type": "integer"
+                                },
+                                "credit_number": {
+                                    "type": "string"
+                                },
+                                "installment_number": {
+                                    "type": "integer"
+                                },
+                                "period": {
+                                    "type": "string"
+                                },
+                                "amount": {
+                                    "type": "integer"
+                                },
+                                "outcome": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/DeductionOutcome"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                },
+                                "failure_reason": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "store_credit_payment_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "store_credit_id",
+                                "credit_number",
+                                "installment_number",
+                                "period",
+                                "amount",
+                                "outcome",
+                                "failure_reason",
+                                "store_credit_payment_id"
+                            ]
+                        }
                     }
                 },
                 "required": [
@@ -26050,6 +26230,7 @@
                     "member",
                     "wajib_amount",
                     "installment_amount",
+                    "credit_amount",
                     "total_amount",
                     "status",
                     "status_label",
@@ -26057,9 +26238,11 @@
                     "note",
                     "wajib_posted",
                     "installments_posted",
+                    "credits_posted",
                     "unallocated",
                     "savings_transaction_id",
-                    "installments"
+                    "installments",
+                    "credit_installments"
                 ],
                 "title": "SavingsLoanPostingItemResource"
             },
@@ -26096,8 +26279,16 @@
                             "installment_total": {
                                 "type": "integer"
                             },
-                            "total": {
+                            "credit_installment_count": {
+                                "type": "integer",
+                                "description": "Jumlah angsuran kredit belanja di daftar."
+                            },
+                            "credit_total": {
                                 "type": "integer"
+                            },
+                            "total": {
+                                "type": "integer",
+                                "description": "Simpanan wajib + angsuran pinjaman + angsuran kredit belanja."
                             }
                         },
                         "required": [
@@ -26105,6 +26296,8 @@
                             "installment_count",
                             "wajib_total",
                             "installment_total",
+                            "credit_installment_count",
+                            "credit_total",
                             "total"
                         ]
                     },
@@ -26141,6 +26334,13 @@
                                     "null"
                                 ],
                                 "description": "Angsuran yang dicatat lunas saat posting."
+                            },
+                            "credits": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Angsuran kredit belanja yang dicatat lunas saat posting."
                             },
                             "unallocated": {
                                 "type": [
@@ -26182,6 +26382,7 @@
                             "total_deducted",
                             "wajib",
                             "installments",
+                            "credits",
                             "unallocated",
                             "failed_member_count",
                             "issue_count",
@@ -26557,6 +26758,71 @@
                 ],
                 "title": "StocktakeStatus"
             },
+            "StoreCreditPaymentResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "store_credit_id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "description": "`payroll_deduction` (potong gaji) atau `cash_installment` (tunai di kantor koperasi).\n| |\n|---|\n| `cash_installment` <br/> Angsuran dibayar tunai di kantor koperasi. |\n| `payroll_deduction` <br/> Angsuran terpotong dari gaji lewat posting potong gaji simpan pinjam. |",
+                        "$ref": "#/components/schemas/StoreCreditPaymentType"
+                    },
+                    "principal": {
+                        "type": "integer"
+                    },
+                    "service": {
+                        "type": "integer"
+                    },
+                    "amount": {
+                        "type": "integer"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "installment_numbers": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "savings_loan_posting_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Posting potong gaji asal pembayaran (`payroll_deduction`)."
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "store_credit_id",
+                    "type",
+                    "principal",
+                    "service",
+                    "amount",
+                    "description",
+                    "installment_numbers",
+                    "savings_loan_posting_id",
+                    "created_at"
+                ],
+                "title": "StoreCreditPaymentResource"
+            },
+            "StoreCreditPaymentType": {
+                "type": "string",
+                "description": "| |\n|---|\n| `cash_installment` <br/> Angsuran dibayar tunai di kantor koperasi. |\n| `payroll_deduction` <br/> Angsuran terpotong dari gaji lewat posting potong gaji simpan pinjam. |",
+                "enum": [
+                    "cash_installment",
+                    "payroll_deduction"
+                ],
+                "title": "StoreCreditPaymentType"
+            },
             "StoreCreditResource": {
                 "type": "object",
                 "properties": {
@@ -26621,8 +26887,12 @@
                         "type": "integer",
                         "description": "Pokok + total jasa."
                     },
+                    "principal_paid": {
+                        "type": "integer",
+                        "description": "Pokok yang sudah dibayar."
+                    },
                     "status": {
-                        "description": "`active` (berjalan) atau `cancelled` (penjualannya di-void/diretur).\n| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
+                        "description": "`active` (berjalan), `paid_off` (lunas), atau `cancelled` (penjualannya di-void/diretur).\n| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `paid_off` <br/> Semua angsuran sudah dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
                         "$ref": "#/components/schemas/StoreCreditStatus"
                     },
                     "outstanding": {
@@ -26657,6 +26927,12 @@
                                 },
                                 "is_overdue": {
                                     "type": "boolean"
+                                },
+                                "deduction_failure": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 }
                             },
                             "required": [
@@ -26666,11 +26942,25 @@
                                 "service",
                                 "total",
                                 "paid_at",
-                                "is_overdue"
+                                "is_overdue",
+                                "deduction_failure"
                             ]
                         }
                     },
+                    "payments": {
+                        "type": "array",
+                        "description": "Riwayat pembayaran (hanya di detail).",
+                        "items": {
+                            "$ref": "#/components/schemas/StoreCreditPaymentResource"
+                        }
+                    },
                     "cancelled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "paid_off_at": {
                         "type": [
                             "string",
                             "null"
@@ -26688,17 +26978,20 @@
                     "service_rate_bp",
                     "total_service",
                     "total",
+                    "principal_paid",
                     "status",
                     "cancelled_at",
+                    "paid_off_at",
                     "created_at"
                 ],
                 "title": "StoreCreditResource"
             },
             "StoreCreditStatus": {
                 "type": "string",
-                "description": "| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
+                "description": "| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `paid_off` <br/> Semua angsuran sudah dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
                 "enum": [
                     "active",
+                    "paid_off",
                     "cancelled"
                 ],
                 "title": "StoreCreditStatus"

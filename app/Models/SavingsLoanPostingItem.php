@@ -16,17 +16,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $member_id
  * @property int $wajib_amount
  * @property int $installment_amount
+ * @property int $credit_amount
  * @property int $total_amount
  * @property DeductionResult|null $status
  * @property int|null $deducted
  * @property string|null $note
  * @property int $wajib_posted
  * @property int $installments_posted
+ * @property int $credits_posted
  * @property int $unallocated
  * @property int|null $savings_transaction_id
  * @property-read SavingsLoanPosting $posting
  * @property-read Member $member
  * @property-read Collection<int, SavingsLoanPostingInstallment> $installments
+ * @property-read Collection<int, SavingsLoanPostingCreditInstallment> $creditInstallments
  */
 class SavingsLoanPostingItem extends Model
 {
@@ -42,11 +45,13 @@ class SavingsLoanPostingItem extends Model
         return [
             'wajib_amount' => 'integer',
             'installment_amount' => 'integer',
+            'credit_amount' => 'integer',
             'total_amount' => 'integer',
             'status' => DeductionResult::class,
             'deducted' => 'integer',
             'wajib_posted' => 'integer',
             'installments_posted' => 'integer',
+            'credits_posted' => 'integer',
             'unallocated' => 'integer',
         ];
     }
@@ -73,5 +78,13 @@ class SavingsLoanPostingItem extends Model
     public function installments(): HasMany
     {
         return $this->hasMany(SavingsLoanPostingInstallment::class)->orderBy('loan_id')->orderBy('loan_installment_id');
+    }
+
+    /**
+     * @return HasMany<SavingsLoanPostingCreditInstallment, $this>
+     */
+    public function creditInstallments(): HasMany
+    {
+        return $this->hasMany(SavingsLoanPostingCreditInstallment::class)->orderBy('store_credit_id')->orderBy('store_credit_installment_id');
     }
 }

@@ -44,13 +44,15 @@ class StoreCreditResource extends JsonResource
             'total_service' => $this->total_service,
             /** Pokok + total jasa. */
             'total' => $this->amount + $this->total_service,
-            /** `active` (berjalan) atau `cancelled` (penjualannya di-void/diretur). */
+            /** Pokok yang sudah dibayar. */
+            'principal_paid' => $this->principal_paid,
+            /** `active` (berjalan), `paid_off` (lunas), atau `cancelled` (penjualannya di-void/diretur). */
             'status' => $this->status,
             /** Sisa pokok + jasa yang belum dibayar (0 bila dibatalkan). */
             'outstanding' => $this->whenLoaded('installments', fn () => $active
                 ? (int) $this->installments->whereNull('paid_at')->sum(fn (StoreCreditInstallment $i) => $i->total())
                 : 0),
-            /** @var list<array{number: int, period: string, principal: int, service: int, total: int, paid_at: string|null, is_overdue: bool}> */
+            /** @var list<array{number: int, period: string, principal: int, service: int, total: int, paid_at: string|null, is_overdue: bool, deduction_failure: string|null}> */
             'installments' => $this->whenLoaded('installments', fn () => $this->installments->map(fn (StoreCreditInstallment $installment) => [
                 'number' => $installment->number,
                 /** Periode potong gaji (YYYY-MM). */
@@ -61,8 +63,13 @@ class StoreCreditResource extends JsonResource
                 'paid_at' => $installment->paid_at?->toIso8601String(),
                 /** Belum dibayar dan periodenya sudah lewat atau sudah diposting. */
                 'is_overdue' => $active && $installment->paid_at === null && $installment->period < $cutoff,
+                /** Alasan gagal potong gaji dari realisasi bagian keuangan. */
+                'deduction_failure' => $installment->deduction_failure,
             ])->all()),
+            /** Riwayat pembayaran (hanya di detail). */
+            'payments' => StoreCreditPaymentResource::collection($this->whenLoaded('payments')),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            'paid_off_at' => $this->paid_off_at?->toIso8601String(),
             'created_at' => $this->created_at->toIso8601String(),
         ];
     }

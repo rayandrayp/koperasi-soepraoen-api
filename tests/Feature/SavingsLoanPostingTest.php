@@ -110,8 +110,8 @@ it('mencocokkan realisasi per anggota dan memposting sekali per periode', functi
         ->json('data.id');
 
     $list = postingCsvRows($this->get("/api/v1/savings-loan-postings/{$id}/deduction-list.csv")->assertOk());
-    expect($list[0])->toBe(['periode', 'no_anggota', 'nama', 'unit_kerja', 'simpanan_wajib', 'angsuran', 'total_potong'])
-        ->and(collect($list)->firstWhere(1, $a->member_number))->toBe(['2026-12', $a->member_number, $a->name, $a->workUnit->name, '50000', '112000', '162000']);
+    expect($list[0])->toBe(['periode', 'no_anggota', 'nama', 'unit_kerja', 'simpanan_wajib', 'angsuran', 'kredit_belanja', 'total_potong'])
+        ->and(collect($list)->firstWhere(1, $a->member_number))->toBe(['2026-12', $a->member_number, $a->name, $a->workUnit->name, '50000', '112000', '0', '162000']);
 
     // Daftar dibuat tetapi belum diposting: tidak ada yang berubah.
     postPosting($id, 0)->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_FAILED');
@@ -383,7 +383,7 @@ it('mengunduh daftar potongan dan realisasi tindak lanjut sebagai Excel, PDF, at
     }
     $reader->close();
     // Kolom pertama Excel = No urut.
-    expect(array_slice(collect($rows)->firstWhere(1, $a->member_number), 1))->toBe([$a->member_number, $a->name, $a->workUnit->name, 50000, 112000, 162000])
+    expect(array_slice(collect($rows)->firstWhere(1, $a->member_number), 1))->toBe([$a->member_number, $a->name, $a->workUnit->name, 50000, 112000, 0, 162000])
         ->and(collect($rows)->firstWhere(0, 'TOTAL KESELURUHAN'))->not->toBeNull()
         ->and(collect($rows)->flatten()->contains('Pengurus Koperasi,'))->toBeTrue();
 

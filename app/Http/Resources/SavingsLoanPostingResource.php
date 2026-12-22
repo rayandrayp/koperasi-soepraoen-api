@@ -32,6 +32,10 @@ class SavingsLoanPostingResource extends JsonResource
                 'installment_count' => $this->installment_count,
                 'wajib_total' => $this->wajib_total,
                 'installment_total' => $this->installment_total,
+                /** Jumlah angsuran kredit belanja di daftar. */
+                'credit_installment_count' => $this->credit_installment_count,
+                'credit_total' => $this->credit_total,
+                /** Simpanan wajib + angsuran pinjaman + angsuran kredit belanja. */
                 'total' => $this->deductionTotal(),
             ],
             /** Hasil rekonsiliasi realisasi; null sebelum berkas diunggah. */
@@ -43,6 +47,8 @@ class SavingsLoanPostingResource extends JsonResource
                 'wajib' => $this->posted_wajib,
                 /** Angsuran yang dicatat lunas saat posting. */
                 'installments' => $this->posted_installments,
+                /** Angsuran kredit belanja yang dicatat lunas saat posting. */
+                'credits' => $this->posted_credits,
                 /** Dana terpotong yang tidak dapat dialokasikan dan perlu diklarifikasi ke bagian keuangan. */
                 'unallocated' => $this->unallocated_total,
                 /** Anggota yang tidak terpotong penuh (sebagian, gagal, tidak ada, nominal tidak sesuai). */

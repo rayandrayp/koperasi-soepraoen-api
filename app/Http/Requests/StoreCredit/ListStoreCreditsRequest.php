@@ -18,7 +18,7 @@ class ListStoreCreditsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** `active` atau `cancelled`. */
+            /** `active`, `paid_off`, atau `cancelled`. */
             'status' => ['sometimes', Rule::enum(StoreCreditStatus::class)],
             'member_id' => ['sometimes', 'integer'],
             /** `true` = hanya kredit berjalan yang punya angsuran menunggak; `false` = tanpa tunggakan. */

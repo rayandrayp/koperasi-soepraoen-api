@@ -131,7 +131,7 @@ class SavingsLoanPostingController extends Controller
         $query = $savingsLoanPosting->items()->getQuery()
             ->select('savings_loan_posting_items.*')
             ->join('members', 'members.id', '=', 'savings_loan_posting_items.member_id')
-            ->with(['member.workUnit', 'installments.loan', 'installments.loanInstallment'])
+            ->with(['member.workUnit', 'installments.loan', 'installments.loanInstallment', 'creditInstallments.credit', 'creditInstallments.creditInstallment'])
             ->when($request->filled('status'), fn ($q) => $q->where('savings_loan_posting_items.status', $request->string('status')->value()))
             ->when($request->has('has_installments'), fn ($q) => $q->where('savings_loan_posting_items.installment_amount', $request->boolean('has_installments') ? '>' : '=', 0))
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
@@ -260,6 +260,7 @@ class SavingsLoanPostingController extends Controller
                 Column::text('unit_kerja', 'Unit kerja', fn (SavingsLoanPostingItem $i) => $i->member->workUnit->name)->width(18),
                 Column::money('simpanan_wajib', 'Simpanan wajib', fn (SavingsLoanPostingItem $i) => $i->wajib_amount)->withTotal(),
                 Column::money('angsuran', 'Angsuran pinjaman', fn (SavingsLoanPostingItem $i) => $i->installment_amount)->withTotal(),
+                Column::money('kredit_belanja', 'Kredit belanja', fn (SavingsLoanPostingItem $i) => $i->credit_amount)->withTotal(),
                 Column::money('total_potong', 'Total potong', fn (SavingsLoanPostingItem $i) => $i->total_amount)->withTotal(),
             ], $this->postings->itemsForExport($savingsLoanPosting)->all())
             ->download($request, ExportFormat::from($request->string('format')->value()));

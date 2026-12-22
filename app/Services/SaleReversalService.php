@@ -82,6 +82,9 @@ class SaleReversalService
             $qrisRefundedCash = (int) $locked->payments()->where('method', PaymentMethod::Qris->value)->sum('amount');
             /** @var StoreCredit|null $credit */
             $credit = StoreCredit::query()->where('sale_id', $locked->id)->lockForUpdate()->first();
+            if ($credit !== null) {
+                $this->credits->assertCancellable($credit);
+            }
 
             $reversal = SaleReversal::create([
                 'sale_id' => $locked->id,

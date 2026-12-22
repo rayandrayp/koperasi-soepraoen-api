@@ -42,7 +42,7 @@ final class Labels
         SavingKind::class => ['pokok' => 'Pokok', 'wajib' => 'Wajib', 'sukarela' => 'Sukarela'],
         SavingsLoanPostingStatus::class => ['draft' => 'Draf', 'reconciled' => 'Direkonsiliasi', 'posted' => 'Diposting', 'cancelled' => 'Dibatalkan'],
         SavingsTransactionType::class => ['opening_balance' => 'Saldo awal', 'deposit' => 'Setoran', 'reversal' => 'Koreksi'],
-        StoreCreditStatus::class => ['active' => 'Berjalan', 'cancelled' => 'Dibatalkan'],
+        StoreCreditStatus::class => ['active' => 'Berjalan', 'paid_off' => 'Lunas', 'cancelled' => 'Dibatalkan'],
         StockMovementType::class => ['opening_stock' => 'Stok awal', 'purchase_in' => 'Pembelian', 'purchase_void' => 'Batal pembelian', 'adjustment' => 'Penyesuaian', 'stocktake' => 'Stok opname', 'sale_out' => 'Penjualan', 'sale_return_in' => 'Retur penjualan'],
         WalletTransactionType::class => ['opening_balance' => 'Saldo awal', 'topup_salary' => 'Isi saldo (potong gaji)', 'purchase' => 'Belanja', 'refund' => 'Pengembalian', 'adjustment' => 'Penyesuaian'],
     ];

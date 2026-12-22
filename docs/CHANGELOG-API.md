@@ -2,6 +2,28 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.22.0 — 2026-12-23 (kredit belanja di potong gaji, KB2)
+
+Angsuran kredit belanja kini ikut potong gaji simpan pinjam dan bisa dibayar tunai. Rincian keputusan di `docs/ASUMSI.md`, bagian KB2.
+
+**Baru**
+- `POST /store-credits/{id}/installments/pay` (admin, wajib `Idempotency-Key`): bayar tunai angsuran tertua yang belum dibayar. Respons `StoreCreditPaymentResource` (`type`, `principal`, `service`, `amount`, `installment_numbers`, `savings_loan_posting_id`). 201 baru, 200 pengulangan.
+- Status kredit `paid_off` dan filter `status=paid_off`.
+- Kode error baru: `STORE_CREDIT_HAS_PAYMENTS` (void/retur penjualan yang kreditnya sudah ada pembayaran), `STORE_CREDIT_INVALID_STATUS` (bayar kredit yang tidak berjalan).
+- Aksi audit: `store_credit.installment_paid`.
+
+**Berubah**
+- Daftar potongan (`deduction-list.csv` dan dokumen Excel/PDF): kolom baru `kredit_belanja` sebelum `total_potong`; `total_potong` termasuk angsuran kredit.
+- `SavingsLoanPostingResource`: `deduction.credit_installment_count`, `deduction.credit_total`, `realization.credits`. `deduction.total` termasuk kredit.
+- `SavingsLoanPostingItemResource`: `credit_amount`, `credits_posted`, `credit_installments[]`.
+- `StoreCreditResource`: `principal_paid`, `paid_off_at`, `installments[].deduction_failure`, dan `payments[]` di detail (`GET /store-credits/{id}`, `GET /me/store-credits/{id}`).
+- Void/retur penjualan berkredit ditolak (409 `STORE_CREDIT_HAS_PAYMENTS`) bila sudah ada angsuran dibayar.
+
+**Yang perlu disesuaikan di frontend**
+- Potong gaji simpan pinjam: tampilkan kolom kredit belanja di ringkasan dan per anggota (angsuran kredit beserta hasilnya).
+- Detail kredit (admin): tombol "Bayar angsuran tunai", riwayat pembayaran, alasan gagal potong, status Lunas.
+- Aplikasi anggota: status Lunas dan riwayat pembayaran kredit.
+
 ## 0.21.0 — 2026-12-23 (kredit belanja potong gaji, KB1)
 
 Anggota bisa membayar belanja di kasir dengan kredit yang dicicil lewat potong gaji. Rencana lengkap di `docs/RENCANA-KREDIT-BELANJA.md`; rincian keputusan di `docs/ASUMSI.md`, bagian KB1. Pemotongan angsuran dari gaji menyusul di KB2.

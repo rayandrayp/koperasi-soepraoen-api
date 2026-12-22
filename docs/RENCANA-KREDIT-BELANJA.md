@@ -6,8 +6,8 @@ Anggota berbelanja di kasir toko, lalu membayarnya dengan cicilan yang dipotong 
 
 | Milestone | Isi | Status |
 |---|---|---|
-| KB1 | Limit per pangkat dan per anggota, pembayaran kredit di kasir lewat QR tagihan, jadwal angsuran, pembatalan saat void/retur, struk kredit, halaman kredit anggota dan admin | dikerjakan |
-| KB2 | Angsuran kredit masuk daftar potongan gaji bulanan (bersama simpanan wajib dan angsuran pinjaman), alokasi hasil potongan, tunggakan, pembayaran tunggakan secara tunai | belum |
+| KB1 | Limit per pangkat dan per anggota, pembayaran kredit di kasir lewat QR tagihan, jadwal angsuran, pembatalan saat void/retur, struk kredit, halaman kredit anggota dan admin | selesai |
+| KB2 | Angsuran kredit masuk daftar potongan gaji bulanan (bersama simpanan wajib dan angsuran pinjaman), alokasi hasil potongan, tunggakan, pembayaran tunggakan secara tunai | dikerjakan |
 | KB3 | Laporan dan cetakan kredit, impor kredit lama dari sistem PUSKOPAD per 31 Desember 2026 | belum |
 
 ## Keputusan (disetujui pemilik proyek, 2026-12-22)
@@ -29,6 +29,13 @@ Anggota berbelanja di kasir toko, lalu membayarnya dengan cicilan yang dipotong 
 5. Struk memuat nomor kredit dan jadwal angsuran.
 
 Angsuran pertama jatuh pada periode potong gaji berikutnya yang daftar potongannya belum dibuat (aturan yang sama dengan pinjaman). Pokok per bulan dibulatkan ke atas ke `LOAN_PRINCIPAL_ROUNDING`; selisihnya masuk ke angsuran terakhir.
+
+## Potong gaji dan tunggakan (KB2)
+
+- Angsuran kredit bulan itu ikut daftar potongan simpan pinjam (kolom `kredit_belanja`); format realisasi dari keuangan tidak berubah.
+- Hasil potongan dialokasikan: simpanan wajib → angsuran pinjaman → angsuran kredit belanja, masing-masing angsuran utuh. Angsuran yang tidak tertutup menjadi tunggakan dan menahan kredit baru.
+- Tunggakan tidak ikut daftar bulan berikutnya; anggota membayarnya tunai di kantor koperasi (`POST /store-credits/{id}/installments/pay`, angsuran tertua lebih dulu).
+- Kredit lunas setelah angsuran terakhir dibayar. Penjualan berkredit yang sudah ada angsuran dibayar tidak dapat di-void atau diretur; pengembaliannya diselesaikan di luar sistem.
 
 ## Pertanyaan untuk pengurus
 

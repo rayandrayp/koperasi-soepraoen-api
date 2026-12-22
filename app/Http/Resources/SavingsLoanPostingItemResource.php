@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\DeductionOutcome;
+use App\Models\SavingsLoanPostingCreditInstallment;
 use App\Models\SavingsLoanPostingInstallment;
 use App\Models\SavingsLoanPostingItem;
 use Illuminate\Http\Request;
@@ -31,6 +32,8 @@ class SavingsLoanPostingItemResource extends JsonResource
             ],
             'wajib_amount' => $this->wajib_amount,
             'installment_amount' => $this->installment_amount,
+            /** Angsuran kredit belanja periode ini. */
+            'credit_amount' => $this->credit_amount,
             'total_amount' => $this->total_amount,
             /** Null sebelum realisasi diunggah; `full`, `partial`, `failed`, `missing`, atau `mismatch`. */
             'status' => $this->status,
@@ -41,6 +44,7 @@ class SavingsLoanPostingItemResource extends JsonResource
             'note' => $this->note,
             'wajib_posted' => $this->wajib_posted,
             'installments_posted' => $this->installments_posted,
+            'credits_posted' => $this->credits_posted,
             'unallocated' => $this->unallocated,
             'savings_transaction_id' => $this->savings_transaction_id,
             /**
@@ -58,6 +62,22 @@ class SavingsLoanPostingItemResource extends JsonResource
                 'outcome' => $installment->outcome,
                 'failure_reason' => $installment->failure_reason,
                 'loan_payment_id' => $installment->loan_payment_id,
+            ])->all(),
+            /**
+             * Angsuran kredit belanja yang ikut dipotong, dialokasikan setelah angsuran pinjaman. `outcome` seperti
+             * `installments`; `skipped` juga untuk kredit yang dibatalkan sejak daftar dibuat.
+             *
+             * @var list<array{store_credit_id: int, credit_number: string, installment_number: int, period: string, amount: int, outcome: DeductionOutcome|null, failure_reason: string|null, store_credit_payment_id: int|null}>
+             */
+            'credit_installments' => $this->creditInstallments->map(fn (SavingsLoanPostingCreditInstallment $installment) => [
+                'store_credit_id' => $installment->store_credit_id,
+                'credit_number' => $installment->credit->number,
+                'installment_number' => $installment->creditInstallment->number,
+                'period' => $installment->creditInstallment->period,
+                'amount' => $installment->amount,
+                'outcome' => $installment->outcome,
+                'failure_reason' => $installment->failure_reason,
+                'store_credit_payment_id' => $installment->store_credit_payment_id,
             ])->all(),
         ];
     }

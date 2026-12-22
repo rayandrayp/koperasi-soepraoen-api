@@ -711,6 +711,8 @@
                             "MEMBER_DECEASED",
                             "STORE_CREDIT_LIMIT_EXCEEDED",
                             "STORE_CREDIT_OVERDUE",
+                            "STORE_CREDIT_HAS_PAYMENTS",
+                            "STORE_CREDIT_INVALID_STATUS",
                             "LOAN_NOT_ELIGIBLE",
                             "LOAN_INVALID_STATUS",
                             "SAVINGS_ALREADY_REVERSED",

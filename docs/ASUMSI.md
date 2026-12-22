@@ -701,15 +701,34 @@ Kontrak API 0.21.0. Rencana dan jawaban tujuh pertanyaan ada di `docs/RENCANA-KR
 - Jasa per bulan = pokok × `STORE_CREDIT_SERVICE_RATE_BP`, dibulatkan seperti bunga pinjaman. Persen jasa disalin ke kredit saat dibuat.
 - Pokok dibagi dengan aturan pinjaman: dibulatkan ke atas ke `LOAN_PRINCIPAL_ROUNDING`, selisihnya di angsuran terakhir. Nominal yang terlalu kecil untuk dibagi ke tenor itu ditolak.
 - Angsuran pertama = `SavingsLoanPeriods::firstInstallment()` (periode potong gaji pertama yang daftarnya belum dibuat). Tunggakan memakai batas yang sama dengan pinjaman (`overdueCutoff`).
-- KB1 belum memotong angsuran dari gaji. Angsuran baru bisa ditandai dibayar di KB2. Sampai KB2 berjalan, angsuran yang periodenya lewat akan terlihat menunggak dan menahan kredit baru, jadi **fitur ini sebaiknya baru dibuka untuk anggota bersamaan dengan KB2** (limit bawaan 0 menjaga hal ini).
+- KB1 belum memotong angsuran dari gaji; pemotongan dibuat di KB2. Fitur sebaiknya baru dibuka untuk anggota bersamaan dengan KB2 (limit bawaan 0 menjaga hal ini).
 
 **Void/retur**
 - Penjualan berkredit yang di-void/diretur membatalkan kreditnya (`status: cancelled`, `sale_reversal_id`, `cancelled_at`). Tidak ada uang keluar untuk bagian kredit; `sale_reversals.credit_cancelled` mencatat nominalnya.
-- Retur kredit yang angsurannya sudah dibayar sebagian akan diatur di KB2. Di KB1 belum ada angsuran yang bisa dibayar.
+- Retur kredit yang angsurannya sudah dibayar diatur di KB2 (ditolak).
 
 **Laporan**
 - Kolom "Kredit" pada rekap belanja anggota dan rekap bulanan kini berisi pembayaran `credit`. Kupon tetap 0.
 - Perbaikan yang ditemukan saat pengujian: rumus jasa di rekap belanja anggota melakukan pengurangan tak bertanda (unsigned), sehingga gagal untuk barang yang dijual di bawah harga beli. Kini `quantity` juga di-cast ke signed.
+
+## KB2 — kredit belanja di potong gaji (rencana disetujui pemilik proyek, 2026-12-23)
+
+Kontrak API 0.22.0. Jawaban yang disetujui: kolom `kredit_belanja` ditambahkan di daftar potongan, tidak ada pelunasan sekaligus, retur kredit yang sudah dibayar ditolak.
+
+**Daftar potongan dan alokasi**
+- Angsuran kredit berjalan untuk periode itu yang belum dibayar ikut snapshot daftar potongan (tabel `savings_loan_posting_credit_installments`). `total_potong` = simpanan wajib + angsuran pinjaman + angsuran kredit. Format realisasi tidak berubah.
+- Alokasi: simpanan wajib, lalu angsuran pinjaman utuh satu per satu, lalu angsuran kredit utuh satu per satu. Angsuran yang tidak tertutup gagal potong; angsuran berikutnya yang lebih kecil tetap boleh tertutup oleh sisa potongan (aturan yang sama dengan pinjaman).
+- Batas "tidak cocok" (terpotong > tagihan) memakai tagihan yang kini termasuk kredit.
+- Angsuran kredit yang sudah dibayar tunai atau kreditnya dibatalkan sejak daftar dibuat dilewati (`skipped`); nominalnya menjadi dana belum teralokasi. Perubahan sesudah realisasi diunggah membuat posting ditolak `IMPORT_STALE` sampai realisasi diunggah ulang.
+- Posting mencatat satu pembayaran `payroll_deduction` per kredit, menandai angsuran dibayar, memperbarui `principal_paid`, dan mengubah kredit menjadi `paid_off` setelah angsuran terakhir. Angsuran gagal potong menyimpan alasannya di `deduction_failure`.
+- Tunggakan kredit tidak ikut daftar bulan berikutnya (sama dengan pinjaman); dibayar tunai.
+
+**Pembayaran tunai**
+- `POST /store-credits/{id}/installments/pay` (admin, `Idempotency-Key`) membayar angsuran tertua yang belum dibayar, satu per panggilan, termasuk angsuran yang belum jatuh tempo. Dicatat di audit log `store_credit.installment_paid`.
+- `store_credit_payments` adalah ledger: tidak dapat diubah atau dihapus. `principal_paid` adalah cache yang diperbarui dalam transaksi yang sama.
+
+**Void/retur**
+- Penjualan berkredit yang sudah ada angsuran dibayar ditolak `STORE_CREDIT_HAS_PAYMENTS` (409); pengembaliannya diselesaikan di luar sistem.
 
 ## Belum diputuskan / diketahui terbuka
 - **Persen jasa dan batas kredit belanja per pangkat** (KB1) perlu ditetapkan pengurus. Sampai ada keputusan, jasa 0 dan batas bawaan 0.

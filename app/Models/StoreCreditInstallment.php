@@ -16,6 +16,8 @@ use Illuminate\Support\Carbon;
  * @property int $principal
  * @property int $service
  * @property Carbon|null $paid_at
+ * @property int|null $store_credit_payment_id
+ * @property string|null $deduction_failure
  * @property-read StoreCredit $credit
  */
 class StoreCreditInstallment extends Model
