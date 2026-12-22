@@ -46,13 +46,13 @@ class MemberStoreCreditController extends Controller
     /**
      * Detail kredit belanja saya
      *
-     * Termasuk jadwal angsuran.
+     * Termasuk jadwal angsuran dan riwayat pembayaran.
      */
     public function show(Request $request, StoreCredit $storeCredit): StoreCreditResource
     {
         abort_unless($storeCredit->member_id === $this->member($request)->id, 404);
 
-        return new StoreCreditResource($storeCredit->load(['sale', 'installments']));
+        return new StoreCreditResource($storeCredit->load(['sale', 'installments', 'payments.installments']));
     }
 
     private function member(Request $request): Member

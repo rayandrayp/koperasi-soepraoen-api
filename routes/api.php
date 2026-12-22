@@ -215,6 +215,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me/store-credits/{storeCredit}', [MemberStoreCreditController::class, 'show'])->name('me.store-credits.show');
         Route::get('/store-credits', [StoreCreditController::class, 'index'])->middleware('throttle:documents')->name('store-credits.index');
         Route::get('/store-credits/{storeCredit}', [StoreCreditController::class, 'show'])->name('store-credits.show');
+        Route::post('/store-credits/{storeCredit}/installments/pay', [StoreCreditController::class, 'payInstallment'])->name('store-credits.installments.pay');
         Route::get('/members/{member}/store-credit', [StoreCreditController::class, 'member'])->name('members.store-credit');
 
         // Potong gaji simpan pinjam (admin).

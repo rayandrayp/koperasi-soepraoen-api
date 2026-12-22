@@ -148,7 +148,7 @@ Setiap bulan simpanan wajib dan angsuran dipotong dari gaji anggota oleh bagian 
 
 | Langkah | Yang dilakukan admin | Hasil |
 |---|---|---|
-| 1. Buat daftar potongan | Membuat daftar untuk periode berikutnya, lalu mengunduh CSV | Berkas untuk bagian keuangan: `periode, no_anggota, nama, unit_kerja, simpanan_wajib, angsuran, total_potong` |
+| 1. Buat daftar potongan | Membuat daftar untuk periode berikutnya, lalu mengunduh CSV | Berkas untuk bagian keuangan: `periode, no_anggota, nama, unit_kerja, simpanan_wajib, angsuran, kredit_belanja, total_potong` |
 | 2. Kirim ke keuangan | (di luar sistem) | Keuangan memotong gaji |
 | 3. Unggah realisasi | Mengunggah CSV dari keuangan: `periode, no_anggota, terpotong`, opsional `nama, total_potong, keterangan` | Sistem mencocokkan per anggota |
 | 4. Periksa rekonsiliasi | Melihat hasil per anggota dan baris bermasalah; mengunduh `follow-up.csv` untuk diklarifikasi | Belum ada yang tercatat |
@@ -157,6 +157,7 @@ Setiap bulan simpanan wajib dan angsuran dipotong dari gaji anggota oleh bagian 
 **Isi daftar potongan:**
 - simpanan wajib untuk setiap anggota aktif;
 - angsuran bulan itu dari setiap pinjaman berjalan yang belum dibayar (termasuk anggota nonaktif yang masih punya pinjaman, tetapi tanpa simpanan wajib);
+- angsuran kredit belanja bulan itu dari setiap kredit berjalan yang belum dibayar (`docs/RENCANA-KREDIT-BELANJA.md`), juga untuk anggota nonaktif;
 - tunggakan bulan sebelumnya **tidak** ikut.
 
 Daftar disimpan apa adanya saat dibuat; realisasi dicocokkan dengan daftar itu. Membuat ulang daftar membatalkan daftar lama yang belum diposting.
@@ -166,7 +167,7 @@ Daftar disimpan apa adanya saat dibuat; realisasi dicocokkan dengan daftar itu. 
 | Hasil | Kondisi | Yang dicatat saat posting |
 |---|---|---|
 | Penuh | terpotong = tagihan | Simpanan wajib + semua angsuran |
-| Sebagian | simpanan wajib ≤ terpotong < tagihan | Simpanan wajib dulu, lalu angsuran utuh satu per satu; angsuran yang tidak tertutup **gagal potong** |
+| Sebagian | simpanan wajib ≤ terpotong < tagihan | Simpanan wajib dulu, lalu angsuran pinjaman utuh satu per satu, lalu angsuran kredit belanja utuh satu per satu; angsuran yang tidak tertutup **gagal potong** |
 | Gagal | terpotong 0 | Tidak ada; angsuran gagal potong |
 | Tidak ada di berkas | anggota tidak muncul | Dianggap terpotong 0 |
 | Tidak cocok | terpotong < simpanan wajib, atau > tagihan | Tidak ada; seluruh nominal menjadi dana belum teralokasi |

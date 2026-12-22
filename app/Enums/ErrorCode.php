@@ -85,6 +85,8 @@ enum ErrorCode: string
     // Kredit belanja
     case StoreCreditLimitExceeded = 'STORE_CREDIT_LIMIT_EXCEEDED';
     case StoreCreditOverdue = 'STORE_CREDIT_OVERDUE';
+    case StoreCreditHasPayments = 'STORE_CREDIT_HAS_PAYMENTS';
+    case StoreCreditInvalidStatus = 'STORE_CREDIT_INVALID_STATUS';
 
     // Simpan pinjam
     case LoanNotEligible = 'LOAN_NOT_ELIGIBLE';

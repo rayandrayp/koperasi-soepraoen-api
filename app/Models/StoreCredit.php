@@ -21,14 +21,17 @@ use Illuminate\Support\Carbon;
  * @property int $tenor
  * @property int $service_rate_bp
  * @property int $total_service
+ * @property int $principal_paid
  * @property StoreCreditStatus $status
  * @property int|null $sale_reversal_id
  * @property Carbon|null $cancelled_at
+ * @property Carbon|null $paid_off_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Member $member
  * @property-read Sale $sale
  * @property-read Collection<int, StoreCreditInstallment> $installments
+ * @property-read Collection<int, StoreCreditPayment> $payments
  */
 class StoreCredit extends Model
 {
@@ -44,8 +47,10 @@ class StoreCredit extends Model
             'tenor' => 'integer',
             'service_rate_bp' => 'integer',
             'total_service' => 'integer',
+            'principal_paid' => 'integer',
             'status' => StoreCreditStatus::class,
             'cancelled_at' => 'datetime',
+            'paid_off_at' => 'datetime',
         ];
     }
 
@@ -71,5 +76,13 @@ class StoreCredit extends Model
     public function installments(): HasMany
     {
         return $this->hasMany(StoreCreditInstallment::class)->orderBy('number');
+    }
+
+    /**
+     * @return HasMany<StoreCreditPayment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(StoreCreditPayment::class)->orderBy('id');
     }
 }

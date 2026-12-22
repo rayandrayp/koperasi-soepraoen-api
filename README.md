@@ -206,6 +206,8 @@ Anggota membayar belanja di kasir dengan cicilan potong gaji (rencana: `docs/REN
 
 Batas kredit diatur per pangkat atau per anggota (`credit_limit`). Untuk yang belum diatur, dipakai `STORE_CREDIT_DEFAULT_LIMIT`. Tenor dan jasa diatur lewat `STORE_CREDIT_TENORS` dan `STORE_CREDIT_SERVICE_RATE_BP`.
 
+Angsuran kredit ikut daftar potong gaji simpan pinjam (kolom `kredit_belanja`), dialokasikan setelah simpanan wajib dan angsuran pinjaman. Tunggakan dibayar tunai lewat `POST /api/v1/store-credits/{id}/installments/pay`.
+
 ## QRIS (payment gateway)
 
 QRIS dibayar lebih dulu, baru penjualan dibuat:

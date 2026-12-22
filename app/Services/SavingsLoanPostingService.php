@@ -12,6 +12,8 @@ use App\Enums\MemberStatus;
 use App\Enums\SavingKind;
 use App\Enums\SavingsLoanPostingStatus;
 use App\Enums\SavingsTransactionType;
+use App\Enums\StoreCreditPaymentType;
+use App\Enums\StoreCreditStatus;
 use App\Exceptions\BusinessException;
 use App\Imports\CsvReader;
 use App\Imports\CsvValue;
@@ -20,9 +22,12 @@ use App\Models\LoanInstallment;
 use App\Models\Member;
 use App\Models\SavingsAccount;
 use App\Models\SavingsLoanPosting;
+use App\Models\SavingsLoanPostingCreditInstallment;
 use App\Models\SavingsLoanPostingInstallment;
 use App\Models\SavingsLoanPostingIssue;
 use App\Models\SavingsLoanPostingItem;
+use App\Models\StoreCredit;
+use App\Models\StoreCreditInstallment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -32,7 +37,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Potong gaji simpan pinjam, dua arah dengan bagian keuangan:
- * 1. daftar potongan (simpanan wajib + angsuran periode itu) disimpan sebagai snapshot dan diunduh;
+ * 1. daftar potongan (simpanan wajib + angsuran pinjaman + angsuran kredit belanja periode itu) disimpan sebagai
+ *    snapshot dan diunduh;
  * 2. realisasi (nominal yang benar-benar terpotong per anggota) diunggah dan dicocokkan;
  * 3. posting sekali per periode: simpanan wajib dan angsuran terpotong dicatat, angsuran gagal potong menjadi tunggakan.
  * Sistem tidak mengakses data gaji dan tidak menyentuh saldo belanja.
@@ -46,6 +52,7 @@ class SavingsLoanPostingService
         private readonly SavingsLedger $savings,
         private readonly LoanService $loans,
         private readonly AuditLogger $audit,
+        private readonly StoreCreditService $credits,
     ) {}
 
     /**
@@ -89,7 +96,7 @@ class SavingsLoanPostingService
             $locked = $this->lockOpen($posting);
 
             /** @var Collection<int, SavingsLoanPostingItem> $items */
-            $items = $locked->items()->with(['member', 'installments.loanInstallment'])->get();
+            $items = $locked->items()->with(['member', 'installments.loanInstallment', 'creditInstallments.creditInstallment', 'creditInstallments.credit'])->get();
             $byNumber = $items->keyBy(fn (SavingsLoanPostingItem $item) => $item->member->member_number);
 
             /** @var array<string, array{deducted: int, note: string|null}> $matched */
@@ -132,12 +139,13 @@ class SavingsLoanPostingService
                 ];
             }
 
-            $totals = ['wajib' => 0, 'installments' => 0, 'unallocated' => 0, 'failed' => 0];
+            $totals = ['wajib' => 0, 'installments' => 0, 'credits' => 0, 'unallocated' => 0, 'failed' => 0];
             foreach ($items as $item) {
                 $this->allocate($item, $matched[$item->member->member_number] ?? null);
 
                 $totals['wajib'] += $item->wajib_posted;
                 $totals['installments'] += $item->installments_posted;
+                $totals['credits'] += $item->credits_posted;
                 $totals['unallocated'] += $item->unallocated;
                 $totals['failed'] += $item->status === DeductionResult::Full ? 0 : 1;
             }
@@ -154,6 +162,7 @@ class SavingsLoanPostingService
                 'realization_total' => $realizationTotal,
                 'posted_wajib' => $totals['wajib'],
                 'posted_installments' => $totals['installments'],
+                'posted_credits' => $totals['credits'],
                 'unallocated_total' => $totals['unallocated'] + array_sum(array_map(fn (array $issue) => $issue['amount'] ?? 0, $issues)),
                 'failed_member_count' => $totals['failed'],
                 'issue_count' => count($issues),
@@ -215,7 +224,7 @@ class SavingsLoanPostingService
                 ]);
 
                 /** @var Collection<int, SavingsLoanPostingItem> $items */
-                $items = $locked->items()->with('installments')->orderBy('member_id')->get();
+                $items = $locked->items()->with(['installments', 'creditInstallments'])->orderBy('member_id')->get();
                 $this->apply($locked, $items, $user);
 
                 $this->audit->record('savings_loan_posting.posted', $locked, null, [
@@ -223,6 +232,7 @@ class SavingsLoanPostingService
                     'members' => $items->count(),
                     'wajib' => $locked->posted_wajib,
                     'installments' => $locked->posted_installments,
+                    'credits' => $locked->posted_credits,
                     'unallocated' => $locked->unallocated_total,
                     'failed_members' => $locked->failed_member_count,
                     'control_total' => $controlTotal,
@@ -254,7 +264,7 @@ class SavingsLoanPostingService
      */
     public function deductionListCsv(SavingsLoanPosting $posting): string
     {
-        $rows = [['periode', 'no_anggota', 'nama', 'unit_kerja', 'simpanan_wajib', 'angsuran', 'total_potong']];
+        $rows = [['periode', 'no_anggota', 'nama', 'unit_kerja', 'simpanan_wajib', 'angsuran', 'kredit_belanja', 'total_potong']];
 
         foreach ($this->itemsForExport($posting) as $item) {
             $rows[] = [
@@ -264,6 +274,7 @@ class SavingsLoanPostingService
                 $item->member->workUnit->name,
                 $item->wajib_amount,
                 $item->installment_amount,
+                $item->credit_amount,
                 $item->total_amount,
             ];
         }
@@ -348,9 +359,21 @@ class SavingsLoanPostingService
             ->get()
             ->groupBy(fn (LoanInstallment $installment) => (int) $installment->getAttribute('member_id'));
 
+        /** @var \Illuminate\Support\Collection<int, Collection<int, StoreCreditInstallment>> $creditInstallments */
+        $creditInstallments = StoreCreditInstallment::query()
+            ->select('store_credit_installments.*', 'store_credits.member_id')
+            ->join('store_credits', 'store_credits.id', '=', 'store_credit_installments.store_credit_id')
+            ->where('store_credits.status', StoreCreditStatus::Active->value)
+            ->where('store_credit_installments.period', $period)
+            ->whereNull('store_credit_installments.paid_at')
+            ->orderBy('store_credit_installments.store_credit_id')
+            ->orderBy('store_credit_installments.number')
+            ->get()
+            ->groupBy(fn (StoreCreditInstallment $installment) => (int) $installment->getAttribute('member_id'));
+
         // Simpanan wajib untuk anggota aktif; anggota nonaktif hanya bila masih punya angsuran.
         $activeIds = $wajib > 0 ? Member::query()->where('status', MemberStatus::Active->value)->pluck('id')->map(fn (mixed $id) => (int) $id)->all() : [];
-        $memberIds = array_values(array_unique([...$activeIds, ...$installments->keys()->all()]));
+        $memberIds = array_values(array_unique([...$activeIds, ...$installments->keys()->all(), ...$creditInstallments->keys()->all()]));
         sort($memberIds);
         $active = array_fill_keys($activeIds, true);
 
@@ -358,7 +381,8 @@ class SavingsLoanPostingService
         foreach ($memberIds as $memberId) {
             $memberWajib = isset($active[$memberId]) ? $wajib : 0;
             $installmentAmount = (int) ($installments->get($memberId)?->sum(fn (LoanInstallment $installment) => $installment->total()) ?? 0);
-            $rows[$memberId] = ['wajib' => $memberWajib, 'installments' => $installmentAmount];
+            $creditAmount = (int) ($creditInstallments->get($memberId)?->sum(fn (StoreCreditInstallment $installment) => $installment->total()) ?? 0);
+            $rows[$memberId] = ['wajib' => $memberWajib, 'installments' => $installmentAmount, 'credits' => $creditAmount];
         }
 
         $posting = SavingsLoanPosting::create([
@@ -368,6 +392,8 @@ class SavingsLoanPostingService
             'installment_count' => $installments->sum(fn (Collection $group) => $group->count()),
             'wajib_total' => array_sum(array_column($rows, 'wajib')),
             'installment_total' => array_sum(array_column($rows, 'installments')),
+            'credit_installment_count' => $creditInstallments->sum(fn (Collection $group) => $group->count()),
+            'credit_total' => array_sum(array_column($rows, 'credits')),
             'created_by' => $user->id,
         ]);
 
@@ -378,7 +404,8 @@ class SavingsLoanPostingService
                 'member_id' => $memberId,
                 'wajib_amount' => $row['wajib'],
                 'installment_amount' => $row['installments'],
-                'total_amount' => $row['wajib'] + $row['installments'],
+                'credit_amount' => $row['credits'],
+                'total_amount' => $row['wajib'] + $row['installments'] + $row['credits'],
             ];
         }
         foreach (array_chunk($records, 500) as $chunk) {
@@ -401,13 +428,29 @@ class SavingsLoanPostingService
             SavingsLoanPostingInstallment::query()->insert($chunk);
         }
 
+        $records = [];
+        foreach ($creditInstallments as $memberId => $group) {
+            foreach ($group as $installment) {
+                $records[] = [
+                    'savings_loan_posting_item_id' => $itemIds[$memberId],
+                    'store_credit_installment_id' => $installment->id,
+                    'store_credit_id' => $installment->store_credit_id,
+                    'amount' => $installment->total(),
+                ];
+            }
+        }
+        foreach (array_chunk($records, 500) as $chunk) {
+            SavingsLoanPostingCreditInstallment::query()->insert($chunk);
+        }
+
         return $posting;
     }
 
     /**
-     * Alokasi nominal terpotong: simpanan wajib dulu, lalu angsuran utuh satu per satu. Nominal di bawah
-     * simpanan wajib atau di atas tagihan tidak dicatat sampai diklarifikasi. Angsuran yang sudah dibayar
-     * dengan cara lain sejak daftar dibuat dilewati; nominalnya menjadi dana belum teralokasi.
+     * Alokasi nominal terpotong: simpanan wajib dulu, lalu angsuran pinjaman utuh satu per satu, lalu angsuran kredit
+     * belanja utuh satu per satu. Nominal di bawah simpanan wajib atau di atas tagihan tidak dicatat sampai
+     * diklarifikasi. Angsuran yang sudah dibayar dengan cara lain, atau kreditnya dibatalkan, sejak daftar dibuat
+     * dilewati; nominalnya menjadi dana belum teralokasi.
      *
      * @param  array{deducted: int, note: string|null}|null  $match
      */
@@ -418,9 +461,17 @@ class SavingsLoanPostingService
         foreach ($item->installments as $installment) {
             $outcomes[$installment->id] = $installment->loanInstallment->paid_at === null ? null : [DeductionOutcome::Skipped, null];
         }
-        $failOpen = function (string $reason) use ($open, &$outcomes) {
+        $openCredits = $item->creditInstallments->filter(fn (SavingsLoanPostingCreditInstallment $installment) => self::creditOpen($installment));
+        $creditOutcomes = [];
+        foreach ($item->creditInstallments as $installment) {
+            $creditOutcomes[$installment->id] = self::creditOpen($installment) ? null : [DeductionOutcome::Skipped, null];
+        }
+        $failOpen = function (string $reason) use ($open, $openCredits, &$outcomes, &$creditOutcomes) {
             foreach ($open as $installment) {
                 $outcomes[$installment->id] = [DeductionOutcome::Failed, $reason];
+            }
+            foreach ($openCredits as $installment) {
+                $creditOutcomes[$installment->id] = [DeductionOutcome::Failed, $reason];
             }
         };
 
@@ -428,6 +479,7 @@ class SavingsLoanPostingService
         $note = $match['note'] ?? null;
         $wajib = 0;
         $paid = 0;
+        $creditsPaid = 0;
         $unallocated = 0;
 
         if ($match === null) {
@@ -454,6 +506,16 @@ class SavingsLoanPostingService
                     $status = DeductionResult::Partial;
                 }
             }
+            foreach ($openCredits as $installment) {
+                if ($rest >= $installment->amount) {
+                    $creditOutcomes[$installment->id] = [DeductionOutcome::Paid, null];
+                    $rest -= $installment->amount;
+                    $creditsPaid += $installment->amount;
+                } else {
+                    $creditOutcomes[$installment->id] = [DeductionOutcome::Failed, $note ?? 'Gaji tidak mencukupi untuk angsuran kredit belanja'];
+                    $status = DeductionResult::Partial;
+                }
+            }
             $unallocated = $rest;
         }
 
@@ -463,6 +525,7 @@ class SavingsLoanPostingService
             'note' => $note,
             'wajib_posted' => $wajib,
             'installments_posted' => $paid,
+            'credits_posted' => $creditsPaid,
             'unallocated' => $unallocated,
         ]);
 
@@ -470,6 +533,16 @@ class SavingsLoanPostingService
             [$outcome, $reason] = $outcomes[$installment->id] ?? [null, null];
             $installment->update(['outcome' => $outcome, 'failure_reason' => $reason === null ? null : mb_substr($reason, 0, 255)]);
         }
+
+        foreach ($item->creditInstallments as $installment) {
+            [$outcome, $reason] = $creditOutcomes[$installment->id] ?? [null, null];
+            $installment->update(['outcome' => $outcome, 'failure_reason' => $reason === null ? null : mb_substr($reason, 0, 255)]);
+        }
+    }
+
+    private static function creditOpen(SavingsLoanPostingCreditInstallment $installment): bool
+    {
+        return $installment->creditInstallment->paid_at === null && $installment->credit->status === StoreCreditStatus::Active;
     }
 
     /**
@@ -542,6 +615,56 @@ class SavingsLoanPostingService
         foreach ($postingInstallments as $installment) {
             if ($installment->outcome === DeductionOutcome::Failed) {
                 LoanInstallment::query()->whereKey($installment->loan_installment_id)->whereNull('paid_at')
+                    ->update(['deduction_failure' => $installment->failure_reason]);
+            }
+        }
+
+        $this->applyCredits($posting, $items, $user, $periodName);
+    }
+
+    /**
+     * Mencatat pembayaran angsuran kredit belanja yang terpotong dan menandai angsuran kredit yang gagal potong.
+     *
+     * @param  Collection<int, SavingsLoanPostingItem>  $items
+     */
+    private function applyCredits(SavingsLoanPosting $posting, Collection $items, User $user, string $periodName): void
+    {
+        $postingInstallments = $items->flatMap(fn (SavingsLoanPostingItem $item) => $item->creditInstallments);
+        $paid = $postingInstallments->filter(fn (SavingsLoanPostingCreditInstallment $installment) => $installment->outcome === DeductionOutcome::Paid);
+
+        // Kunci kredit berurutan id; void/retur dan bayar tunai yang bersamaan menunggu posting selesai.
+        $creditIds = $paid->pluck('store_credit_id')->unique()->all();
+        /** @var Collection<int, StoreCredit> $credits */
+        $credits = StoreCredit::query()->whereIn('id', $creditIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $schedules = StoreCreditInstallment::query()->whereIn('store_credit_id', $creditIds)->orderBy('store_credit_id')->orderBy('number')->lockForUpdate()->get()->groupBy('store_credit_id');
+        foreach ($credits as $credit) {
+            $credit->setRelation('installments', $schedules->get($credit->id) ?? new Collection);
+        }
+
+        foreach ($paid as $installment) {
+            $credit = $credits->get($installment->store_credit_id);
+            $scheduled = $credit?->installments->firstWhere('id', $installment->store_credit_installment_id);
+
+            if ($credit === null || $credit->status !== StoreCreditStatus::Active || $scheduled === null || $scheduled->paid_at !== null) {
+                throw new BusinessException(ErrorCode::ImportStale, 'Ada angsuran kredit belanja yang sudah dibayar atau dibatalkan sejak realisasi diunggah. Unggah ulang berkas realisasi.', 409);
+            }
+        }
+
+        foreach ($paid->groupBy('store_credit_id') as $creditId => $group) {
+            /** @var StoreCredit $credit */
+            $credit = $credits->get($creditId);
+            /** @var list<StoreCreditInstallment> $scheduled */
+            $scheduled = array_values($credit->installments->whereIn('id', $group->pluck('store_credit_installment_id')->all())->all());
+            $numbers = implode(', ', array_map(fn (StoreCreditInstallment $installment) => $installment->number, $scheduled));
+
+            $payment = $this->credits->recordPayment($credit, StoreCreditPaymentType::PayrollDeduction, $scheduled, "Potong gaji {$periodName} (angsuran ke-{$numbers})", $user, null, $posting);
+
+            SavingsLoanPostingCreditInstallment::query()->whereKey($group->pluck('id')->all())->update(['store_credit_payment_id' => $payment->id]);
+        }
+
+        foreach ($postingInstallments as $installment) {
+            if ($installment->outcome === DeductionOutcome::Failed) {
+                StoreCreditInstallment::query()->whereKey($installment->store_credit_installment_id)->whereNull('paid_at')
                     ->update(['deduction_failure' => $installment->failure_reason]);
             }
         }

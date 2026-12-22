@@ -15,7 +15,7 @@ class ListMyStoreCreditsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** `active` atau `cancelled`. */
+            /** `active`, `paid_off`, atau `cancelled`. */
             'status' => ['sometimes', Rule::enum(StoreCreditStatus::class)],
             ...ListQuery::rules(['created_at', 'amount', 'number']),
         ];

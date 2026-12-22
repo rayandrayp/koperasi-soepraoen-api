@@ -18,11 +18,14 @@ use Illuminate\Support\Carbon;
  * @property int $installment_count
  * @property int $wajib_total
  * @property int $installment_total
+ * @property int $credit_installment_count
+ * @property int $credit_total
  * @property string|null $original_filename
  * @property string|null $file_hash
  * @property int|null $realization_total
  * @property int|null $posted_wajib
  * @property int|null $posted_installments
+ * @property int|null $posted_credits
  * @property int|null $unallocated_total
  * @property int|null $failed_member_count
  * @property int|null $issue_count
@@ -56,9 +59,12 @@ class SavingsLoanPosting extends Model
             'installment_count' => 'integer',
             'wajib_total' => 'integer',
             'installment_total' => 'integer',
+            'credit_installment_count' => 'integer',
+            'credit_total' => 'integer',
             'realization_total' => 'integer',
             'posted_wajib' => 'integer',
             'posted_installments' => 'integer',
+            'posted_credits' => 'integer',
             'unallocated_total' => 'integer',
             'failed_member_count' => 'integer',
             'issue_count' => 'integer',
@@ -71,7 +77,7 @@ class SavingsLoanPosting extends Model
 
     public function deductionTotal(): int
     {
-        return $this->wajib_total + $this->installment_total;
+        return $this->wajib_total + $this->installment_total + $this->credit_total;
     }
 
     /**

@@ -164,7 +164,7 @@ it('mendeklarasikan header idempotensi pada endpoint yang mewajibkannya', functi
         }
     }
 
-    expect($checked)->toBe(12);
+    expect($checked)->toBe(13);
 });
 
 it('mendeklarasikan X-Request-Id di semua respons', function () {
