@@ -54,7 +54,8 @@
         "analyse": "@php -d memory_limit=1G vendor/bin/phpstan analyse --no-progress",
         "openapi": [
             "@putenv APP_URL=http://localhost:8000",
-            "@php artisan scramble:export"
+            "@php -d memory_limit=1G artisan scramble:export",
+            "@php -d memory_limit=1G artisan scramble:export --api=bridging"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

@@ -14,3 +14,6 @@ Schedule::command('orders:expire')->everyMinute()->withoutOverlapping();
 // Backup harian 01.00 WIB; restore diuji mingguan ke database sementara.
 Schedule::command('backup:database')->dailyAt('01:00')->timezone('Asia/Jakarta')->withoutOverlapping();
 Schedule::command('backup:verify')->weeklyOn(0, '02:00')->timezone('Asia/Jakarta')->withoutOverlapping();
+
+// Log akses API bridging disimpan BRIDGING_LOG_KEEP_DAYS hari.
+Schedule::command('bridging:prune-logs')->dailyAt('03:00')->timezone('Asia/Jakarta')->withoutOverlapping();

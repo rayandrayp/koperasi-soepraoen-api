@@ -298,6 +298,15 @@ Admin dapat mengunduh berkas untuk diunggah ke fitur Import USIPA (PUSKOPAD). Su
 
 Setiap unduhan tercatat di audit log (`usipa_export.*`).
 
+### API bridging PUSKOPAD
+
+API baca-saja untuk sistem PUSKOPAD di `/api/bridging/v1`, dengan kontrak terpisah di `docs/bridging-openapi.json` dan `docs/CHANGELOG-BRIDGING.md`.
+
+- Akses memakai token klien integrasi, dibatasi IP dan cakupan.
+- Setiap panggilan tercatat di log akses.
+- Bawaannya mati (`BRIDGING_ENABLED=false`).
+- Klien dan token dikelola admin lewat `/api/v1/integration-clients` atau command `bridging:*` (lihat `docs/DEPLOYMENT.md` §12.4).
+
 ## Akun staf dan audit log
 
 Khusus admin.

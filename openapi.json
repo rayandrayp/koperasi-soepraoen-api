@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.19.0",
+        "version": "0.20.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -3043,6 +3043,686 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/integration-clients": {
+            "get": {
+                "operationId": "integration-clients.index",
+                "summary": "Daftar klien integrasi",
+                "tags": [
+                    "IntegrationClient"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `IntegrationClientResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/IntegrationClientResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "integration-clients.store",
+                "description": "Klien baru belum punya token; buat lewat `POST /integration-clients/{id}/tokens`.",
+                "summary": "Tambah klien integrasi",
+                "tags": [
+                    "IntegrationClient"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreIntegrationClientRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`IntegrationClientResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/IntegrationClientResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "tokens"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/integration-clients/{integrationClient}": {
+            "get": {
+                "operationId": "integration-clients.show",
+                "description": "Termasuk token aktifnya (tanpa teks token).",
+                "summary": "Detail klien integrasi",
+                "tags": [
+                    "IntegrationClient"
+                ],
+                "parameters": [
+                    {
+                        "name": "integrationClient",
+                        "in": "path",
+                        "required": true,
+                        "description": "The integration client ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`IntegrationClientResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/IntegrationClientResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "tokens"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "integration-clients.update",
+                "description": "`status: revoked` menolak semua akses klien dan menghapus semua tokennya; mengaktifkan kembali tidak\nmenghidupkan token lama.",
+                "summary": "Ubah klien integrasi",
+                "tags": [
+                    "IntegrationClient"
+                ],
+                "parameters": [
+                    {
+                        "name": "integrationClient",
+                        "in": "path",
+                        "required": true,
+                        "description": "The integration client ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateIntegrationClientRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`IntegrationClientResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/IntegrationClientResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "tokens"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/integration-clients/{integrationClient}/tokens": {
+            "post": {
+                "operationId": "integration-clients.tokens.store",
+                "description": "Teks token hanya dikirim sekali di `meta.token`; simpan di tempat aman lalu serahkan lewat saluran aman.\nBentuk token `<id>|<prefix>\u2026` dengan prefix lingkungan (`rstdev_` atau `rstprod_`); pemanggil mengirim teks utuh.\nError: `VALIDATION_FAILED` bila klien dicabut.",
+                "summary": "Buat token klien integrasi",
+                "tags": [
+                    "IntegrationClient"
+                ],
+                "parameters": [
+                    {
+                        "name": "integrationClient",
+                        "in": "path",
+                        "required": true,
+                        "description": "The integration client ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IssueIntegrationTokenRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`IntegrationTokenResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/IntegrationTokenResource"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "token": {
+                                                    "type": "string",
+                                                    "description": "Teks token untuk header `Authorization: Bearer \u2026`; tidak dapat dilihat lagi."
+                                                }
+                                            },
+                                            "required": [
+                                                "token"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/integration-clients/{integrationClient}/tokens/{token}": {
+            "delete": {
+                "operationId": "integration-clients.tokens.destroy",
+                "summary": "Cabut token klien integrasi",
+                "tags": [
+                    "IntegrationClient"
+                ],
+                "parameters": [
+                    {
+                        "name": "integrationClient",
+                        "in": "path",
+                        "required": true,
+                        "description": "The integration client ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "token",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content",
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/integration-access-logs": {
+            "get": {
+                "operationId": "integration-access-logs.index",
+                "description": "Setiap panggilan ke `/api/bridging/v1`, terbaru di atas, termasuk yang ditolak. Filter\n`unauthenticated=true` menampilkan panggilan tanpa token sah. Log lebih tua dari `BRIDGING_LOG_KEEP_DAYS`\ndihapus otomatis.",
+                "summary": "Log akses API bridging",
+                "tags": [
+                    "IntegrationClient"
+                ],
+                "parameters": [
+                    {
+                        "name": "integration_client_id",
+                        "in": "query",
+                        "description": "Hanya log klien ini.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "unauthenticated",
+                        "in": "query",
+                        "description": "`true` = hanya panggilan tanpa token sah (klien kosong), untuk melihat percobaan akses.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Tanggal mulai (Y-m-d, WIB).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Tanggal sampai (Y-m-d, WIB).",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Status HTTP persis, mis. `200` atau `403`.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 100,
+                            "maximum": 599
+                        }
+                    },
+                    {
+                        "name": "path",
+                        "in": "query",
+                        "description": "Awal path, mis. `/api/bridging/v1/members`.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 255
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "description": "Unduh seluruh hasil filter: `csv` (UTF-8, koma, nilai mentah), `xlsx` (Excel rapi siap cetak),\natau `pdf` (A4 dengan kop dan tanda tangan). Maksimal 50.000 baris (PDF 1.000 baris; lebih dari itu gunakan Excel).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "json",
+                                "csv",
+                                "xlsx",
+                                "pdf"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "-created_at"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `IntegrationAccessLogResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/IntegrationAccessLogResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            },
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            },
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -20321,7 +21001,11 @@
                             "SAVINGS_ALREADY_REVERSED",
                             "SAVINGS_INSUFFICIENT",
                             "PERIOD_ALREADY_POSTED",
-                            "PERIOD_NOT_OPEN"
+                            "PERIOD_NOT_OPEN",
+                            "INTEGRATION_UNAUTHENTICATED",
+                            "INTEGRATION_FORBIDDEN_IP",
+                            "INTEGRATION_SCOPE_MISSING",
+                            "INTEGRATION_DISABLED"
                         ]
                     },
                     "errors": {
@@ -20454,6 +21138,18 @@
                     "created_at"
                 ],
                 "title": "AuditLogResource"
+            },
+            "BridgingScope": {
+                "type": "string",
+                "description": "Cakupan token bridging; disimpan sebagai ability Sanctum `bridging:<cakupan>`. Data pribadi anggota tidak punya cakupan karena tidak dikirim (RENCANA-BRIDGING K4).\n",
+                "enum": [
+                    "members",
+                    "savings",
+                    "loans",
+                    "deductions",
+                    "store"
+                ],
+                "title": "BridgingScope"
             },
             "CancelOrderRequest": {
                 "type": "object",
@@ -21350,6 +22046,230 @@
                     "opening_loans"
                 ],
                 "title": "ImportType"
+            },
+            "IntegrationAccessLogResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "integration_client_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Klien pemanggil; null bila token tidak sah."
+                    },
+                    "client_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "token_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "method": {
+                        "type": "string"
+                    },
+                    "path": {
+                        "type": "string"
+                    },
+                    "query": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Parameter query string.",
+                        "additionalProperties": {}
+                    },
+                    "status": {
+                        "type": "integer"
+                    },
+                    "rows": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Jumlah baris data yang dikirim; null untuk respons tanpa daftar data."
+                    },
+                    "duration_ms": {
+                        "type": "integer"
+                    },
+                    "ip": {
+                        "type": "string"
+                    },
+                    "request_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "created_at",
+                    "integration_client_id",
+                    "client_name",
+                    "token_id",
+                    "method",
+                    "path",
+                    "query",
+                    "status",
+                    "rows",
+                    "duration_ms",
+                    "ip",
+                    "request_id"
+                ],
+                "title": "IntegrationAccessLogResource"
+            },
+            "IntegrationClientResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "environment_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/IntegrationClientStatus"
+                    },
+                    "allowed_ips": {
+                        "type": "array",
+                        "description": "IP atau CIDR yang diizinkan; kosong = semua ditolak.",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "last_used_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "tokens": {
+                        "type": "array",
+                        "description": "Token aktif (dimuat di detail dan setelah perubahan).",
+                        "items": {
+                            "$ref": "#/components/schemas/IntegrationTokenResource"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "environment_note",
+                    "status",
+                    "allowed_ips",
+                    "last_used_at",
+                    "created_at"
+                ],
+                "title": "IntegrationClientResource"
+            },
+            "IntegrationClientStatus": {
+                "type": "string",
+                "description": "Status klien integrasi (PUSKOPAD). `revoked` menolak semua akses; tokennya dihapus saat dicabut.\n",
+                "enum": [
+                    "active",
+                    "revoked"
+                ],
+                "title": "IntegrationClientStatus"
+            },
+            "IntegrationTokenResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "scopes": {
+                        "type": "array",
+                        "description": "Cakupan: `members`, `savings`, `loans`, `deductions`, `store`.",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "last_used_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "scopes",
+                    "last_used_at",
+                    "expires_at",
+                    "created_at"
+                ],
+                "title": "IntegrationTokenResource"
+            },
+            "IssueIntegrationTokenRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Nama token, mis. `server-sinkron-2027`.",
+                        "maxLength": 100
+                    },
+                    "scopes": {
+                        "type": "array",
+                        "description": "Cakupan data yang boleh dibaca. Boleh kosong (mis. token pemantau yang hanya memanggil `/ping`).",
+                        "items": {
+                            "$ref": "#/components/schemas/BridgingScope"
+                        },
+                        "uniqueItems": true
+                    },
+                    "expires_in_days": {
+                        "type": "integer",
+                        "description": "Masa berlaku (hari); bawaan `BRIDGING_TOKEN_TTL_DAYS` (365).",
+                        "minimum": 1,
+                        "maximum": 730
+                    }
+                },
+                "required": [
+                    "name",
+                    "scopes"
+                ],
+                "title": "IssueIntegrationTokenRequest"
             },
             "LoanPaymentResource": {
                 "type": "object",
@@ -24689,6 +25609,39 @@
                 ],
                 "title": "StoreImportRequest"
             },
+            "StoreIntegrationClientRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Nama klien, mis. `PUSKOPAD Sandbox`.",
+                        "maxLength": 100
+                    },
+                    "environment_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Catatan bebas (kontak teknis, keperluan).",
+                        "maxLength": 255
+                    },
+                    "allowed_ips": {
+                        "type": "array",
+                        "description": "IP atau CIDR (IPv4/IPv6) yang diizinkan, mis. `203.0.113.10` atau `203.0.113.0/24`. Kosong = semua ditolak.",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 50
+                        },
+                        "maxItems": 50,
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "name",
+                    "allowed_ips"
+                ],
+                "title": "StoreIntegrationClientRequest"
+            },
             "StoreLoanRequest": {
                 "type": "object",
                 "properties": {
@@ -25385,6 +26338,37 @@
                     "is_active"
                 ],
                 "title": "UnitResource"
+            },
+            "UpdateIntegrationClientRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "environment_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "status": {
+                        "description": "`revoked` menolak semua akses dan menghapus semua token klien.",
+                        "$ref": "#/components/schemas/IntegrationClientStatus"
+                    },
+                    "allowed_ips": {
+                        "type": "array",
+                        "description": "IP atau CIDR (IPv4/IPv6) yang diizinkan, mis. `203.0.113.10` atau `203.0.113.0/24`. Kosong = semua ditolak.",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 50
+                        },
+                        "maxItems": 50,
+                        "uniqueItems": true
+                    }
+                },
+                "title": "UpdateIntegrationClientRequest"
             },
             "UpdateMemberRequest": {
                 "type": "object",

@@ -89,4 +89,10 @@ enum ErrorCode: string
     case SavingsInsufficient = 'SAVINGS_INSUFFICIENT';
     case PeriodAlreadyPosted = 'PERIOD_ALREADY_POSTED';
     case PeriodNotOpen = 'PERIOD_NOT_OPEN';
+
+    // API bridging (PUSKOPAD)
+    case IntegrationUnauthenticated = 'INTEGRATION_UNAUTHENTICATED';
+    case IntegrationForbiddenIp = 'INTEGRATION_FORBIDDEN_IP';
+    case IntegrationScopeMissing = 'INTEGRATION_SCOPE_MISSING';
+    case IntegrationDisabled = 'INTEGRATION_DISABLED';
 }

@@ -91,6 +91,8 @@ Di production, API **menolak melayani permintaan** (error 500, tercatat di log) 
 | `BRIDGING_ENVIRONMENT` | `production` |
 | `SANCTUM_TOKEN_PREFIX` | `rstprod_` |
 | `SCRAMBLE_DOCS_ENABLED` | `false` |
+| `BRIDGING_ENABLED` | `false` sampai integrasi PUSKOPAD siap dipakai |
+| `BRIDGING_RATE_PER_MINUTE`, `BRIDGING_LOG_KEEP_DAYS`, `BRIDGING_TOKEN_TTL_DAYS` | bawaan 60, 365, 365 |
 
 Di dashboard Midtrans, atur URL notifikasi ke `https://koperasi.example/api/v1/webhooks/midtrans`.
 
@@ -173,6 +175,7 @@ Tugas terjadwal (lihat `php artisan schedule:list`):
 | `orders:expire`: merapikan pesanan dan QRIS kedaluwarsa | setiap menit |
 | `backup:database`: backup harian dan penghapusan backup lama | 01.00 |
 | `backup:verify`: uji restore ke database sementara | Minggu 02.00 |
+| `bridging:prune-logs`: menghapus log akses API bridging yang melewati `BRIDGING_LOG_KEEP_DAYS` | 03.00 |
 
 ## 8. Queue worker (supervisor)
 
@@ -252,7 +255,7 @@ Seeder ini membuat 12 produk, kasir `kasir.demo`, dan 10 anggota bersaldo, denga
 
 - `curl https://koperasi.example/api/v1/health` mengembalikan `status: ok`. Nilai `backup` menjadi `ok` setelah backup pertama.
 - Header respons memuat `Strict-Transport-Security` dan `X-Request-Id`.
-- `php artisan schedule:list` menampilkan tiga tugas di atas.
+- `php artisan schedule:list` menampilkan tugas-tugas di atas.
 - Login admin, ganti password, lalu kosongkan `ADMIN_PASSWORD` di `.env` dan jalankan `php artisan config:cache`.
 
 ## 12. Dua lingkungan: dev dan prod
@@ -372,3 +375,21 @@ Bila satu langkah gagal setelah `down`, instans **dibiarkan dalam mode pemelihar
 **Rollback prod:** `scripts/deploy.sh prod <tag-sebelumnya>`. Migrasi dibuat aditif: kolom atau tabel tidak dihapus dalam rilis yang sama dengan kode yang berhenti memakainya. Dengan begitu kode tag lama tetap berjalan di skema baru, dan rollback tidak perlu `migrate:rollback`.
 
 Lokasi, URL, dan nama queue bisa diubah lewat `DEPLOY_DIR_DEV`/`DEPLOY_DIR_PROD`, `DEPLOY_URL_DEV`/`DEPLOY_URL_PROD`, dan `DEPLOY_QUEUE_DEV`/`DEPLOY_QUEUE_PROD`. Deploy otomatis dari GitHub Actions belum dipakai (RENCANA-BRIDGING K7).
+
+### 12.4 Klien dan token API bridging
+
+API bridging (`/api/bridging/v1`) mati selama `BRIDGING_ENABLED=false`. Langkah menyalakannya untuk PUSKOPAD, di instans dev lebih dulu:
+
+```bash
+php artisan bridging:client-create "PUSKOPAD Sandbox" --ip=203.0.113.10 --note="Kontak teknis: ..."
+php artisan bridging:token-issue "PUSKOPAD Sandbox" --name=sinkron --scope=members --scope=savings --days=365
+# teks token tampil sekali; serahkan lewat saluran aman, bukan chat atau email biasa
+# lalu isi BRIDGING_ENABLED=true di .env dan jalankan: php artisan config:cache
+curl -H "Authorization: Bearer <token>" https://dev.koperasi.example/api/bridging/v1/ping
+```
+
+- Klien dan token juga bisa dikelola admin lewat `/api/v1/integration-clients`. Log akses ada di `/api/v1/integration-access-logs`.
+- Mencabut token: `php artisan bridging:token-revoke "PUSKOPAD Sandbox" <id-token>`. Mencabut semua akses klien: ubah statusnya menjadi `revoked` lewat API admin.
+- Saat insiden: isi `BRIDGING_ENABLED=false` lalu `php artisan config:cache`. Semua rute bridging langsung menjawab 503 tanpa perlu deploy.
+- Di prod, `--ip` harus berisi IP server PUSKOPAD. `0.0.0.0/0` ditolak.
+- Bila Nginx berada di belakang proxy lain, atur `trustProxies` agar IP yang diperiksa adalah IP PUSKOPAD, bukan IP proxy.
