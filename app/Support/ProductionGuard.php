@@ -47,6 +47,15 @@ final class ProductionGuard
         if (! str_starts_with((string) $config->get('app.url'), 'https://')) {
             $problems[] = 'APP_URL harus https://.';
         }
+        if ($config->get('koperasi.bridging.environment') !== 'production') {
+            $problems[] = 'BRIDGING_ENVIRONMENT harus production.';
+        }
+        if (str_starts_with((string) $config->get('sanctum.token_prefix'), 'rstdev_')) {
+            $problems[] = 'SANCTUM_TOKEN_PREFIX tidak boleh berawalan rstdev_ (token instans dev).';
+        }
+        if ($config->get('koperasi.api_docs_enabled') === true) {
+            $problems[] = 'SCRAMBLE_DOCS_ENABLED harus false.';
+        }
 
         return $problems;
     }

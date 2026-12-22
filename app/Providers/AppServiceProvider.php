@@ -81,6 +81,8 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Gate::define('viewReports', fn (User $user) => $user->hasRole(Role::Admin->value));
+        // Scramble membuka /docs/api di APP_ENV=local; di luar itu hanya bila diizinkan konfigurasi (instans dev).
+        Gate::define('viewApiDocs', fn (?User $user = null) => config('koperasi.api_docs_enabled') === true);
 
         // Nama pendek untuk referensi mutasi stok dan saldo yang tampil di API (kartu stok).
         Relation::morphMap([
