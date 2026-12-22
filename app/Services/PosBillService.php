@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ErrorCode;
 use App\Enums\PosBillStatus;
+use App\Enums\PosBillType;
 use App\Exceptions\BusinessException;
 use App\Models\Member;
 use App\Models\Order;
@@ -12,29 +13,33 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * QR tagihan: kasir membuat tagihan, anggota memindai dan menyetujui dengan PIN,
- * saldo dipotong saat penjualan difinalisasi.
+ * QR tagihan: kasir membuat tagihan, anggota memindai dan menyetujui dengan PIN. Tagihan `wallet` dibayar
+ * dengan saldo (dipotong saat penjualan difinalisasi); tagihan `credit` menjadi kredit belanja potong gaji
+ * dengan tenor pilihan anggota (kredit dibuat saat penjualan difinalisasi).
  */
 class PosBillService
 {
     public function __construct(
         private readonly WalletPinService $pins,
         private readonly CashShiftService $shifts,
+        private readonly StoreCreditService $credits,
     ) {}
 
-    public function create(User $cashier, int $amount, ?Order $order = null): PosBill
+    public function create(User $cashier, int $amount, ?Order $order = null, PosBillType $type = PosBillType::Wallet): PosBill
     {
-        return DB::transaction(function () use ($cashier, $amount, $order) {
+        return DB::transaction(function () use ($cashier, $amount, $order, $type) {
             $shift = $this->shifts->lockOpenShift($cashier);
 
-            // Tagihan lama kasir ini yang masih menunggu dibatalkan.
+            // Tagihan lama kasir ini yang masih menunggu dengan jenis sama dibatalkan.
             PosBill::query()
                 ->where('cashier_id', $cashier->id)
+                ->where('type', $type->value)
                 ->where('status', PosBillStatus::Waiting->value)
                 ->update(['status' => PosBillStatus::Cancelled->value, 'cancelled_at' => now()]);
 
             return PosBill::create([
                 'code' => bin2hex(random_bytes(16)),
+                'type' => $type,
                 'cashier_id' => $cashier->id,
                 'cash_shift_id' => $shift->id,
                 'amount' => $amount,
@@ -46,12 +51,17 @@ class PosBillService
     }
 
     /**
-     * Anggota menyetujui tagihan dengan PIN. Nominal saldo = min(saldo, nominal tagihan).
+     * Anggota menyetujui tagihan dengan PIN. Tagihan `wallet`: nominal saldo = min(saldo, nominal tagihan).
+     * Tagihan `credit`: seluruh nominal menjadi kredit dengan tenor pilihan anggota, bila masih dalam sisa limit.
      */
-    public function authorize(PosBill $bill, Member $member, string $pin): PosBill
+    public function authorize(PosBill $bill, Member $member, string $pin, ?int $tenor = null): PosBill
     {
         PayTokenService::assertActive($member);
         self::assertWaiting($bill);
+
+        if ($bill->type === PosBillType::Credit) {
+            return $this->authorizeCredit($bill, $member, $pin, $tenor);
+        }
 
         if ($bill->order_id !== null && $bill->order?->member_id !== $member->id) {
             throw new BusinessException(ErrorCode::PayCodeNotOwner, 'Tagihan ini untuk pesanan anggota lain.', 422);
@@ -72,6 +82,37 @@ class PosBillService
                 'status' => PosBillStatus::Authorized,
                 'member_id' => $member->id,
                 'wallet_amount' => min($balance, $locked->amount),
+                'authorized_at' => now(),
+                'authorization_expires_at' => now()->addSeconds((int) config('koperasi.wallet.claim_ttl_seconds')),
+            ]);
+
+            return $locked;
+        });
+    }
+
+    private function authorizeCredit(PosBill $bill, Member $member, string $pin, ?int $tenor): PosBill
+    {
+        if ($tenor === null || $this->credits->quote($bill->amount, $tenor) === null) {
+            throw new BusinessException(ErrorCode::ValidationFailed, 'Pilih tenor kredit yang tersedia.', 422, [
+                'tenor' => ['Pilihan tenor: '.implode(', ', $this->credits->tenors()).' bulan; nominal harus dapat dibagi ke tenor itu.'],
+            ]);
+        }
+        $this->pins->verify($member->wallet, $pin);
+
+        return DB::transaction(function () use ($bill, $member, $tenor) {
+            /** @var PosBill $locked */
+            $locked = PosBill::query()->whereKey($bill->id)->lockForUpdate()->firstOrFail();
+            self::assertWaiting($locked);
+
+            /** @var Member $lockedMember */
+            $lockedMember = Member::query()->with('rank')->whereKey($member->id)->lockForUpdate()->firstOrFail();
+            $this->credits->assertCanUse($lockedMember, $locked->amount);
+
+            $locked->update([
+                'status' => PosBillStatus::Authorized,
+                'member_id' => $member->id,
+                'credit_amount' => $locked->amount,
+                'credit_tenor' => $tenor,
                 'authorized_at' => now(),
                 'authorization_expires_at' => now()->addSeconds((int) config('koperasi.wallet.claim_ttl_seconds')),
             ]);

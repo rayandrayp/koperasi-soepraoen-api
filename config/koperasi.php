@@ -93,6 +93,22 @@ return [
     ],
 
     /*
+    | Kredit belanja potong gaji (docs/RENCANA-KREDIT-BELANJA.md). Terpisah dari saldo belanja dan pinjaman.
+    | Kredit menyalin persen jasa saat dibuat, sehingga perubahan aturan tidak mengubah kredit yang sudah ada.
+    |
+    | - default_limit: batas kredit anggota yang pangkatnya belum diberi batas dan tidak punya batas khusus
+    |   (0 = tidak boleh kredit).
+    | - tenors: pilihan tenor (bulan) yang dipilih anggota saat menyetujui kredit.
+    | - service_rate_bp: jasa flat per bulan dari pokok (basis poin, 100 = 1%). Pokok angsuran dibulatkan seperti
+    |   pinjaman (savings_loan.principal_rounding).
+    */
+    'store_credit' => [
+        'default_limit' => (int) env('STORE_CREDIT_DEFAULT_LIMIT', 0),
+        'tenors' => array_map('intval', explode(',', (string) env('STORE_CREDIT_TENORS', '1,2,3'))),
+        'service_rate_bp' => (int) env('STORE_CREDIT_SERVICE_RATE_BP', 0),
+    ],
+
+    /*
     | Payment gateway untuk QRIS. Driver `fake` hanya untuk pengembangan lokal dan test
     | (ditolak di production). QRIS berlaku qris_ttl_seconds; status ditanyakan ulang ke
     | gateway paling sering sekali per sync_interval_seconds saat kasir memantau.

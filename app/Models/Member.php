@@ -6,9 +6,11 @@ use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
@@ -26,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property MembershipStatus $membership_status
  * @property Carbon $joined_at
  * @property int $salary_deduction_amount
+ * @property int|null $credit_limit batas kredit belanja khusus anggota ini; null = ikut pangkat
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read User $user
@@ -34,8 +37,9 @@ use Illuminate\Support\Carbon;
  * @property-read Satker|null $satker
  * @property-read Wallet $wallet
  * @property-read SavingsAccount $savingsAccount
+ * @property-read Collection<int, StoreCredit> $storeCredits
  */
-#[Fillable(['member_number', 'usipa_customer_id', 'user_id', 'name', 'rank_id', 'work_unit_id', 'satker_id', 'phone', 'status', 'membership_status', 'joined_at', 'salary_deduction_amount'])]
+#[Fillable(['member_number', 'usipa_customer_id', 'user_id', 'name', 'rank_id', 'work_unit_id', 'satker_id', 'phone', 'status', 'membership_status', 'joined_at', 'salary_deduction_amount', 'credit_limit'])]
 class Member extends Model
 {
     /** @use HasFactory<MemberFactory> */
@@ -62,6 +66,7 @@ class Member extends Model
             'membership_status' => MembershipStatus::class,
             'joined_at' => 'date',
             'salary_deduction_amount' => 'integer',
+            'credit_limit' => 'integer',
         ];
     }
 
@@ -111,5 +116,13 @@ class Member extends Model
     public function savingsAccount(): HasOne
     {
         return $this->hasOne(SavingsAccount::class);
+    }
+
+    /**
+     * @return HasMany<StoreCredit, $this>
+     */
+    public function storeCredits(): HasMany
+    {
+        return $this->hasMany(StoreCredit::class);
     }
 }

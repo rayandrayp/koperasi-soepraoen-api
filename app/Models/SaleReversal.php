@@ -18,6 +18,7 @@ use LogicException;
  * @property int $cash_shift_id
  * @property int $cash_refunded
  * @property int $wallet_refunded
+ * @property int $credit_cancelled Kredit belanja yang dibatalkan (tidak ada uang keluar).
  * @property int $qris_refunded_cash Porsi QRIS yang dikembalikan tunai dari kas shift pemroses.
  * @property int $requested_by
  * @property int $authorized_by
@@ -48,6 +49,7 @@ class SaleReversal extends Model
             'type' => SaleReversalType::class,
             'cash_refunded' => 'integer',
             'wallet_refunded' => 'integer',
+            'credit_cancelled' => 'integer',
             'qris_refunded_cash' => 'integer',
         ];
     }

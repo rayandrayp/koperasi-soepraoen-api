@@ -20,6 +20,7 @@ use App\Models\SavingsAccount;
 use App\Models\SavingsLoanPosting;
 use App\Models\StockAdjustment;
 use App\Models\Stocktake;
+use App\Models\StoreCredit;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\User;
@@ -79,7 +80,7 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($model, MasterDataPolicy::class);
         }
 
-        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class, AuditLog::class, User::class, SavingsAccount::class, Loan::class, SavingsLoanPosting::class, IntegrationClient::class] as $model) {
+        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class, AuditLog::class, User::class, SavingsAccount::class, Loan::class, SavingsLoanPosting::class, IntegrationClient::class, StoreCredit::class] as $model) {
             Gate::policy($model, AdminOnlyPolicy::class);
         }
 

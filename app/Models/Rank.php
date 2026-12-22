@@ -14,9 +14,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $name
  * @property int $sort_order
  * @property int|null $deduction_amount
+ * @property int|null $credit_limit batas kredit belanja bawaan anggota berpangkat ini
  * @property bool $is_active
  */
-#[Fillable(['name', 'sort_order', 'deduction_amount', 'is_active'])]
+#[Fillable(['name', 'sort_order', 'deduction_amount', 'credit_limit', 'is_active'])]
 class Rank extends Model
 {
     /** @use HasFactory<RankFactory> */
@@ -30,6 +31,7 @@ class Rank extends Model
         return [
             'sort_order' => 'integer',
             'deduction_amount' => 'integer',
+            'credit_limit' => 'integer',
             'is_active' => 'boolean',
         ];
     }

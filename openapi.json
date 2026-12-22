@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.20.0",
+        "version": "0.21.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -6659,6 +6659,311 @@
                 }
             }
         },
+        "/me/store-credit": {
+            "get": {
+                "operationId": "me.store-credit",
+                "description": "Limit, terpakai, sisa, status tunggakan, pilihan tenor, dan persen jasa. Kredit dipakai di kasir lewat QR tagihan\n`credit` (`GET /me/pos-bills/{code}`, lalu setujui dengan PIN dan tenor).",
+                "summary": "Limit kredit saya",
+                "tags": [
+                    "MemberStoreCredit"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`StoreCreditSummaryResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/StoreCreditSummaryResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/me/store-credits": {
+            "get": {
+                "operationId": "me.store-credits.index",
+                "summary": "Kredit belanja saya",
+                "tags": [
+                    "MemberStoreCredit"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "`active` atau `cancelled`.\n| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
+                        "schema": {
+                            "$ref": "#/components/schemas/StoreCreditStatus"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "amount",
+                                "number",
+                                "-created_at",
+                                "-amount",
+                                "-number"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `StoreCreditResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/StoreCreditResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/me/store-credits/{storeCredit}": {
+            "get": {
+                "operationId": "me.store-credits.show",
+                "description": "Termasuk jadwal angsuran.",
+                "summary": "Detail kredit belanja saya",
+                "tags": [
+                    "MemberStoreCredit"
+                ],
+                "parameters": [
+                    {
+                        "name": "storeCredit",
+                        "in": "path",
+                        "required": true,
+                        "description": "The store credit ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`StoreCreditResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/StoreCreditResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "sale",
+                                                        "outstanding",
+                                                        "installments"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/me/wallet": {
             "get": {
                 "operationId": "me.wallet",
@@ -7209,8 +7514,8 @@
         "/me/pos-bills/{code}/authorize": {
             "post": {
                 "operationId": "me.pos-bills.authorize",
-                "description": "Menyetujui tagihan dengan PIN. Saldo baru dipotong saat kasir menyelesaikan penjualan.\nError: `PIN_INVALID`, `PIN_LOCKED`, `POS_BILL_EXPIRED`, `POS_BILL_CLOSED`, `WALLET_EMPTY`, `MEMBER_INACTIVE`.",
-                "summary": "Bayar QR tagihan dengan saldo",
+                "description": "Menyetujui tagihan dengan PIN. Tagihan `wallet`: saldo baru dipotong saat kasir menyelesaikan penjualan.\nTagihan `credit`: wajib `tenor` dari `credit.options`; kredit dan jadwal angsurannya dibuat saat kasir\nmenyelesaikan penjualan. Error: `PIN_INVALID`, `PIN_LOCKED`, `POS_BILL_EXPIRED`, `POS_BILL_CLOSED`,\n`WALLET_EMPTY`, `MEMBER_INACTIVE`, `STORE_CREDIT_LIMIT_EXCEEDED`, `STORE_CREDIT_OVERDUE`, `VALIDATION_FAILED`.",
+                "summary": "Setujui QR tagihan (saldo atau kredit)",
                 "tags": [
                     "MemberWallet"
                 ],
@@ -7229,7 +7534,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/PinRequest"
+                                "$ref": "#/components/schemas/AuthorizePosBillRequest"
                             }
                         }
                     }
@@ -8117,7 +8422,7 @@
         "/pos-bills": {
             "post": {
                 "operationId": "pos-bills.store",
-                "description": "Butuh shift terbuka. Berlaku 5 menit; tagihan menunggu sebelumnya milik kasir ini dibatalkan.\nPantau dengan `GET /pos-bills/{id}` sampai `authorized`, lalu selesaikan dengan `POST /sales`\n(pembayaran `wallet` + `pos_bill_id`).",
+                "description": "Butuh shift terbuka. Berlaku 5 menit; tagihan menunggu sebelumnya milik kasir ini dengan jenis sama dibatalkan.\nPantau dengan `GET /pos-bills/{id}` sampai `authorized`, lalu selesaikan dengan `POST /sales`\n(pembayaran `wallet` atau `credit` + `pos_bill_id`). Tagihan `credit` tidak untuk pesanan online.",
                 "summary": "Buat QR tagihan",
                 "tags": [
                     "PosBill"
@@ -10407,7 +10712,7 @@
         "/ranks/{rank}": {
             "put": {
                 "operationId": "ranks.update",
-                "description": "Tidak ada hapus; nonaktifkan dengan `is_active: false`.",
+                "description": "Tidak ada hapus; nonaktifkan dengan `is_active: false`. Perubahan `credit_limit` dicatat di log audit.",
                 "summary": "Ubah pangkat",
                 "tags": [
                     "Rank"
@@ -13642,6 +13947,7 @@
                                                         "discount",
                                                         "items",
                                                         "payments",
+                                                        "store_credit",
                                                         "reversal"
                                                     ]
                                                 }
@@ -13787,6 +14093,7 @@
                                                         "discount",
                                                         "items",
                                                         "payments",
+                                                        "store_credit",
                                                         "reversal"
                                                     ]
                                                 }
@@ -13907,6 +14214,7 @@
                                                         "discount",
                                                         "items",
                                                         "payments",
+                                                        "store_credit",
                                                         "reversal"
                                                     ]
                                                 }
@@ -17550,10 +17858,378 @@
                 }
             }
         },
+        "/store-credits": {
+            "get": {
+                "operationId": "store-credits.index",
+                "summary": "Daftar kredit belanja",
+                "tags": [
+                    "StoreCredit"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "`active` atau `cancelled`.\n| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
+                        "schema": {
+                            "$ref": "#/components/schemas/StoreCreditStatus"
+                        }
+                    },
+                    {
+                        "name": "member_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "description": "`true` = hanya kredit berjalan yang punya angsuran menunggak; `false` = tanpa tunggakan.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Cari nomor kredit, nama, atau nomor anggota.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "amount",
+                                "number",
+                                "-created_at",
+                                "-amount",
+                                "-number"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `StoreCreditResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/StoreCreditResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/store-credits/{storeCredit}": {
+            "get": {
+                "operationId": "store-credits.show",
+                "description": "Termasuk jadwal angsuran.",
+                "summary": "Detail kredit belanja",
+                "tags": [
+                    "StoreCredit"
+                ],
+                "parameters": [
+                    {
+                        "name": "storeCredit",
+                        "in": "path",
+                        "required": true,
+                        "description": "The store credit ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`StoreCreditResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/StoreCreditResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "member",
+                                                        "sale",
+                                                        "outstanding",
+                                                        "installments"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/members/{member}/store-credit": {
+            "get": {
+                "operationId": "members.store-credit",
+                "description": "Limit efektif (batas khusus anggota \u2192 batas pangkat \u2192 batas bawaan), terpakai, sisa, dan status tunggakan.\nUbah batas lewat `PUT /members/{id}` atau `PUT /ranks/{id}` (`credit_limit`).",
+                "summary": "Limit kredit anggota",
+                "tags": [
+                    "StoreCredit"
+                ],
+                "parameters": [
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "description": "The member ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`StoreCreditSummaryResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/StoreCreditSummaryResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/reports/member-purchases": {
             "get": {
                 "operationId": "reports.member-purchases",
-                "description": "Per anggota dengan \u2265 1 penjualan selesai dalam rentang (kasir dan online): jumlah transaksi, nominal per cara bayar\n(`credit` dan `coupon` selalu 0 sampai fiturnya ada; `transfer` = QRIS), total belanja, dan jasa. Transaksi tanpa\nanggota tidak masuk. `nrp` = NRP (`member_number`); `rank` null bila pangkat belum diisi. `totals` dari seluruh hasil filter.",
+                "description": "Per anggota dengan \u2265 1 penjualan selesai dalam rentang (kasir dan online): jumlah transaksi, nominal per cara bayar\n(`credit` = kredit belanja; `coupon` selalu 0 sampai fiturnya ada; `transfer` = QRIS), total belanja, dan jasa. Transaksi tanpa\nanggota tidak masuk. `nrp` = NRP (`member_number`); `rank` null bila pangkat belum diisi. `totals` dari seluruh hasil filter.",
                 "summary": "Rekapitulasi belanja anggota",
                 "tags": [
                     "StoreReport"
@@ -17763,8 +18439,7 @@
                                                     "type": "integer"
                                                 },
                                                 "credit": {
-                                                    "type": "integer",
-                                                    "const": 0
+                                                    "type": "integer"
                                                 },
                                                 "coupon": {
                                                     "type": "integer",
@@ -17894,7 +18569,7 @@
         "/reports/monthly": {
             "get": {
                 "operationId": "reports.monthly",
-                "description": "Penjualan bersih bulan itu beserta rincian cara bayar (`credit` dan `coupon` 0 sampai fiturnya ada; `transfer` =\nQRIS), HPP, qty terjual, pembelian/kulakan (faktur aktif dengan tanggal pembelian di bulan itu), dan jasa\n(penjualan \u2212 HPP). Angka sama dengan laporan penjualan untuk rentang bulan yang sama.",
+                "description": "Penjualan bersih bulan itu beserta rincian cara bayar (`credit` = kredit belanja; `coupon` 0 sampai fiturnya ada;\n`transfer` = QRIS), HPP, qty terjual, pembelian/kulakan (faktur aktif dengan tanggal pembelian di bulan itu), dan jasa\n(penjualan \u2212 HPP). Angka sama dengan laporan penjualan untuk rentang bulan yang sama.",
                 "summary": "Rekapitulasi bulanan toko",
                 "tags": [
                     "StoreReport"
@@ -17951,8 +18626,7 @@
                                                             "type": "integer"
                                                         },
                                                         "credit": {
-                                                            "type": "integer",
-                                                            "const": 0
+                                                            "type": "integer"
                                                         },
                                                         "coupon": {
                                                             "type": "integer",
@@ -20996,6 +21670,8 @@
                             "LAST_ADMIN_REQUIRED",
                             "USER_HAS_OPEN_SHIFT",
                             "MEMBER_DECEASED",
+                            "STORE_CREDIT_LIMIT_EXCEEDED",
+                            "STORE_CREDIT_OVERDUE",
                             "LOAN_NOT_ELIGIBLE",
                             "LOAN_INVALID_STATUS",
                             "SAVINGS_ALREADY_REVERSED",
@@ -21139,6 +21815,24 @@
                 ],
                 "title": "AuditLogResource"
             },
+            "AuthorizePosBillRequest": {
+                "type": "object",
+                "properties": {
+                    "pin": {
+                        "type": "string"
+                    },
+                    "tenor": {
+                        "type": "integer",
+                        "description": "Tenor kredit (bulan) dari `credit.options`; wajib untuk tagihan `credit`, diabaikan untuk `wallet`.",
+                        "minimum": 1,
+                        "maximum": 60
+                    }
+                },
+                "required": [
+                    "pin"
+                ],
+                "title": "AuthorizePosBillRequest"
+            },
             "BridgingScope": {
                 "type": "string",
                 "description": "Cakupan token bridging; disimpan sebagai ability Sanctum `bridging:<cakupan>`. Data pribadi anggota tidak punya cakupan karena tidak dikirim (RENCANA-BRIDGING K4).\n",
@@ -21266,12 +21960,16 @@
                                     },
                                     "qris": {
                                         "type": "integer"
+                                    },
+                                    "credit": {
+                                        "type": "integer"
                                     }
                                 },
                                 "required": [
                                     "cash",
                                     "wallet",
-                                    "qris"
+                                    "qris",
+                                    "credit"
                                 ]
                             },
                             "qris_unallocated": {
@@ -22792,6 +23490,13 @@
                     "salary_deduction_amount": {
                         "type": "integer"
                     },
+                    "credit_limit": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Batas kredit belanja khusus anggota (rupiah); null = ikut pangkat/bawaan. Limit efektif: `GET /members/{id}/store-credit`."
+                    },
                     "balance": {
                         "type": "integer",
                         "description": "Saldo belanja saat ini (rupiah)."
@@ -22836,6 +23541,7 @@
                     "membership_status",
                     "joined_at",
                     "salary_deduction_amount",
+                    "credit_limit",
                     "balance",
                     "account",
                     "created_at"
@@ -23247,11 +23953,12 @@
             },
             "PaymentMethod": {
                 "type": "string",
-                "description": "Metode pembayaran penjualan. `qris` merujuk ke pembayaran gateway yang sudah lunas (`payments`).\n",
+                "description": "Metode pembayaran penjualan. `qris` merujuk ke pembayaran gateway yang sudah lunas (`payments`); `credit` adalah kredit belanja potong gaji yang disetujui anggota lewat QR tagihan bertipe `credit`.\n",
                 "enum": [
                     "cash",
                     "wallet",
-                    "qris"
+                    "qris",
+                    "credit"
                 ],
                 "title": "PaymentMethod"
             },
@@ -23305,6 +24012,10 @@
                         "type": "string",
                         "description": "Isi QR yang dipindai aplikasi anggota."
                     },
+                    "type": {
+                        "description": "`wallet` (saldo) atau `credit` (kredit belanja).",
+                        "$ref": "#/components/schemas/PosBillType"
+                    },
                     "amount": {
                         "type": "integer"
                     },
@@ -23340,6 +24051,20 @@
                         ],
                         "description": "Saldo yang disetujui anggota; kirim sebagai `payments[].amount` metode `wallet`."
                     },
+                    "credit_amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Kredit yang disetujui anggota; kirim sebagai `payments[].amount` metode `credit`."
+                    },
+                    "credit_tenor": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Tenor kredit pilihan anggota (bulan)."
+                    },
                     "remaining_amount": {
                         "type": [
                             "integer",
@@ -23363,11 +24088,14 @@
                 "required": [
                     "id",
                     "code",
+                    "type",
                     "amount",
                     "status",
                     "expires_at",
                     "member",
                     "wallet_amount",
+                    "credit_amount",
+                    "credit_tenor",
                     "remaining_amount",
                     "authorization_expires_at",
                     "sale_number"
@@ -23379,6 +24107,10 @@
                 "properties": {
                     "code": {
                         "type": "string"
+                    },
+                    "type": {
+                        "description": "`wallet`: bayar dengan saldo. `credit`: kredit belanja potong gaji; pilih tenor saat menyetujui.",
+                        "$ref": "#/components/schemas/PosBillType"
                     },
                     "store_name": {
                         "type": "string"
@@ -23397,14 +24129,118 @@
                     },
                     "wallet_amount": {
                         "type": "integer",
-                        "description": "Saldo yang akan dipakai = min(saldo, nominal tagihan)."
+                        "description": "Saldo yang akan dipakai = min(saldo, nominal tagihan); 0 untuk tagihan `credit`."
                     },
                     "remaining_amount": {
                         "type": "integer",
-                        "description": "Sisa yang dibayar di kasir dengan tunai/QRIS."
+                        "description": "Sisa yang dibayar di kasir dengan tunai/QRIS (tagihan `credit`: 0, seluruhnya kredit)."
                     },
                     "can_authorize": {
                         "type": "boolean"
+                    },
+                    "credit": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Kredit belanja (hanya tagihan `credit`): limit anggota, tenor yang dipilih, dan rincian tiap pilihan tenor.",
+                        "properties": {
+                            "limit": {
+                                "type": "integer"
+                            },
+                            "used": {
+                                "type": "integer",
+                                "description": "Sisa pokok kredit berjalan."
+                            },
+                            "available": {
+                                "type": "integer"
+                            },
+                            "has_overdue": {
+                                "type": "boolean",
+                                "description": "Ada angsuran menunggak: kredit baru ditolak."
+                            },
+                            "tenor": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Tenor yang disetujui; null sebelum disetujui."
+                            },
+                            "options": {
+                                "type": "array",
+                                "description": "Rincian angsuran per pilihan tenor; kirim `tenor` saat menyetujui.",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "amount": {
+                                            "type": "integer"
+                                        },
+                                        "tenor": {
+                                            "type": "integer"
+                                        },
+                                        "service_rate_bp": {
+                                            "type": "integer"
+                                        },
+                                        "monthly_service": {
+                                            "type": "integer"
+                                        },
+                                        "total_service": {
+                                            "type": "integer"
+                                        },
+                                        "total": {
+                                            "type": "integer"
+                                        },
+                                        "installments": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "number": {
+                                                        "type": "integer"
+                                                    },
+                                                    "period": {
+                                                        "type": "string"
+                                                    },
+                                                    "principal": {
+                                                        "type": "integer"
+                                                    },
+                                                    "service": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "number",
+                                                    "period",
+                                                    "principal",
+                                                    "service",
+                                                    "total"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "amount",
+                                        "tenor",
+                                        "service_rate_bp",
+                                        "monthly_service",
+                                        "total_service",
+                                        "total",
+                                        "installments"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "limit",
+                            "used",
+                            "available",
+                            "has_overdue",
+                            "tenor",
+                            "options"
+                        ]
                     },
                     "completed": {
                         "type": [
@@ -23430,18 +24266,27 @@
                                     "null"
                                 ],
                                 "description": "Sisa saldo setelah pembayaran."
+                            },
+                            "credit_number": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Nomor kredit belanja (tagihan `credit`)."
                             }
                         },
                         "required": [
                             "sale_number",
                             "sale_total",
                             "wallet_amount",
-                            "balance_after"
+                            "balance_after",
+                            "credit_number"
                         ]
                     }
                 },
                 "required": [
                     "code",
+                    "type",
                     "store_name",
                     "cashier_name",
                     "amount",
@@ -23450,6 +24295,7 @@
                     "wallet_amount",
                     "remaining_amount",
                     "can_authorize",
+                    "credit",
                     "completed"
                 ],
                 "title": "PosBillScanResource"
@@ -23465,6 +24311,15 @@
                     "expired"
                 ],
                 "title": "PosBillStatus"
+            },
+            "PosBillType": {
+                "type": "string",
+                "description": "Jenis QR tagihan: dibayar dengan saldo anggota, atau dijadikan kredit belanja potong gaji.\n",
+                "enum": [
+                    "wallet",
+                    "credit"
+                ],
+                "title": "PosBillType"
             },
             "PostSavingsLoanPostingRequest": {
                 "type": "object",
@@ -23878,6 +24733,15 @@
                         "description": "Nominal potongan per pangkat di USIPA (rupiah); null bila tidak ada.",
                         "minimum": 0
                     },
+                    "credit_limit": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Batas kredit belanja anggota berpangkat ini (rupiah); null = pakai batas bawaan. Batas khusus anggota didahulukan.",
+                        "minimum": 0,
+                        "maximum": 100000000
+                    },
                     "is_active": {
                         "type": "boolean"
                     }
@@ -23906,6 +24770,13 @@
                         ],
                         "description": "Nominal potongan per pangkat di USIPA (rupiah); null bila tidak ada."
                     },
+                    "credit_limit": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Batas kredit belanja per pangkat (rupiah); null = batas bawaan."
+                    },
                     "is_active": {
                         "type": "boolean"
                     }
@@ -23915,6 +24786,7 @@
                     "name",
                     "sort_order",
                     "deduction_amount",
+                    "credit_limit",
                     "is_active"
                 ],
                 "title": "RankResource"
@@ -24322,7 +25194,7 @@
                             "object",
                             "null"
                         ],
-                        "description": "Anggota yang membayar dengan saldo.",
+                        "description": "Anggota yang membayar dengan saldo atau kredit.",
                         "properties": {
                             "member_number": {
                                 "type": "string"
@@ -24401,6 +25273,64 @@
                             ]
                         }
                     },
+                    "store_credit": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Struk kredit: nomor kredit dan jadwal angsuran potong gaji; null bila tidak ada pembayaran `credit`.",
+                        "properties": {
+                            "number": {
+                                "type": "string"
+                            },
+                            "amount": {
+                                "type": "integer"
+                            },
+                            "tenor": {
+                                "type": "integer"
+                            },
+                            "total_service": {
+                                "type": "integer"
+                            },
+                            "installments": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "number": {
+                                            "type": "integer"
+                                        },
+                                        "period": {
+                                            "type": "string"
+                                        },
+                                        "principal": {
+                                            "type": "integer"
+                                        },
+                                        "service": {
+                                            "type": "integer"
+                                        },
+                                        "total": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "number",
+                                        "period",
+                                        "principal",
+                                        "service",
+                                        "total"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "number",
+                            "amount",
+                            "tenor",
+                            "total_service",
+                            "installments"
+                        ]
+                    },
                     "cash_received": {
                         "type": [
                             "integer",
@@ -24433,6 +25363,7 @@
                     "discount_amount",
                     "total",
                     "payments",
+                    "store_credit",
                     "cash_received",
                     "change_amount",
                     "wallet_balance_after"
@@ -24490,7 +25421,7 @@
                             "object",
                             "null"
                         ],
-                        "description": "Anggota yang membayar dengan saldo (terisi dari kode bayar / QR tagihan).",
+                        "description": "Anggota yang membayar dengan saldo atau kredit (terisi dari kode bayar / QR tagihan).",
                         "properties": {
                             "id": {
                                 "type": "integer"
@@ -24653,6 +25584,33 @@
                             ]
                         }
                     },
+                    "store_credit": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Kredit belanja dari pembayaran `credit`; null bila tidak ada. Rincian: `GET /store-credits/{id}`.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "number": {
+                                "type": "string"
+                            },
+                            "tenor": {
+                                "type": "integer"
+                            },
+                            "status": {
+                                "$ref": "#/components/schemas/StoreCreditStatus"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "number",
+                            "tenor",
+                            "status"
+                        ]
+                    },
                     "reversal": {
                         "type": [
                             "object",
@@ -24671,6 +25629,10 @@
                             },
                             "wallet_refunded": {
                                 "type": "integer"
+                            },
+                            "credit_cancelled": {
+                                "type": "integer",
+                                "description": "Kredit belanja yang dibatalkan (tanpa uang keluar)."
                             },
                             "qris_refunded_cash": {
                                 "type": "integer",
@@ -24694,6 +25656,7 @@
                             "reason",
                             "cash_refunded",
                             "wallet_refunded",
+                            "credit_cancelled",
                             "qris_refunded_cash",
                             "cash_shift_id",
                             "requested_by",
@@ -25594,6 +26557,203 @@
                 ],
                 "title": "StocktakeStatus"
             },
+            "StoreCreditResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string",
+                        "description": "Nomor kredit, mis. `KRD-2612-0001`."
+                    },
+                    "member": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "member_number": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "member_number",
+                            "name"
+                        ]
+                    },
+                    "sale": {
+                        "type": "object",
+                        "description": "Penjualan asal kredit.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "number": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "number"
+                        ]
+                    },
+                    "amount": {
+                        "type": "integer",
+                        "description": "Pokok kredit (rupiah)."
+                    },
+                    "tenor": {
+                        "type": "integer",
+                        "description": "Tenor (bulan)."
+                    },
+                    "service_rate_bp": {
+                        "type": "integer",
+                        "description": "Jasa flat per bulan dari pokok saat kredit dibuat (basis poin, 100 = 1%)."
+                    },
+                    "total_service": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer",
+                        "description": "Pokok + total jasa."
+                    },
+                    "status": {
+                        "description": "`active` (berjalan) atau `cancelled` (penjualannya di-void/diretur).\n| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
+                        "$ref": "#/components/schemas/StoreCreditStatus"
+                    },
+                    "outstanding": {
+                        "type": "integer",
+                        "description": "Sisa pokok + jasa yang belum dibayar (0 bila dibatalkan)."
+                    },
+                    "installments": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "number": {
+                                    "type": "integer"
+                                },
+                                "period": {
+                                    "type": "string"
+                                },
+                                "principal": {
+                                    "type": "integer"
+                                },
+                                "service": {
+                                    "type": "integer"
+                                },
+                                "total": {
+                                    "type": "integer"
+                                },
+                                "paid_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "is_overdue": {
+                                    "type": "boolean"
+                                }
+                            },
+                            "required": [
+                                "number",
+                                "period",
+                                "principal",
+                                "service",
+                                "total",
+                                "paid_at",
+                                "is_overdue"
+                            ]
+                        }
+                    },
+                    "cancelled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "amount",
+                    "tenor",
+                    "service_rate_bp",
+                    "total_service",
+                    "total",
+                    "status",
+                    "cancelled_at",
+                    "created_at"
+                ],
+                "title": "StoreCreditResource"
+            },
+            "StoreCreditStatus": {
+                "type": "string",
+                "description": "| |\n|---|\n| `active` <br/> Masih punya angsuran yang belum dibayar. |\n| `cancelled` <br/> Dibatalkan karena penjualannya di-void atau diretur. |",
+                "enum": [
+                    "active",
+                    "cancelled"
+                ],
+                "title": "StoreCreditStatus"
+            },
+            "StoreCreditSummaryResource": {
+                "type": "object",
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "description": "Limit efektif (rupiah)."
+                    },
+                    "limit_source": {
+                        "type": "string",
+                        "description": "Asal limit: `member` (batas khusus anggota), `rank` (batas pangkat), atau `default` (batas bawaan).",
+                        "enum": [
+                            "member",
+                            "rank",
+                            "default"
+                        ]
+                    },
+                    "used": {
+                        "type": "integer",
+                        "description": "Sisa pokok kredit berjalan yang belum dibayar."
+                    },
+                    "available": {
+                        "type": "integer",
+                        "description": "Limit \u2212 terpakai, minimal 0."
+                    },
+                    "has_overdue": {
+                        "type": "boolean",
+                        "description": "Ada angsuran menunggak; kredit baru ditolak sampai dilunasi."
+                    },
+                    "tenors": {
+                        "type": "array",
+                        "description": "Pilihan tenor (bulan).",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "service_rate_bp": {
+                        "type": "integer",
+                        "description": "Jasa flat per bulan dari pokok untuk kredit baru (basis poin, 100 = 1%)."
+                    }
+                },
+                "required": [
+                    "limit",
+                    "limit_source",
+                    "used",
+                    "available",
+                    "has_overdue",
+                    "tenors",
+                    "service_rate_bp"
+                ],
+                "title": "StoreCreditSummaryResource"
+            },
             "StoreImportRequest": {
                 "type": "object",
                 "properties": {
@@ -25721,6 +26881,15 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 2000000
+                    },
+                    "credit_limit": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Batas kredit belanja khusus anggota ini; null = ikut batas pangkat, lalu batas bawaan. 0 = tidak boleh kredit.",
+                        "minimum": 0,
+                        "maximum": 100000000
                     }
                 },
                 "required": [
@@ -25747,6 +26916,10 @@
                             "null"
                         ],
                         "description": "Pesanan bayar di toko yang sedang dibayar: hanya anggota pemesan yang bisa menyetujui (`PAY_CODE_NOT_OWNER`)."
+                    },
+                    "type": {
+                        "description": "`wallet` (bawaan): dibayar dengan saldo. `credit`: kredit belanja potong gaji; anggota memilih tenor saat menyetujui.",
+                        "$ref": "#/components/schemas/PosBillType"
                     }
                 },
                 "required": [
@@ -26004,7 +27177,7 @@
                             "type": "object",
                             "properties": {
                                 "method": {
-                                    "description": "`cash`, `wallet`, atau `qris` (paling banyak satu per metode).",
+                                    "description": "`cash`, `wallet`, `qris`, atau `credit` (paling banyak satu per metode). `credit` tidak untuk pesanan online.",
                                     "$ref": "#/components/schemas/PaymentMethod"
                                 },
                                 "amount": {
@@ -26031,7 +27204,7 @@
                                         "integer",
                                         "null"
                                     ],
-                                    "description": "Saldo: ID QR tagihan yang sudah disetujui anggota."
+                                    "description": "Saldo: ID QR tagihan `wallet` yang sudah disetujui anggota. Kredit: ID QR tagihan `credit` yang sudah disetujui (wajib)."
                                 },
                                 "qris_payment_id": {
                                     "type": "integer",
@@ -26043,7 +27216,7 @@
                                 "amount"
                             ]
                         },
-                        "maxItems": 3,
+                        "maxItems": 4,
                         "uniqueItems": true
                     },
                     "supervisor": {
@@ -26422,6 +27595,15 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 2000000
+                    },
+                    "credit_limit": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Batas kredit belanja khusus anggota ini; null = ikut batas pangkat, lalu batas bawaan. 0 = tidak boleh kredit.",
+                        "minimum": 0,
+                        "maximum": 100000000
                     }
                 },
                 "required": [

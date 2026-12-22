@@ -196,6 +196,16 @@ Terpisah dari top-up saldo belanja. Simpanan wajib dan angsuran pinjaman dipoton
 
 Periode posting pertama diatur lewat `SAVINGS_LOAN_POSTING_START` (`YYYY-MM`; kosong = bulan berjalan).
 
+## Kredit belanja
+
+Anggota membayar belanja di kasir dengan cicilan potong gaji (rencana: `docs/RENCANA-KREDIT-BELANJA.md`):
+
+1. Kasir membuat QR tagihan `POST /api/v1/pos-bills` `{ amount, type: "credit" }`.
+2. Anggota memindai, memilih tenor, dan menyetujui dengan PIN (`POST /api/v1/me/pos-bills/{code}/authorize` `{ pin, tenor }`).
+3. Kasir menyelesaikan penjualan dengan pembayaran `{ method: "credit", amount, pos_bill_id }`.
+
+Batas kredit diatur per pangkat atau per anggota (`credit_limit`). Untuk yang belum diatur, dipakai `STORE_CREDIT_DEFAULT_LIMIT`. Tenor dan jasa diatur lewat `STORE_CREDIT_TENORS` dan `STORE_CREDIT_SERVICE_RATE_BP`.
+
 ## QRIS (payment gateway)
 
 QRIS dibayar lebih dulu, baru penjualan dibuat:

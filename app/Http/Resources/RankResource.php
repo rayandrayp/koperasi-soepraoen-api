@@ -22,6 +22,8 @@ class RankResource extends JsonResource
             'sort_order' => $this->sort_order,
             /** Nominal potongan per pangkat di USIPA (rupiah); null bila tidak ada. */
             'deduction_amount' => $this->deduction_amount,
+            /** Batas kredit belanja per pangkat (rupiah); null = batas bawaan. */
+            'credit_limit' => $this->credit_limit,
             'is_active' => $this->is_active,
         ];
     }

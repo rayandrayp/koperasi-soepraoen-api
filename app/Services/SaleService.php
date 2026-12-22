@@ -10,6 +10,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\PayTokenStatus;
 use App\Enums\PosBillStatus;
+use App\Enums\PosBillType;
 use App\Enums\SaleSource;
 use App\Enums\SaleStatus;
 use App\Enums\StockMovementType;
@@ -32,9 +33,13 @@ use Illuminate\Support\Collection;
  * @phpstan-type SaleItemInput array{product_id: int, quantity: int}
  * @phpstan-type PaymentInput array{method: PaymentMethod, amount: int, cash_received: int|null, pay_token_id: int|null, pos_bill_id: int|null, qris_payment_id: int|null}
  * @phpstan-type WalletPayment array{member: Member, wallet: Wallet, amount: int, token: WalletPayToken|null, bill: PosBill|null}
+ * @phpstan-type CreditPayment array{member: Member, bill: PosBill, amount: int, tenor: int}
  */
 class SaleService
 {
+    /** Awalan nomor kredit belanja, mis. `KRD-2612-0001`. */
+    public const CREDIT_PREFIX = 'KRD';
+
     public function __construct(
         private readonly SaleCalculator $calculator,
         private readonly CashShiftService $shifts,
@@ -45,6 +50,7 @@ class SaleService
         private readonly AuditLogger $audit,
         private readonly StockReservations $reservations,
         private readonly OrderService $orders,
+        private readonly StoreCreditService $credits,
     ) {}
 
     /**
@@ -88,8 +94,9 @@ class SaleService
             : null;
 
         $sequence = $this->numbers->daily('TRX');
+        $creditSequence = in_array(PaymentMethod::Credit, array_column($payments, 'method'), true) ? $this->numbers->monthly(self::CREDIT_PREFIX) : null;
 
-        return StockReservations::transaction(function () use ($cashier, $items, $discountType, $discountValue, $payments, $authorizer, $idempotencyKey, $requestHash, $sequence) {
+        return StockReservations::transaction(function () use ($cashier, $items, $discountType, $discountValue, $payments, $authorizer, $idempotencyKey, $requestHash, $sequence, $creditSequence) {
             // Kunci shift lebih dulu: menyerialkan transaksi satu kasir dan mencegah penjualan masuk ke shift yang sedang ditutup.
             $shift = $this->shifts->lockOpenShift($cashier);
 
@@ -98,8 +105,12 @@ class SaleService
                 return [$existing, true];
             }
 
-            // Urutan kunci: shift → kode bayar/QR tagihan → dompet → pembayaran QRIS → produk.
+            // Urutan kunci: shift → kode bayar/QR tagihan → dompet → QR tagihan kredit → anggota → pembayaran QRIS → produk.
             $walletPayment = $this->lockWalletPayment($payments, $cashier, $shift);
+            $creditPayment = $this->lockCreditPayment($payments, $cashier, $shift);
+            if ($walletPayment !== null && $creditPayment !== null && $walletPayment['member']->id !== $creditPayment['member']->id) {
+                throw new BusinessException(ErrorCode::PayCodeNotOwner, 'Pembayaran saldo dan kredit harus milik anggota yang sama.', 422);
+            }
             $qrisPayment = $this->lockQrisPayment($payments, $cashier, $shift);
 
             // Kunci produk berurutan id sebelum insert yang ber-foreign key ke produk (mencegah deadlock).
@@ -118,7 +129,7 @@ class SaleService
                 'number' => $this->numbers->nextDaily($sequence),
                 'cash_shift_id' => $shift->id,
                 'cashier_id' => $cashier->id,
-                'member_id' => $walletPayment['member']->id ?? null,
+                'member_id' => $walletPayment['member']->id ?? $creditPayment['member']->id ?? null,
                 'source' => SaleSource::Kasir,
                 'status' => SaleStatus::Completed,
                 'subtotal' => $calculation->subtotal,
@@ -157,6 +168,11 @@ class SaleService
                 $this->chargeWallet($walletPayment, $sale);
             }
 
+            if ($creditPayment !== null && $creditSequence !== null) {
+                $this->credits->create($sale, $creditPayment['member'], $creditPayment['amount'], $creditPayment['tenor'], $this->numbers->nextDaily($creditSequence));
+                $creditPayment['bill']->update(['status' => PosBillStatus::Completed, 'sale_id' => $sale->id, 'completed_at' => now()]);
+            }
+
             $qrisPayment?->update(['sale_id' => $sale->id]);
 
             if ($sale->discount_authorized_by !== null) {
@@ -192,6 +208,13 @@ class SaleService
         $existing = $this->findReplay($cashier, $idempotencyKey, $requestHash);
         if ($existing !== null) {
             return [$existing, true];
+        }
+
+        $creditIndex = array_search(PaymentMethod::Credit, array_column($payments, 'method'), true);
+        if ($creditIndex !== false) {
+            throw new BusinessException(ErrorCode::ValidationFailed, 'Pesanan online tidak dapat dibayar dengan kredit belanja.', 422, [
+                "payments.{$creditIndex}.method" => ['Kredit hanya untuk belanja langsung di kasir.'],
+            ]);
         }
 
         $sequence = $this->numbers->daily('TRX');
@@ -276,7 +299,7 @@ class SaleService
                 'cash_received' => $payment['cash_received'],
                 'change_amount' => $payment['method'] === PaymentMethod::Cash ? (int) $payment['cash_received'] - $payment['amount'] : null,
                 'wallet_pay_token_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pay_token_id'] : null,
-                'pos_bill_id' => $payment['method'] === PaymentMethod::Wallet ? $payment['pos_bill_id'] : null,
+                'pos_bill_id' => in_array($payment['method'], [PaymentMethod::Wallet, PaymentMethod::Credit], true) ? $payment['pos_bill_id'] : null,
                 'payment_id' => $payment['method'] === PaymentMethod::Qris ? $qrisPayment?->id : null,
             ]);
         }
@@ -325,8 +348,8 @@ class SaleService
         } else {
             $bill = PosBill::query()->whereKey($payment['pos_bill_id'])->lockForUpdate()->first();
 
-            if ($bill === null || $bill->cashier_id !== $cashier->id || $bill->cash_shift_id !== $shift->id) {
-                throw new BusinessException(ErrorCode::PosBillClosed, 'Tagihan tidak ditemukan untuk kasir ini.', 422);
+            if ($bill === null || $bill->type !== PosBillType::Wallet || $bill->cashier_id !== $cashier->id || $bill->cash_shift_id !== $shift->id) {
+                throw new BusinessException(ErrorCode::PosBillClosed, 'Tagihan saldo tidak ditemukan untuk kasir ini.', 422);
             }
 
             match ($bill->effectiveStatus()) {
@@ -356,6 +379,48 @@ class SaleService
         }
 
         return ['member' => $member, 'wallet' => $wallet, 'amount' => $amount, 'token' => $token, 'bill' => $bill];
+    }
+
+    /**
+     * Memvalidasi dan mengunci QR tagihan kredit yang sudah disetujui anggota, lalu mengunci baris anggota dan
+     * memeriksa ulang limit dan tunggakan (kredit lain bisa terjadi di antara persetujuan dan finalisasi).
+     *
+     * @param  list<PaymentInput>  $payments
+     * @return CreditPayment|null
+     */
+    private function lockCreditPayment(array $payments, User $cashier, CashShift $shift): ?array
+    {
+        $index = array_search(PaymentMethod::Credit, array_column($payments, 'method'), true);
+
+        if ($index === false) {
+            return null;
+        }
+
+        $payment = $payments[$index];
+        $bill = $payment['pos_bill_id'] === null ? null : PosBill::query()->whereKey($payment['pos_bill_id'])->lockForUpdate()->first();
+
+        if ($bill === null || $bill->type !== PosBillType::Credit || $bill->cashier_id !== $cashier->id || $bill->cash_shift_id !== $shift->id) {
+            throw new BusinessException(ErrorCode::PosBillClosed, 'Tagihan kredit tidak ditemukan untuk kasir ini.', 422);
+        }
+
+        match ($bill->effectiveStatus()) {
+            PosBillStatus::Authorized => null,
+            PosBillStatus::Expired => throw new BusinessException(ErrorCode::PosBillExpired, 'Tagihan kredit sudah kedaluwarsa.', 422),
+            default => throw new BusinessException(ErrorCode::PosBillClosed, 'Tagihan kredit belum disetujui anggota atau sudah ditutup.', 409),
+        };
+
+        $amount = (int) $bill->credit_amount;
+        if ($payment['amount'] !== $amount) {
+            throw new BusinessException(ErrorCode::ValidationFailed, 'Jumlah kredit tidak sama dengan nominal yang disetujui.', 422, [
+                "payments.{$index}.amount" => ['Jumlah kredit harus Rp '.$this->rupiah($amount).'.'],
+            ]);
+        }
+
+        /** @var Member $member */
+        $member = Member::query()->with('rank')->whereKey($bill->member_id)->lockForUpdate()->firstOrFail();
+        $this->credits->assertCanUse($member, $amount);
+
+        return ['member' => $member, 'bill' => $bill, 'amount' => $amount, 'tenor' => (int) $bill->credit_tenor];
     }
 
     /**

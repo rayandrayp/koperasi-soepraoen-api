@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PosBillStatus;
+use App\Enums\PosBillType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property string $code
+ * @property PosBillType $type
  * @property int $cashier_id
  * @property int $cash_shift_id
  * @property int $amount
@@ -20,6 +22,8 @@ use Illuminate\Support\Carbon;
  * @property PosBillStatus $status
  * @property int|null $member_id
  * @property int|null $wallet_amount
+ * @property int|null $credit_amount nominal kredit yang disetujui anggota (tagihan `credit`)
+ * @property int|null $credit_tenor tenor pilihan anggota (bulan)
  * @property Carbon|null $authorized_at
  * @property Carbon|null $authorization_expires_at
  * @property int|null $sale_id
@@ -45,6 +49,9 @@ class PosBill extends Model
             'amount' => 'integer',
             'expires_at' => 'datetime',
             'status' => PosBillStatus::class,
+            'type' => PosBillType::class,
+            'credit_amount' => 'integer',
+            'credit_tenor' => 'integer',
             'wallet_amount' => 'integer',
             'authorized_at' => 'datetime',
             'authorization_expires_at' => 'datetime',

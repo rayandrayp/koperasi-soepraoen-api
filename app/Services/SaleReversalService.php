@@ -13,6 +13,7 @@ use App\Models\CashShift;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SaleReversal;
+use App\Models\StoreCredit;
 use App\Models\User;
 use App\Models\Wallet;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  * Void dan retur seluruh transaksi: stok dikembalikan (`sale_return_in`), tunai dan porsi QRIS
  * dicatat keluar tunai dari kas shift pemroses, dan saldo dikembalikan lewat refund. Void hanya
  * selama shift penjualan masih terbuka (uang keluar dari laci yang sama); retur memakai shift
- * terbuka milik pemroses dan dibatasi sekian hari.
+ * terbuka milik pemroses dan dibatasi sekian hari. Kredit belanja penjualan itu dibatalkan (tanpa uang keluar).
  */
 class SaleReversalService
 {
@@ -31,6 +32,7 @@ class SaleReversalService
         private readonly StockLedger $ledger,
         private readonly WalletLedger $wallets,
         private readonly AuditLogger $audit,
+        private readonly StoreCreditService $credits,
     ) {}
 
     /**
@@ -78,6 +80,8 @@ class SaleReversalService
             $walletRefunded = (int) $locked->payments()->where('method', PaymentMethod::Wallet->value)->sum('amount');
             // QRIS dikembalikan tunai dari kas shift pemroses (refund lewat gateway di luar cakupan).
             $qrisRefundedCash = (int) $locked->payments()->where('method', PaymentMethod::Qris->value)->sum('amount');
+            /** @var StoreCredit|null $credit */
+            $credit = StoreCredit::query()->where('sale_id', $locked->id)->lockForUpdate()->first();
 
             $reversal = SaleReversal::create([
                 'sale_id' => $locked->id,
@@ -86,6 +90,7 @@ class SaleReversalService
                 'cash_shift_id' => $shift->id,
                 'cash_refunded' => $cashRefunded,
                 'wallet_refunded' => $walletRefunded,
+                'credit_cancelled' => $credit->amount ?? 0,
                 'qris_refunded_cash' => $qrisRefundedCash,
                 'requested_by' => $requester->id,
                 'authorized_by' => $authorizer->id,
@@ -98,6 +103,10 @@ class SaleReversalService
                 $wallet = Wallet::query()->where('member_id', $locked->member_id)->firstOrFail();
                 $label = $type === SaleReversalType::Void ? 'void' : 'retur';
                 $this->wallets->record($wallet, WalletTransactionType::Refund, $walletRefunded, $reversal, "Pengembalian {$locked->number} ({$label})");
+            }
+
+            if ($credit !== null) {
+                $this->credits->cancelForReversal($credit, $reversal);
             }
 
             // Urutan id produk sama dengan penjualan agar penguncian tidak saling menunggu.
@@ -121,6 +130,8 @@ class SaleReversalService
                 'cash_refunded' => $cashRefunded,
                 'cash_shift_id' => $shift->id,
                 'wallet_refunded' => $walletRefunded,
+                'credit_cancelled' => $credit->amount ?? 0,
+                'credit_number' => $credit?->number,
                 'qris_refunded_cash' => $qrisRefundedCash,
                 'reason' => $reason,
                 'authorized_by' => $authorizer->id,

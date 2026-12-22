@@ -56,7 +56,7 @@ class MemberController extends Controller
     {
         Gate::authorize('create', Member::class);
 
-        /** @var array{member_number: string, name: string, work_unit_id: int, usipa_customer_id?: string|null, rank_id?: int|null, satker_id?: int|null, phone?: string|null, joined_at: string, salary_deduction_amount: int} $data */
+        /** @var array{member_number: string, name: string, work_unit_id: int, usipa_customer_id?: string|null, rank_id?: int|null, satker_id?: int|null, phone?: string|null, joined_at: string, salary_deduction_amount: int, credit_limit?: int|null} $data */
         $data = $request->validated();
         $result = $this->members->create($data, recordPrincipal: true);
 

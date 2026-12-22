@@ -25,8 +25,8 @@ class StoreSaleRequest extends FormRequest
             /** Kode ambil 4 digit dari aplikasi anggota (wajib bila `order_id` diisi). */
             'pickup_code' => ['required_with:order_id', 'nullable', 'string', 'digits:4'],
             /** Pembayaran. Jumlah `amount` harus sama persis dengan total hitungan server. Kosong bila total 0. */
-            'payments' => ['present', 'array', 'max:3'],
-            /** `cash`, `wallet`, atau `qris` (paling banyak satu per metode). */
+            'payments' => ['present', 'array', 'max:4'],
+            /** `cash`, `wallet`, `qris`, atau `credit` (paling banyak satu per metode). `credit` tidak untuk pesanan online. */
             'payments.*.method' => ['required', 'distinct', Rule::enum(PaymentMethod::class)],
             /** Bagian total yang dibayar dengan metode ini (rupiah, tanpa kembalian). */
             'payments.*.amount' => ['required', 'integer', 'min:1', 'max:1000000000'],
@@ -34,8 +34,8 @@ class StoreSaleRequest extends FormRequest
             'payments.*.cash_received' => ['required_if:payments.*.method,cash', 'prohibited_unless:payments.*.method,cash', 'integer', 'min:1', 'max:1000000000'],
             /** Saldo: ID kode bayar yang sudah ditebus (`POST /pay-tokens/claim`). Isi salah satu dengan `pos_bill_id`. */
             'payments.*.pay_token_id' => ['prohibited_unless:payments.*.method,wallet', 'nullable', 'integer'],
-            /** Saldo: ID QR tagihan yang sudah disetujui anggota. */
-            'payments.*.pos_bill_id' => ['prohibited_unless:payments.*.method,wallet', 'nullable', 'integer'],
+            /** Saldo: ID QR tagihan `wallet` yang sudah disetujui anggota. Kredit: ID QR tagihan `credit` yang sudah disetujui (wajib). */
+            'payments.*.pos_bill_id' => ['prohibited_unless:payments.*.method,wallet,credit', 'required_if:payments.*.method,credit', 'nullable', 'integer'],
             /** QRIS: ID pembayaran QRIS yang sudah `paid` (`POST /qris-payments`); `amount` harus sama dengan nominalnya. */
             'payments.*.qris_payment_id' => ['required_if:payments.*.method,qris', 'prohibited_unless:payments.*.method,qris', 'integer'],
             ...SaleRules::supervisor(),

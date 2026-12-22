@@ -52,7 +52,7 @@ class CashShiftResource extends JsonResource
              * dari penjualan yang tidak di-void; `cash_out` = tunai keluar untuk void/retur yang diproses di shift ini
              * (termasuk porsi QRIS dan pembatalan pesanan QRIS yang dikembalikan tunai, `order_refunds_cash`); `qris_unallocated` = QRIS lunas yang belum dipakai penjualan.
              *
-             * @var array{sales_count: int, sales_total: int, voided_count: int, voided_total: int, returns_count: int, returns_cash_refunded: int, order_refunds_cash: int, payments: array{cash: int, wallet: int, qris: int}, qris_unallocated: array{count: int, amount: int}, cash_in: int, cash_out: int, expected_cash: int}|null
+             * @var array{sales_count: int, sales_total: int, voided_count: int, voided_total: int, returns_count: int, returns_cash_refunded: int, order_refunds_cash: int, payments: array{cash: int, wallet: int, qris: int, credit: int}, qris_unallocated: array{count: int, amount: int}, cash_in: int, cash_out: int, expected_cash: int}|null
              */
             'summary' => $this->when($this->summary !== null, fn () => $this->summary),
         ];

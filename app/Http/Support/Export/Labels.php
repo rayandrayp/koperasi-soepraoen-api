@@ -17,6 +17,7 @@ use App\Enums\SavingKind;
 use App\Enums\SavingsLoanPostingStatus;
 use App\Enums\SavingsTransactionType;
 use App\Enums\StockMovementType;
+use App\Enums\StoreCreditStatus;
 use App\Enums\WalletTransactionType;
 use BackedEnum;
 
@@ -34,13 +35,14 @@ final class Labels
         MemberStatus::class => ['active' => 'Aktif', 'inactive' => 'Nonaktif'],
         OrderPaymentMethod::class => ['wallet' => 'Saldo', 'qris' => 'QRIS', 'pay_at_store' => 'Bayar di toko'],
         OrderStatus::class => ['pending_payment' => 'Menunggu pembayaran', 'paid' => 'Dibayar', 'preparing' => 'Disiapkan', 'ready_for_pickup' => 'Siap diambil', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan', 'expired' => 'Kedaluwarsa'],
-        PaymentMethod::class => ['cash' => 'Tunai', 'wallet' => 'Saldo', 'qris' => 'QRIS'],
+        PaymentMethod::class => ['cash' => 'Tunai', 'wallet' => 'Saldo', 'qris' => 'QRIS', 'credit' => 'Kredit'],
         SalaryTopupStatus::class => ['draft' => 'Draf', 'confirmed' => 'Dikonfirmasi', 'cancelled' => 'Dibatalkan'],
         SaleSource::class => ['kasir' => 'Kasir', 'online' => 'Online'],
         SaleStatus::class => ['completed' => 'Selesai', 'voided' => 'Void', 'returned' => 'Retur'],
         SavingKind::class => ['pokok' => 'Pokok', 'wajib' => 'Wajib', 'sukarela' => 'Sukarela'],
         SavingsLoanPostingStatus::class => ['draft' => 'Draf', 'reconciled' => 'Direkonsiliasi', 'posted' => 'Diposting', 'cancelled' => 'Dibatalkan'],
         SavingsTransactionType::class => ['opening_balance' => 'Saldo awal', 'deposit' => 'Setoran', 'reversal' => 'Koreksi'],
+        StoreCreditStatus::class => ['active' => 'Berjalan', 'cancelled' => 'Dibatalkan'],
         StockMovementType::class => ['opening_stock' => 'Stok awal', 'purchase_in' => 'Pembelian', 'purchase_void' => 'Batal pembelian', 'adjustment' => 'Penyesuaian', 'stocktake' => 'Stok opname', 'sale_out' => 'Penjualan', 'sale_return_in' => 'Retur penjualan'],
         WalletTransactionType::class => ['opening_balance' => 'Saldo awal', 'topup_salary' => 'Isi saldo (potong gaji)', 'purchase' => 'Belanja', 'refund' => 'Pengembalian', 'adjustment' => 'Penyesuaian'],
     ];

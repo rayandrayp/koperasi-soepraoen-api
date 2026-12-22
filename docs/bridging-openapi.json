@@ -709,6 +709,8 @@
                             "LAST_ADMIN_REQUIRED",
                             "USER_HAS_OPEN_SHIFT",
                             "MEMBER_DECEASED",
+                            "STORE_CREDIT_LIMIT_EXCEEDED",
+                            "STORE_CREDIT_OVERDUE",
                             "LOAN_NOT_ELIGIBLE",
                             "LOAN_INVALID_STATUS",
                             "SAVINGS_ALREADY_REVERSED",

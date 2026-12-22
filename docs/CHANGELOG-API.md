@@ -2,6 +2,35 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.21.0 — 2026-12-23 (kredit belanja potong gaji, KB1)
+
+Anggota bisa membayar belanja di kasir dengan kredit yang dicicil lewat potong gaji. Rencana lengkap di `docs/RENCANA-KREDIT-BELANJA.md`; rincian keputusan di `docs/ASUMSI.md`, bagian KB1. Pemotongan angsuran dari gaji menyusul di KB2.
+
+**Baru**
+- QR tagihan bertipe kredit: `POST /pos-bills` menerima `type` (`wallet` bawaan, atau `credit`). `credit` tidak bisa dipakai dengan `order_id`.
+- `POST /me/pos-bills/{code}/authorize` menerima `tenor` (wajib untuk tagihan `credit`).
+- Metode pembayaran `credit` di `POST /sales`: `{method: "credit", amount, pos_bill_id}`. `pos_bill_id` wajib dan harus tagihan `credit` yang sudah disetujui; `amount` harus sama dengan `credit_amount` tagihan. Tidak bisa dipakai untuk pesanan online. `payments` kini paling banyak 4.
+- Anggota: `GET /me/store-credit` (limit, terpakai, sisa, tunggakan, pilihan tenor, persen jasa), `GET /me/store-credits` (filter `status`), `GET /me/store-credits/{id}` (dengan jadwal angsuran).
+- Admin: `GET /store-credits` (filter `status`, `member_id`, `overdue`, `q`), `GET /store-credits/{id}`, `GET /members/{id}/store-credit`.
+- `credit_limit` (rupiah, boleh null) di `PUT /ranks/{id}`, `POST`/`PUT /members`, serta di `RankResource` dan `MemberResource`. Perubahannya dicatat di audit log (`rank.credit_limit_changed`, `member.credit_limit_changed`).
+- Kode error baru: `STORE_CREDIT_LIMIT_EXCEEDED`, `STORE_CREDIT_OVERDUE`.
+
+**Berubah (field tambahan)**
+- `PosBillResource`: `type`, `credit_amount`, `credit_tenor`. `remaining_amount` memakai `credit_amount` untuk tagihan kredit.
+- `PosBillScanResource`: `type` dan `credit` (`limit`, `used`, `available`, `has_overdue`, `tenor`, `options[]`; null untuk tagihan saldo). `completed.credit_number`. Untuk tagihan kredit, `wallet_amount` dan `remaining_amount` bernilai 0.
+- `SaleResource`: `store_credit` (`id`, `number`, `tenor`, `status`) dan `reversal.credit_cancelled`. `SaleReceiptResource`: `store_credit` dengan jadwal angsuran.
+- Void/retur penjualan berkredit membatalkan kreditnya (`status: cancelled`) tanpa uang keluar.
+- Ringkasan shift: `payments.credit`.
+- Laporan rekap belanja anggota dan rekap bulanan: kolom `credit` kini terisi (sebelumnya selalu 0). Riwayat transaksi menampilkan "Kredit" sebagai cara bayar.
+
+**Perbaikan**
+- Rekap belanja anggota tidak lagi gagal (500) bila ada barang yang dijual di bawah harga beli. Jasa untuk barang itu kini dihitung negatif.
+
+**Yang perlu disesuaikan di frontend**
+- Kasir: pilihan "Kredit" yang membuat QR tagihan `type: credit`. Setelah anggota menyetujui, kirim pembayaran `credit` dengan `pos_bill_id`. Tampilkan jadwal angsuran di struk.
+- Aplikasi anggota: layar persetujuan QR tagihan kredit (limit, pilihan tenor dengan rinciannya, PIN), serta halaman "Kredit belanja" (limit dan daftar kredit dengan jadwal angsuran).
+- Admin: field batas kredit di form pangkat dan anggota, kartu limit kredit di detail anggota, dan halaman daftar kredit belanja.
+
 ## 0.20.0 — 2026-12-22 (klien integrasi bridging, B1)
 
 Endpoint admin untuk mengelola klien API bridging PUSKOPAD. API bridging sendiri punya kontrak terpisah: `docs/bridging-openapi.json` dan `docs/CHANGELOG-BRIDGING.md`. Tidak ada endpoint lama yang berubah. Rincian keputusan di `docs/ASUMSI.md`, bagian B1.

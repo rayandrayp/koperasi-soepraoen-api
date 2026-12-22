@@ -14,6 +14,7 @@ use App\Http\Controllers\LoanRuleController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberOrderController;
 use App\Http\Controllers\MemberSavingsLoanController;
+use App\Http\Controllers\MemberStoreCreditController;
 use App\Http\Controllers\MemberWalletController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentWebhookController;
@@ -33,6 +34,7 @@ use App\Http\Controllers\SatkerController;
 use App\Http\Controllers\SavingsController;
 use App\Http\Controllers\SavingsLoanPostingController;
 use App\Http\Controllers\StocktakeController;
+use App\Http\Controllers\StoreCreditController;
 use App\Http\Controllers\StoreReportController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
@@ -206,6 +208,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/loans/{loan}/installments/pay', [LoanController::class, 'payInstallment'])->name('loans.installments.pay');
         Route::get('/loans/{loan}/payoff-quote', [LoanController::class, 'payoffQuote'])->name('loans.payoff-quote');
         Route::post('/loans/{loan}/payoff', [LoanController::class, 'payoff'])->name('loans.payoff');
+
+        // Kredit belanja potong gaji.
+        Route::get('/me/store-credit', [MemberStoreCreditController::class, 'summary'])->name('me.store-credit');
+        Route::get('/me/store-credits', [MemberStoreCreditController::class, 'index'])->name('me.store-credits.index');
+        Route::get('/me/store-credits/{storeCredit}', [MemberStoreCreditController::class, 'show'])->name('me.store-credits.show');
+        Route::get('/store-credits', [StoreCreditController::class, 'index'])->middleware('throttle:documents')->name('store-credits.index');
+        Route::get('/store-credits/{storeCredit}', [StoreCreditController::class, 'show'])->name('store-credits.show');
+        Route::get('/members/{member}/store-credit', [StoreCreditController::class, 'member'])->name('members.store-credit');
 
         // Potong gaji simpan pinjam (admin).
         Route::get('/savings-loan-postings/next', [SavingsLoanPostingController::class, 'next'])->name('savings-loan-postings.next');

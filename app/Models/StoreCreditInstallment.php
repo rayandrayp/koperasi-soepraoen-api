@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * Jadwal angsuran kredit belanja: pokok + jasa per periode potong gaji.
+ *
+ * @property int $id
+ * @property int $store_credit_id
+ * @property int $number
+ * @property string $period
+ * @property int $principal
+ * @property int $service
+ * @property Carbon|null $paid_at
+ * @property-read StoreCredit $credit
+ */
+class StoreCreditInstallment extends Model
+{
+    public $timestamps = false;
+
+    protected $guarded = ['id'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'number' => 'integer',
+            'principal' => 'integer',
+            'service' => 'integer',
+            'paid_at' => 'datetime',
+        ];
+    }
+
+    public function total(): int
+    {
+        return $this->principal + $this->service;
+    }
+
+    /**
+     * @return BelongsTo<StoreCredit, $this>
+     */
+    public function credit(): BelongsTo
+    {
+        return $this->belongsTo(StoreCredit::class, 'store_credit_id');
+    }
+}
