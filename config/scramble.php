@@ -53,7 +53,7 @@ return [
         /*
          * Versi kontrak API; samakan dengan entri teratas docs/CHANGELOG-API.md (dicek OpenApiTest).
          */
-        'version' => '0.18.0',
+        'version' => '0.19.0',
 
         /*
          * Description rendered on the home page of the API documentation (`/docs/api`).

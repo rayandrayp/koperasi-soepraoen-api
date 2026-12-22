@@ -2,6 +2,22 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.19.0 — 2026-12-22 (berkas format USIPA, E3)
+
+Tiga unduhan baru untuk diunggah ke fitur Import USIPA. Susunan kolomnya sama persis dengan template resmi USIPA. Tidak ada endpoint lama yang berubah. Rincian keputusan di `docs/ASUMSI.md`, bagian E3.
+
+**Baru** (hanya admin; setiap unduhan tercatat di audit log)
+- `GET /exports/usipa/members?since=YYYY-MM-DD`: CSV anggota baru (kolom template Import Anggota). Tanpa `since`, berisi anggota yang dibuat sejak unduhan terakhir. Hanya `format=csv`, karena USIPA tidak menerima `.xlsx` untuk anggota.
+- `GET /exports/usipa/savings?period=YYYY-MM&format=xlsx|csv`: setoran simpanan pokok/wajib/sukarela per anggota pada periode itu (**bukan saldo**). Bawaan `xlsx`.
+- `GET /exports/usipa/loans?period=YYYY-MM`: Excel dua sheet ("Input Pinjaman & Angsuran" dan "Data Anggota") berisi pinjaman yang dicairkan pada periode itu.
+- Aksi audit baru: `usipa_export.members`, `usipa_export.savings`, `usipa_export.loans`.
+
+**Yang perlu disesuaikan di frontend**
+- Halaman baru "Berkas USIPA" (admin) dengan tiga tombol unduh:
+  - anggota baru, dengan tanggal `since` opsional;
+  - simpanan, dengan pilihan periode dan format;
+  - pinjaman, dengan pilihan periode.
+- Tampilkan catatan bahwa berkas simpanan berisi setoran periode, dan saat impor di USIPA admin harus memilih metode Kas/Bank.
 ## 0.18.0 — 2026-12-21 (data anggota USIPA, U1)
 
 NRP/NIP/No Anggota USIPA kini menjadi nomor anggota (`member_number`) sekaligus username login anggota. Nomor `SPR-xxxx` otomatis tidak dibuat lagi. Ada master pangkat dan satker, status keanggotaan USIPA, dan ID Pelanggan USIPA. Rincian keputusan di `docs/ASUMSI.md`, bagian U1.
