@@ -8,6 +8,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HeldCartController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\IntegrationClientController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\LoanRuleController;
 use App\Http\Controllers\MemberController;
@@ -227,6 +228,15 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/savings', [UsipaExportController::class, 'savings'])->name('savings');
             Route::get('/loans', [UsipaExportController::class, 'loans'])->name('loans');
         });
+
+        // Klien integrasi API bridging PUSKOPAD (admin).
+        Route::get('/integration-clients', [IntegrationClientController::class, 'index'])->name('integration-clients.index');
+        Route::post('/integration-clients', [IntegrationClientController::class, 'store'])->name('integration-clients.store');
+        Route::get('/integration-clients/{integrationClient}', [IntegrationClientController::class, 'show'])->name('integration-clients.show');
+        Route::patch('/integration-clients/{integrationClient}', [IntegrationClientController::class, 'update'])->name('integration-clients.update');
+        Route::post('/integration-clients/{integrationClient}/tokens', [IntegrationClientController::class, 'issueToken'])->name('integration-clients.tokens.store');
+        Route::delete('/integration-clients/{integrationClient}/tokens/{token}', [IntegrationClientController::class, 'revokeToken'])->whereNumber('token')->name('integration-clients.tokens.destroy');
+        Route::get('/integration-access-logs', [IntegrationClientController::class, 'accessLogs'])->middleware(['throttle:reports', 'throttle:documents'])->name('integration-access-logs.index');
 
         // Akun staf dan audit log (admin).
         Route::apiResource('users', UserController::class)->only(['index', 'store', 'show', 'update']);

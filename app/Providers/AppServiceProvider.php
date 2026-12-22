@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\ImportBatch;
+use App\Models\IntegrationClient;
 use App\Models\Loan;
 use App\Models\Order;
 use App\Models\Purchase;
@@ -29,12 +30,14 @@ use App\Payments\MidtransGateway;
 use App\Payments\PaymentGateway;
 use App\Policies\AdminOnlyPolicy;
 use App\Policies\MasterDataPolicy;
+use App\Support\BridgingApi;
 use App\Support\ProductionGuard;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\Header;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Response;
 use Dedoc\Scramble\Support\Generator\Schema;
+use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Dedoc\Scramble\Support\Generator\Types\ArrayType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
@@ -76,7 +79,7 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($model, MasterDataPolicy::class);
         }
 
-        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class, AuditLog::class, User::class, SavingsAccount::class, Loan::class, SavingsLoanPosting::class] as $model) {
+        foreach ([Supplier::class, Purchase::class, Stocktake::class, Wallet::class, SalaryTopupBatch::class, AuditLog::class, User::class, SavingsAccount::class, Loan::class, SavingsLoanPosting::class, IntegrationClient::class] as $model) {
             Gate::policy($model, AdminOnlyPolicy::class);
         }
 
@@ -120,11 +123,33 @@ class AppServiceProvider extends ServiceProvider
             : Limit::none());
         RateLimiter::for('qris', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by((string) $request->ip()));
+        // API bridging per klien integrasi (dijalankan setelah token dan IP diperiksa).
+        RateLimiter::for('bridging', fn (Request $request) => Limit::perMinute((int) config('koperasi.bridging.rate_per_minute'))
+            ->by('bridging|'.(BridgingApi::client($request)->id ?? $request->ip())));
 
         Scramble::configure()->withDocumentTransformers(function (OpenApi $openApi) {
             $this->useApiErrorSchemaForErrors($openApi);
             $this->addRequestIdHeader($openApi);
         });
+
+        // Kontrak API bridging terpisah (docs/bridging-openapi.json; `composer openapi` mengekspor keduanya).
+        // Dibuat setelah konfigurasi bawaan agar ikut memakai skema error dan header X-Request-Id yang sama.
+        Scramble::registerApi('bridging', [
+            'api_path' => BridgingApi::PREFIX,
+            'export_path' => 'docs/bridging-openapi.json',
+            'info' => [
+                'version' => BridgingApi::VERSION,
+                'description' => 'API baca-saja untuk PUSKOPAD. Autentikasi: header `Authorization: Bearer <token>` milik klien integrasi; IP pemanggil harus terdaftar. Rincian: docs/RENCANA-BRIDGING.md dan docs/CHANGELOG-BRIDGING.md.',
+            ],
+            'security_strategy' => null,
+        ])
+            ->withDocumentTransformers(function (OpenApi $openApi) {
+                $openApi->secure(SecurityScheme::http('bearer'));
+                $this->addBridgingErrors($openApi);
+                $this->useApiErrorSchemaForErrors($openApi);
+                $this->addRequestIdHeader($openApi);
+            })
+            ->expose(ui: 'docs/bridging', document: 'docs/bridging.json');
     }
 
     /**
@@ -176,6 +201,27 @@ class AppServiceProvider extends ServiceProvider
         foreach ($responses as $response) {
             if ($response instanceof Response) {
                 $response->addHeader('X-Request-Id', $header);
+            }
+        }
+    }
+
+    /**
+     * Penolakan dari middleware grup `bridging` berlaku di setiap endpoint, tetapi tidak terbaca Scramble.
+     */
+    private function addBridgingErrors(OpenApi $openApi): void
+    {
+        $errors = [
+            401 => '`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.',
+            403 => '`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.',
+            429 => '`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.',
+            503 => '`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.',
+        ];
+
+        foreach ($openApi->paths as $path) {
+            foreach ($path->operations as $operation) {
+                foreach ($errors as $code => $description) {
+                    $operation->addResponse(Response::make($code)->setDescription($description));
+                }
             }
         }
     }

@@ -1,0 +1,273 @@
+{
+    "openapi": "3.1.2",
+    "info": {
+        "title": "Koperasi Soepraoen API",
+        "version": "0.1.0",
+        "description": "API baca-saja untuk PUSKOPAD. Autentikasi: header `Authorization: Bearer <token>` milik klien integrasi; IP pemanggil harus terdaftar. Rincian: docs/RENCANA-BRIDGING.md dan docs/CHANGELOG-BRIDGING.md."
+    },
+    "servers": [
+        {
+            "url": "http://localhost:8000/api/bridging/v1"
+        }
+    ],
+    "security": [
+        {
+            "http": []
+        }
+    ],
+    "paths": {
+        "/ping": {
+            "get": {
+                "operationId": "bridging.ping",
+                "description": "Tidak butuh cakupan. Periksa `environment` untuk memastikan yang dipanggil adalah lingkungan yang benar\n(`sandbox` = dev berisi data sintetis, `production` = data koperasi). Simpan `server_time` bila perlu\nmenyamakan jam dengan server.",
+                "summary": "Uji koneksi dan token",
+                "tags": [
+                    "Ping"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "client": {
+                                                    "type": "string",
+                                                    "description": "Nama klien integrasi pemilik token."
+                                                },
+                                                "environment": {
+                                                    "type": "string",
+                                                    "description": "`sandbox` atau `production`."
+                                                },
+                                                "scopes": {
+                                                    "type": "array",
+                                                    "description": "Cakupan token: `members`, `savings`, `loans`, `deductions`, `store`.",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "token_expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Masa berlaku token (ISO 8601 UTC); null = tanpa batas."
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server (ISO 8601 UTC)."
+                                                },
+                                                "api_version": {
+                                                    "type": "string",
+                                                    "description": "Versi kontrak API bridging.",
+                                                    "const": "0.1.0"
+                                                }
+                                            },
+                                            "required": [
+                                                "client",
+                                                "environment",
+                                                "scopes",
+                                                "token_expires_at",
+                                                "server_time",
+                                                "api_version"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "http": {
+                "type": "http",
+                "scheme": "bearer"
+            }
+        },
+        "schemas": {
+            "ApiError": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "Pesan untuk ditampilkan ke pengguna."
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "Kode error stabil.",
+                        "enum": [
+                            "VALIDATION_FAILED",
+                            "UNAUTHENTICATED",
+                            "FORBIDDEN",
+                            "NOT_FOUND",
+                            "METHOD_NOT_ALLOWED",
+                            "CSRF_TOKEN_MISMATCH",
+                            "TOO_MANY_REQUESTS",
+                            "SERVICE_UNAVAILABLE",
+                            "HTTP_ERROR",
+                            "SERVER_ERROR",
+                            "INVALID_CREDENTIALS",
+                            "ACCOUNT_INACTIVE",
+                            "PASSWORD_CHANGE_REQUIRED",
+                            "IMPORT_STALE",
+                            "IMPORT_CANCELLED",
+                            "IMPORT_EMPTY",
+                            "PURCHASE_ALREADY_VOIDED",
+                            "STOCKTAKE_CLOSED",
+                            "STOCKTAKE_EMPTY",
+                            "IDEMPOTENCY_KEY_REUSED",
+                            "SHIFT_CLOSED",
+                            "SALE_ALREADY_REVERSED",
+                            "VOID_NOT_ALLOWED",
+                            "RETURN_PERIOD_EXPIRED",
+                            "ORDER_NOT_PAYABLE",
+                            "ORDER_INVALID_TRANSITION",
+                            "ORDER_EXPIRED",
+                            "PICKUP_CODE_INVALID",
+                            "QRIS_PAYMENT_INVALID",
+                            "QRIS_PAYMENT_NOT_PAID",
+                            "QRIS_PAYMENT_USED",
+                            "QRIS_PAYMENT_PAID",
+                            "PAYMENT_GATEWAY_ERROR",
+                            "WEBHOOK_SIGNATURE_INVALID",
+                            "STOCK_INSUFFICIENT",
+                            "WALLET_INSUFFICIENT",
+                            "WALLET_EMPTY",
+                            "PIN_INVALID",
+                            "PIN_LOCKED",
+                            "PIN_NOT_SET",
+                            "SHIFT_NOT_OPEN",
+                            "SHIFT_ALREADY_OPEN",
+                            "PAYMENT_TOTAL_MISMATCH",
+                            "PAY_CODE_INVALID",
+                            "PAY_CODE_EXPIRED",
+                            "PAY_CODE_USED",
+                            "PAY_CODE_NOT_OWNER",
+                            "POS_BILL_EXPIRED",
+                            "POS_BILL_CLOSED",
+                            "MEMBER_INACTIVE",
+                            "PERIOD_ALREADY_CONFIRMED",
+                            "IMPORT_ALREADY_COMMITTED",
+                            "RECONCILIATION_MISMATCH",
+                            "ORDER_NOT_CANCELLABLE",
+                            "SUPERVISOR_AUTH_FAILED",
+                            "LAST_ADMIN_REQUIRED",
+                            "USER_HAS_OPEN_SHIFT",
+                            "MEMBER_DECEASED",
+                            "LOAN_NOT_ELIGIBLE",
+                            "LOAN_INVALID_STATUS",
+                            "SAVINGS_ALREADY_REVERSED",
+                            "SAVINGS_INSUFFICIENT",
+                            "PERIOD_ALREADY_POSTED",
+                            "PERIOD_NOT_OPEN",
+                            "INTEGRATION_UNAUTHENTICATED",
+                            "INTEGRATION_FORBIDDEN_IP",
+                            "INTEGRATION_SCOPE_MISSING",
+                            "INTEGRATION_DISABLED"
+                        ]
+                    },
+                    "errors": {
+                        "type": "object",
+                        "description": "Pesan per field; hanya ada pada error validasi.",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "message",
+                    "code"
+                ],
+                "title": "ApiError"
+            }
+        },
+        "headers": {
+            "X-Request-Id": {
+                "description": "ID permintaan untuk menelusuri log; sama dengan header permintaan `X-Request-Id` bila formatnya valid, selain itu dibuat server. Sertakan saat melaporkan masalah.",
+                "required": true,
+                "schema": {
+                    "type": "string"
+                }
+            }
+        }
+    }
+}

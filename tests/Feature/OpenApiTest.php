@@ -79,7 +79,7 @@ it('mendokumentasikan bentuk setiap respons sukses JSON', function () {
         findUntypedSchemas($schema, $name, $found);
     }
 
-    // Daftar teks yang memang berisi teks (pesan kesalahan, peringatan, barcode, nama aksi audit).
+    // Daftar teks yang memang berisi teks (pesan kesalahan, peringatan, barcode, nama aksi audit, IP/CIDR, cakupan token).
     $textLists = [
         'get /audit-logs/actions 200.properties.data',
         'ApiError.properties.errors.additionalProperties',
@@ -90,6 +90,10 @@ it('mendokumentasikan bentuk setiap respons sukses JSON', function () {
         'StoreProductRequest.properties.barcodes',
         'get /reports/sales/products 200.properties.data.items.properties.barcodes',
         'get /reports/stock 200.properties.data.items.properties.barcodes',
+        'IntegrationClientResource.properties.allowed_ips',
+        'StoreIntegrationClientRequest.properties.allowed_ips',
+        'UpdateIntegrationClientRequest.properties.allowed_ips',
+        'IntegrationTokenResource.properties.scopes',
     ];
 
     expect(array_values(array_diff($found, $textLists)))->toBe([]);

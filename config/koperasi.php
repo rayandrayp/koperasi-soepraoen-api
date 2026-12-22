@@ -142,9 +142,17 @@ return [
     | Lingkungan untuk integrasi PUSKOPAD (docs/RENCANA-BRIDGING.md). `sandbox` = instans dev berisi data sintetis,
     | `production` = data koperasi. Di APP_ENV=production nilai selain `production` membuat API menolak melayani
     | (ProductionGuard), sehingga instans dev tidak bisa tanpa sengaja dijalankan sebagai prod atau sebaliknya.
+    | - enabled: saklar API bridging; false = semua rute /api/bridging/v1 menjawab 503 (insiden, tanpa deploy).
+    | - rate_per_minute: batas permintaan per klien.
+    | - log_keep_days: log akses lebih tua dari ini dihapus `bridging:prune-logs` (terjadwal harian).
+    | - token_ttl_days: masa berlaku bawaan token baru.
     */
     'bridging' => [
         'environment' => env('BRIDGING_ENVIRONMENT', 'sandbox'),
+        'enabled' => (bool) env('BRIDGING_ENABLED', false),
+        'rate_per_minute' => (int) env('BRIDGING_RATE_PER_MINUTE', 60),
+        'log_keep_days' => (int) env('BRIDGING_LOG_KEEP_DAYS', 365),
+        'token_ttl_days' => (int) env('BRIDGING_TOKEN_TTL_DAYS', 365),
     ],
 
     // Dokumentasi API interaktif (/docs/api) di luar APP_ENV=local, mis. instans dev. Ditolak di production.

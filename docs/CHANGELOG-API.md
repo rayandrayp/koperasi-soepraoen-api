@@ -2,6 +2,27 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.20.0 — 2026-12-22 (klien integrasi bridging, B1)
+
+Endpoint admin untuk mengelola klien API bridging PUSKOPAD. API bridging sendiri punya kontrak terpisah: `docs/bridging-openapi.json` dan `docs/CHANGELOG-BRIDGING.md`. Tidak ada endpoint lama yang berubah. Rincian keputusan di `docs/ASUMSI.md`, bagian B1.
+
+**Baru** (hanya admin; perubahan tercatat di audit log)
+- `GET /integration-clients`, `POST /integration-clients` `{name, environment_note?, allowed_ips[]}`.
+- `GET /integration-clients/{id}`: termasuk `tokens[]` (`{id, name, scopes, last_used_at, expires_at, created_at}`), tanpa teks token.
+- `PATCH /integration-clients/{id}` `{name?, environment_note?, allowed_ips?, status?}`. `status: revoked` menghapus semua token klien.
+- `POST /integration-clients/{id}/tokens` `{name, scopes[], expires_in_days?}`: teks token hanya dikirim sekali di `meta.token`.
+- `DELETE /integration-clients/{id}/tokens/{tokenId}`.
+- `GET /integration-access-logs`: log akses API bridging. Filter `integration_client_id`, `unauthenticated`, `status`, `path`, `from`/`to`; mendukung `format=csv|xlsx|pdf`.
+- Aksi audit: `integration_client.created`, `integration_client.updated`, `integration_token.issued`, `integration_token.revoked`.
+- Kode error baru (dipakai API bridging): `INTEGRATION_UNAUTHENTICATED`, `INTEGRATION_FORBIDDEN_IP`, `INTEGRATION_SCOPE_MISSING`, `INTEGRATION_DISABLED`.
+
+**Yang perlu disesuaikan di frontend**
+- Layar "Integrasi PUSKOPAD" (admin), berisi:
+  - daftar klien;
+  - form klien (nama, catatan, daftar IP/CIDR);
+  - tombol cabut klien;
+  - daftar token dengan tombol buat dan cabut. Teks token tampil sekali, dengan tombol salin dan peringatan bahwa token tidak bisa dilihat lagi;
+  - tabel log akses dengan filter.
 ## 0.19.0 — 2026-12-22 (berkas format USIPA, E3)
 
 Tiga unduhan baru untuk diunggah ke fitur Import USIPA. Susunan kolomnya sama persis dengan template resmi USIPA. Tidak ada endpoint lama yang berubah. Rincian keputusan di `docs/ASUMSI.md`, bagian E3.

@@ -625,6 +625,37 @@ Rencana lengkap: `docs/RENCANA-BRIDGING.md`, disetujui dengan usulan bawaan K3�
   - Rollback = deploy tag sebelumnya, dengan aturan migrasi aditif.
   - Skrip hanya diperiksa sintaks dan validasi argumennya di lokal; belum dijalankan di server sungguhan.
 - Deploy otomatis dari GitHub Actions belum dipakai (K7).
+## B1 — fondasi API bridging (rencana disetujui pemilik proyek, 2026-12-22)
+
+Kontrak API utama 0.20.0; kontrak bridging 0.1.0 (`docs/CHANGELOG-BRIDGING.md`).
+
+**Token dan klien**
+- Token memakai Sanctum (`personal_access_tokens`, migrasinya disalin dari paket). Pemilik token adalah `IntegrationClient`, bukan `User`.
+- Middleware bridging hanya menerima token milik klien integrasi yang aktif. Token milik user dan cookie sesi frontend tidak berlaku di `/api/bridging/v1`.
+- API frontend tetap memakai sesi. Grup `bridging` tidak memakai sesi, cookie, atau CSRF.
+- Bentuk token mengikuti Sanctum: `<id>|<prefix><acak>`. Prefix lingkungan (`rstdev_`/`rstprod_`) berada **setelah** ID, bukan di awal teks. Pemanggil mengirim teks utuh.
+- Masa berlaku bawaan 365 hari (`BRIDGING_TOKEN_TTL_DAYS`), dengan batas 1–730 hari saat dibuat. Token tanpa cakupan boleh dibuat (token pemantau untuk `/ping`).
+- Klien dicabut (`status: revoked`): semua tokennya dihapus. Mengaktifkan kembali klien tidak menghidupkan token lama; token baru harus dibuat. Klien yang dicabut tidak bisa diberi token.
+- Cakupan: `members`, `savings`, `loans`, `deductions`, `store`, disimpan sebagai ability `bridging:<cakupan>`. Cakupan data pribadi tidak dibuat (K4: tidak dikirim).
+
+**Pengamanan** (urutan middleware grup `bridging`)
+1. Request ID.
+2. Log akses.
+3. Saklar `BRIDGING_ENABLED` (bawaan `false`): 503 `INTEGRATION_DISABLED`.
+4. Token: 401 `INTEGRATION_UNAUTHENTICATED`.
+5. IP: 403 `INTEGRATION_FORBIDDEN_IP`. Daftar IP kosong berarti semua ditolak.
+6. Throttle per klien (`BRIDGING_RATE_PER_MINUTE`, 60).
+7. Cakupan per endpoint: 403 `INTEGRATION_SCOPE_MISSING`.
+
+- IP dicocokkan dengan `IpUtils::checkIp` (IPv4/IPv6, CIDR). Di production, CIDR `/0` (`0.0.0.0/0`, `::/0`) ditolak saat disimpan, baik lewat API maupun command.
+- Log akses mencatat setiap panggilan, termasuk yang ditolak. Panggilan tanpa token sah dicatat dengan klien kosong. Yang dicatat: metode, path, query string, status, jumlah baris (diisi endpoint data mulai B2), durasi, IP, dan `X-Request-Id`. Header tidak dicatat. Log dihapus setelah `BRIDGING_LOG_KEEP_DAYS` (365) oleh `bridging:prune-logs`, yang dijadwalkan setiap hari pukul 03.00 WIB.
+- **Perubahan dari rencana:** log akses dilihat lewat `GET /integration-access-logs` (semua klien, dengan filter `integration_client_id` dan `unauthenticated`), bukan `GET /integration-clients/{id}/access-logs`. Alasannya, panggilan tanpa token sah tidak punya klien, sehingga tidak akan terlihat di jalur per klien.
+
+**Kontrak dan dokumentasi**
+- Kontrak bridging didaftarkan lewat `Scramble::registerApi('bridging')` dan diekspor ke `docs/bridging-openapi.json`. CI memeriksa berkas ini seperti `openapi.json`.
+- Respons 401/403/429/503 dari middleware ditambahkan ke setiap operasi lewat transformer, karena Scramble tidak membacanya dari middleware.
+- Dokumentasi interaktif `/docs/bridging` memakai gate yang sama dengan `/docs/api`, jadi hanya terbuka di dev.
+- `composer openapi` kini memakai `memory_limit=1G`. Dengan batas bawaan 128M, ekspor berhenti diam-diam tanpa pesan dan tanpa menulis berkas.
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.
