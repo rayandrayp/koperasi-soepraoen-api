@@ -25,7 +25,7 @@ function adjustWallet(Member $member, int $amount, string $reason, ?string $key 
 
 it('setiap anggota baru otomatis punya dompet kosong', function () {
     $id = $this->postJson('/api/v1/members', [
-        'name' => 'Anggota Baru', 'work_unit_id' => WorkUnit::factory()->create()->id, 'joined_at' => '2025-01-01', 'salary_deduction_amount' => 0,
+        'member_number' => '51001', 'name' => 'Anggota Baru', 'work_unit_id' => WorkUnit::factory()->create()->id, 'joined_at' => '2025-01-01', 'salary_deduction_amount' => 0,
     ])->assertCreated()->json('data.id');
 
     $this->getJson("/api/v1/members/{$id}/wallet")

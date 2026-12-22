@@ -24,9 +24,11 @@ use App\Http\Controllers\ProductPhotoController;
 use App\Http\Controllers\ProductStockController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\QrisPaymentController;
+use App\Http\Controllers\RankController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalaryTopupController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SatkerController;
 use App\Http\Controllers\SavingsController;
 use App\Http\Controllers\SavingsLoanPostingController;
 use App\Http\Controllers\StocktakeController;
@@ -60,10 +62,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('work-units', WorkUnitController::class)->only(['index', 'store', 'update']);
         Route::apiResource('categories', CategoryController::class)->only(['index', 'store', 'update']);
         Route::apiResource('units', UnitController::class)->only(['index', 'store', 'update']);
+        Route::apiResource('ranks', RankController::class)->only(['index', 'store', 'update']);
+        Route::apiResource('satkers', SatkerController::class)->only(['index', 'store', 'update']);
 
         Route::apiResource('members', MemberController::class)->only(['index', 'store', 'show', 'update']);
         Route::post('/members/{member}/activate', [MemberController::class, 'activate'])->name('members.activate');
         Route::post('/members/{member}/deactivate', [MemberController::class, 'deactivate'])->name('members.deactivate');
+        Route::post('/members/{member}/membership-status', [MemberController::class, 'changeMembershipStatus'])->name('members.membership-status');
         Route::post('/members/{member}/reset-password', [MemberController::class, 'resetPassword'])->name('members.reset-password');
 
         Route::get('/products/lookup', [ProductController::class, 'lookup'])->name('products.lookup');

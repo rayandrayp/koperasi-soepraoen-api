@@ -505,7 +505,7 @@ Rencana: `docs/RENCANA-PUSKOPAD.md` bagian A.4. Kolom Excel/PDF setiap laporan m
   - HPP = harga beli snapshot × qty.
 
   Angkanya sama dengan "laba kotor" laporan penjualan. Label "Jasa" hanya dipakai di laporan E2. Perlu dikonfirmasi bahwa PUSKOPAD juga menghitung dari harga setelah diskon.
-- **NRP/NIP sebelum U1** berisi nomor anggota (`SPR-…`); Pangkat "–". Diganti NRP dan pangkat setelah tahap U1. JSON `member.nrp`/`member.rank` tetap null sampai saat itu.
+- **NRP/NIP sebelum U1** berisi nomor anggota (`SPR-…`); Pangkat "–". Sejak U1 (0.18.0) diisi NRP dan pangkat; lihat bagian U1.
 - **Snapshot HPP/HPJ opname:** `stocktake_items.unit_cost` dan `unit_price` diisi dari produk saat hitungan disimpan, sama seperti stok sistem. Baris opname sebelum migrasi diisi harga produk saat migrasi dijalankan, jadi nilai selisih opname lama memakai harga saat itu.
 - **Pembelian:**
   - jenis selalu "Primer" (Toko Sekunder belum ada);
@@ -543,6 +543,38 @@ Rencana: `docs/RENCANA-PUSKOPAD.md` bagian A.4. Kolom Excel/PDF setiap laporan m
   - `Report::approver($title, $lead)` untuk mengganti teks "Mengetahui,";
   - `Report::csvOrder()` untuk mengunci urutan CSV.
 - **Belum dikerjakan:** format tutup shift A4 PUSKOPAD belum pernah terlihat, jadi Laporan Shift Kasir tetap memakai gaya E1 tanpa perubahan kolom.
+
+## U1 — data anggota USIPA (rencana dan jawaban disetujui pemilik proyek, 2026-12-21)
+
+Prasyarat E3 dan bridging (RENCANA-PUSKOPAD §2). Kontrak 0.18.0.
+
+**NRP sebagai nomor anggota**
+- NRP/NIP/No Anggota USIPA disimpan di `members.member_number`. Pemilik proyek memilih "NRP sebagai primary key" dalam bentuk ini: NRP wajib, unik, menjadi username login, dan menjadi kunci pencocokan di semua impor CSV (`no_anggota`) dan laporan.
+- `members.id` tetap menjadi kunci relasi database. Alasannya: koreksi NRP yang salah ketik tidak menyentuh tabel dompet, simpanan, pinjaman, dan penjualan. Mengganti primary key seluruh relasi ditawarkan dan tidak dipilih.
+- Format NRP: 1–18 angka. USIPA memakai NRP 18 digit maupun nomor pendek 1–3 digit. Disimpan sebagai teks, sehingga nol di depan tetap ada. Spasi di berkas impor dibuang.
+- Nomor `SPR-xxxx` otomatis dihapus, bersama sequence `member_number` dan test konkurensinya. Anggota lama di database pengembangan masih bernomor `SPR-…` sampai diubah lewat `PATCH /members/{id}`. Produksi belum berjalan, jadi tidak ada migrasi data.
+- NRP boleh dikoreksi admin. Username ikut berubah dan perubahannya dicatat di audit `member.number_changed`.
+- Username staf yang seluruhnya angka ditolak supaya tidak bertabrakan dengan NRP.
+
+**Pangkat dan satker**
+- Tabel master `ranks` (`name`, `sort_order`, `deduction_amount`, `is_active`) dan `satkers` (`name`, `is_active`), dengan pola sama seperti unit kerja: tidak ada hapus, nonaktifkan saja.
+- Daftar pangkat (27) dan satker (1: RS Tk.II dr. Soepraoen) disalin dari Master Data USIPA pada 2026-12-22 ke `UsipaReferenceSeeder`, yang dipanggil oleh `DatabaseSeeder` dan `DemoSeeder`. `sort_order` mengikuti urutan dropdown USIPA (kelipatan 10 agar mudah disisipi). Seeder idempoten: baris yang sudah ada tidak diubah.
+- USIPA tidak punya potongan per pangkat: master pangkatnya hanya berisi nama, dan potongan pinjamannya berupa persentase dari plafon. Karena itu `deduction_amount` hasil seeder kosong (null). Kolom ini tetap ada agar admin bisa mengisinya bila koperasi menetapkan potongan per pangkat.
+- Satker dibiarkan kosong; admin mengisinya sendiri (keputusan pemilik proyek).
+- `rank_id` dan `satker_id` anggota boleh kosong, karena data anggota lama baru masuk lewat impor. Pangkat dan satker yang dipilih harus aktif.
+- Impor anggota mencocokkan nama pangkat/satker ke master tanpa membedakan huruf besar/kecil. Nama yang tidak ada di master membuat baris bermasalah; master tidak dibuat otomatis.
+
+**Status keanggotaan**
+- `membership_status`: `active`/`mutation`/`retired`/`deceased` (Aktif/Mutasi/Pensiun/Meninggal Dunia), terpisah dari `status` akun (aktif/nonaktif).
+- Meninggal Dunia sekaligus menonaktifkan akun dan mengakhiri sesi. Mutasi dan Pensiun tidak mengubah akun (keputusan pemilik proyek).
+- Akun anggota Meninggal Dunia tidak bisa diaktifkan (`MEMBER_DECEASED`). Bila status salah input, kembalikan dulu status keanggotaannya, lalu aktifkan akun secara terpisah.
+- Setiap perubahan dicatat di audit `member.membership_status_changed` beserta alasan. Tanggal perubahan = waktu audit; belum ada kolom tanggal efektif (TMT).
+- Tindakan simpanan USIPA (mutasi/pensiun/meninggal/ambil simpanan) **tidak** dikerjakan di U1 (RENCANA-PUSKOPAD §6).
+
+**Lain-lain**
+- `usipa_customer_id` (ID Pelanggan USIPA) boleh kosong dan unik bila diisi.
+- Rekap Belanja Anggota (E2): NRP/NIP = `member_number` dan Pangkat dari master. Ditambah filter `rank_id`/`satker_id`.
+- Data demo: NRP 21010001–21010010.
 
 ## Belum diputuskan / diketahui terbuka
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.

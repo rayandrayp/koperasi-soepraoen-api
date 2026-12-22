@@ -3,6 +3,7 @@
 namespace App\Validation;
 
 use App\Http\Support\LocalDate;
+use App\Models\Member;
 use Illuminate\Validation\Rule;
 
 /**
@@ -16,7 +17,10 @@ final class MemberRules
 
     public const SALARY_DEDUCTION = ['integer', 'min:0', 'max:2000000', 'multiple_of:1000'];
 
-    public const NUMBER_PATTERN = '/^SPR-\d{4,}$/';
+    /** NRP/NIP/No Anggota USIPA: 1–18 angka. */
+    public const NUMBER_PATTERN = '/^\d{1,18}$/';
+
+    public const USIPA_CUSTOMER_ID = ['nullable', 'string', 'max:30'];
 
     /**
      * Tanggal bergabung paling lambat hari ini di zona toko (WIB), bukan zona aplikasi (UTC).
@@ -31,13 +35,18 @@ final class MemberRules
     /**
      * @return array<string, mixed>
      */
-    public static function fields(bool $partial = false): array
+    public static function fields(?Member $current = null): array
     {
-        $required = $partial ? 'sometimes' : 'required';
+        $required = $current === null ? 'required' : 'sometimes';
 
         return [
+            /** NRP/NIP/No Anggota USIPA (1–18 angka); sekaligus username login anggota. */
+            'member_number' => [$required, 'string', 'regex:'.self::NUMBER_PATTERN, Rule::unique('members', 'member_number')->ignore($current?->id), Rule::unique('users', 'username')->ignore($current?->user_id)],
+            'usipa_customer_id' => ['sometimes', ...self::USIPA_CUSTOMER_ID, Rule::unique('members', 'usipa_customer_id')->ignore($current?->id)],
             'name' => [$required, ...self::NAME],
+            'rank_id' => ['sometimes', 'nullable', 'integer', Rule::exists('ranks', 'id')->where('is_active', true)],
             'work_unit_id' => [$required, 'integer', Rule::exists('work_units', 'id')->where('is_active', true)],
+            'satker_id' => ['sometimes', 'nullable', 'integer', Rule::exists('satkers', 'id')->where('is_active', true)],
             'phone' => ['sometimes', ...self::PHONE],
             'joined_at' => [$required, ...self::joinedAt()],
             'salary_deduction_amount' => [$required, ...self::SALARY_DEDUCTION],

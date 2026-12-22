@@ -4,7 +4,9 @@ use App\Enums\Role;
 use App\Http\Support\Export\Column;
 use App\Http\Support\Export\PdfWriter;
 use App\Http\Support\Export\Report;
+use App\Models\Rank;
 use App\Models\Sale;
+use App\Models\Satker;
 use App\Models\Supplier;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Reader\XLSX\Reader;
@@ -194,17 +196,24 @@ it('mencatat HPP/HPJ saat hitungan opname dan melaporkan nilai selisih opname ya
 });
 
 it('merekap belanja anggota per cara bayar tanpa transaksi void dan non-anggota', function () {
+    $rank = Rank::factory()->create(['name' => 'Serka']);
+    $this->member->update(['rank_id' => $rank->id]);
+
     $this->getJson('/api/v1/reports/member-purchases')->assertOk()
         ->assertJsonPath('meta.total', 1)
         ->assertJsonPath('data.0', [
-            'member' => ['id' => $this->member->id, 'member_number' => $this->member->member_number, 'name' => 'Budi Anggota', 'nrp' => null, 'rank' => null],
+            'member' => ['id' => $this->member->id, 'member_number' => $this->member->member_number, 'name' => 'Budi Anggota', 'nrp' => $this->member->member_number, 'rank' => 'Serka'],
             'transactions' => 1, 'cash' => 4000, 'credit' => 0, 'coupon' => 0, 'wallet' => 6000, 'transfer' => 0, 'total' => 10000, 'service' => 2000,
         ])
         ->assertJsonPath('totals.total', 10000);
 
+    $this->getJson("/api/v1/reports/member-purchases?rank_id={$rank->id}")->assertJsonPath('meta.total', 1);
+    $this->getJson('/api/v1/reports/member-purchases?rank_id='.Rank::factory()->create()->id)->assertJsonPath('meta.total', 0);
+    $this->getJson('/api/v1/reports/member-purchases?satker_id='.Satker::factory()->create()->id)->assertJsonPath('meta.total', 0);
+
     $rows = firstSheet($this->get('/api/v1/reports/member-purchases?format=xlsx')->assertOk());
     $header = headerRowIndex($rows);
-    expect($rows[$header + 1])->toBe([1, 'Budi Anggota', '–', $this->member->member_number, 1, 4000, 0, 0, 6000, 0, 10000, 2000])
+    expect($rows[$header + 1])->toBe([1, 'Budi Anggota', 'Serka', $this->member->member_number, 1, 4000, 0, 0, 6000, 0, 10000, 2000])
         ->and(collect($rows)->flatten()->contains(fn ($c) => is_string($c) && str_contains($c, 'Transaksi tanpa anggota: 1 transaksi, Rp 32.000')))->toBeTrue()
         ->and(collect($rows)->flatten()->contains('Mengetahui,'))->toBeTrue();
 });

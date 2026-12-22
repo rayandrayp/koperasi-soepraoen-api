@@ -27,7 +27,7 @@ Di Windows dengan WAMP, PHP 8.3 ada di `C:\wamp64\bin\php\php8.3.14`. Pastikan `
    ```
 
 3. Isi `.env`: kredensial `DB_*`, dan `ADMIN_PASSWORD` untuk akun admin pertama.
-4. Jalankan migrasi dan seeder (membuat tiga peran dan akun admin), lalu server:
+4. Jalankan migrasi dan seeder (membuat tiga peran, akun admin, serta master pangkat dan satker dari USIPA), lalu server:
 
    ```bash
    php artisan migrate --seed
@@ -86,13 +86,17 @@ Admin mengunggah CSV, memeriksa pratinjau, lalu commit. Tidak ada data yang disi
 
 | Kolom | Wajib | Keterangan |
 |---|---|---|
+| `no_anggota` | ya | NRP/NIP/No Anggota USIPA, 1–18 angka; menjadi username login |
 | `nama` | ya | Huruf, spasi, titik, koma, apostrof, tanda hubung; 3–100 karakter |
 | `unit_kerja` | ya | Nama; dibuat otomatis bila belum ada |
 | `tanggal_bergabung` | ya | Tidak boleh di masa depan |
-| `no_anggota` | tidak | Format `SPR-0001`; kosong = nomor otomatis setelah nomor tertinggi |
 | `no_hp` | tidak | `08…` atau `+62…`, 10–13 digit |
 | `potong_gaji` | tidak | Kelipatan 1.000, maksimal 2.000.000 |
 | `status` | tidak | `aktif` (default) atau `nonaktif` |
+| `id_pelanggan_usipa` | tidak | ID Pelanggan USIPA; unik |
+| `pangkat` | tidak | Nama pangkat; harus ada di master pangkat (`/api/v1/ranks`) |
+| `satker` | tidak | Nama satker; harus ada di master satker (`/api/v1/satkers`) |
+| `status_keanggotaan` | tidak | `aktif` (default), `mutasi`, `pensiun`, atau `meninggal dunia` (akun ikut nonaktif) |
 
 Akun anggota hasil impor belum memiliki password. Admin memberikan password sementara lewat `POST /api/v1/members/{id}/reset-password`.
 
@@ -309,7 +313,7 @@ Di lokal Windows, arahkan `BACKUP_MYSQLDUMP_PATH` dan `BACKUP_MYSQL_PATH` ke `C:
 Frontend dan API berjalan di domain yang sama, dan autentikasi memakai cookie sesi.
 
 1. `GET /sanctum/csrf-cookie` menyetel cookie `XSRF-TOKEN`.
-2. `POST /api/v1/auth/login` dengan `{ "username", "password" }` dan header `X-XSRF-TOKEN` (nilai cookie tadi). Anggota memakai nomor anggota sebagai username.
+2. `POST /api/v1/auth/login` dengan `{ "username", "password" }` dan header `X-XSRF-TOKEN` (nilai cookie tadi). Anggota memakai NRP (nomor anggota) sebagai username.
 3. Permintaan berikutnya cukup mengirim cookie (`credentials: 'include'`), ditambah header `X-XSRF-TOKEN` untuk metode yang mengubah data.
 4. `GET /api/v1/me` mengembalikan profil dan peran. `POST /api/v1/auth/logout` mengakhiri sesi.
 

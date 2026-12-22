@@ -2,11 +2,12 @@
 
 namespace App\Http\Requests\Member;
 
+use App\Models\Member;
 use App\Validation\MemberRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Status diubah lewat endpoint activate/deactivate, bukan di sini.
+ * Status akun diubah lewat activate/deactivate dan status keanggotaan lewat membership-status, bukan di sini.
  */
 class UpdateMemberRequest extends FormRequest
 {
@@ -15,6 +16,9 @@ class UpdateMemberRequest extends FormRequest
      */
     public function rules(): array
     {
-        return MemberRules::fields(partial: true);
+        /** @var Member $member */
+        $member = $this->route('member');
+
+        return MemberRules::fields($member);
     }
 }

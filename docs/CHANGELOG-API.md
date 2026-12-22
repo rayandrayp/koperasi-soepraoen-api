@@ -2,6 +2,36 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.18.0 — 2026-12-21 (data anggota USIPA, U1)
+
+NRP/NIP/No Anggota USIPA kini menjadi nomor anggota (`member_number`) sekaligus username login anggota. Nomor `SPR-xxxx` otomatis tidak dibuat lagi. Ada master pangkat dan satker, status keanggotaan USIPA, dan ID Pelanggan USIPA. Rincian keputusan di `docs/ASUMSI.md`, bagian U1.
+
+**Berubah (perlu disesuaikan)**
+- `POST /members`: `member_number` **wajib** (1–18 angka, unik; juga tidak boleh sama dengan username lain). Server tidak lagi membuat nomor otomatis.
+- `PATCH /members/{member}`: `member_number` boleh diubah (koreksi NRP). Username login ikut berubah, dan perubahannya tercatat di audit log (`member.number_changed`).
+- `POST /imports/members`: kolom `no_anggota` (NRP) kini **wajib**, berisi 1–18 angka.
+- `POST /auth/login`: anggota login dengan NRP sebagai `username`.
+- `POST /users`: username staf yang seluruhnya angka ditolak, karena dicadangkan untuk NRP. Aturan awalan `SPR-` dihapus.
+- `GET /reports/member-purchases`: `member.nrp` berisi NRP (= `member_number`) dan `member.rank` berisi nama pangkat (null bila belum diisi). Kolom Pangkat di Excel/PDF terisi.
+
+**Baru**
+- `GET/POST /ranks`, `PATCH /ranks/{rank}`: master pangkat `{id, name, sort_order, deduction_amount, is_active}`. Bawaan urut `sort_order` (urutan dropdown USIPA). `deduction_amount` = nominal potongan per pangkat (rupiah) atau null. Ubah hanya untuk admin; kasir boleh membaca.
+- `GET/POST /satkers`, `PATCH /satkers/{satker}`: master satker `{id, name, is_active}`, dengan pola yang sama seperti unit kerja.
+- `POST /members/{member}/membership-status` `{membership_status, reason}`: mengubah status keanggotaan (`active`/`mutation`/`retired`/`deceased`) dan mencatatnya di audit log. `deceased` sekaligus menonaktifkan akun; status lain tidak mengubah akun.
+- `MemberResource`: `usipa_customer_id`, `rank` (`RankResource` atau null), `satker` (`{id, name, is_active}` atau null), `membership_status`.
+- `POST /members` dan `PATCH /members/{member}`: field opsional `usipa_customer_id` (unik), `rank_id`, `satker_id` (harus aktif).
+- `GET /members`: filter `membership_status`, `rank_id`, `satker_id`. Pencarian `q` mencocokkan awal NRP.
+- `GET /reports/member-purchases`: filter `rank_id`, `satker_id`.
+- `POST /imports/members`: kolom opsional `id_pelanggan_usipa`, `pangkat`, `satker` (dicocokkan ke master tanpa membedakan huruf besar/kecil), dan `status_keanggotaan` (`aktif`/`mutasi`/`pensiun`/`meninggal dunia`).
+- Kode error `MEMBER_DECEASED` (422): `POST /members/{member}/activate` untuk anggota berstatus Meninggal Dunia.
+
+**Yang perlu disesuaikan di frontend**
+- Form tambah anggota: isian NRP wajib; tambahkan pilihan pangkat dan satker serta isian ID Pelanggan USIPA.
+- Detail anggota: tampilkan pangkat, satker, ID USIPA, dan status keanggotaan, beserta tindakan ubah status keanggotaan (dengan alasan).
+- Halaman login anggota: label "NRP" menggantikan "nomor anggota".
+- Layar master data: Pangkat dan Satker.
+- Templat impor anggota: `no_anggota` wajib berisi NRP, ditambah empat kolom baru.
+
 ## 0.17.0 — 2026-12-21 (laporan toko format PUSKOPAD, E2)
 
 Kolom Excel/PDF laporan toko kini sama dengan laporan PUSKOPAD. Ada empat endpoint baru dan beberapa field JSON tambahan. Tidak ada field yang dihapus. Rincian keputusan di `docs/ASUMSI.md`, bagian E2.

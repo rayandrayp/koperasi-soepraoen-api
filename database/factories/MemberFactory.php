@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
 use App\Enums\Role;
 use App\Models\Member;
@@ -19,7 +20,7 @@ class MemberFactory extends Factory
      */
     public function definition(): array
     {
-        $number = sprintf('SPR-%04d', fake()->unique()->numberBetween(9000, 99999));
+        $number = (string) fake()->unique()->numberBetween(10000000, 999999999999999999);
         $name = fake()->firstName().' '.fake()->lastName();
 
         return [
@@ -30,6 +31,7 @@ class MemberFactory extends Factory
             'work_unit_id' => WorkUnit::factory(),
             'phone' => '0812'.fake()->numerify('#######'),
             'status' => MemberStatus::Active,
+            'membership_status' => MembershipStatus::Active,
             'joined_at' => now()->subYear()->toDateString(),
             'salary_deduction_amount' => 200000,
         ];

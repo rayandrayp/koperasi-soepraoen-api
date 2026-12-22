@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
+use App\Http\Requests\Member\ChangeMembershipStatusRequest;
 use App\Http\Requests\Member\ListMembersRequest;
 use App\Http\Requests\Member\StoreMemberRequest;
 use App\Http\Requests\Member\UpdateMemberRequest;
@@ -16,6 +18,8 @@ use Illuminate\Support\Facades\Gate;
 
 class MemberController extends Controller
 {
+    private const RELATIONS = ['workUnit', 'rank', 'satker', 'user', 'wallet'];
+
     public function __construct(private readonly MemberService $members) {}
 
     /**
@@ -28,12 +32,15 @@ class MemberController extends Controller
         $search = $request->string('q')->trim()->value();
 
         $query = Member::query()
-            ->with(['workUnit', 'user', 'wallet'])
+            ->with(self::RELATIONS)
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', "%{$search}%")
-                ->orWhere('member_number', 'like', mb_strtoupper($search).'%')))
+                ->orWhere('member_number', 'like', $search.'%')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->value()))
-            ->when($request->filled('work_unit_id'), fn ($q) => $q->where('work_unit_id', $request->integer('work_unit_id')));
+            ->when($request->filled('membership_status'), fn ($q) => $q->where('membership_status', $request->string('membership_status')->value()))
+            ->when($request->filled('work_unit_id'), fn ($q) => $q->where('work_unit_id', $request->integer('work_unit_id')))
+            ->when($request->filled('rank_id'), fn ($q) => $q->where('rank_id', $request->integer('rank_id')))
+            ->when($request->filled('satker_id'), fn ($q) => $q->where('satker_id', $request->integer('satker_id')));
 
         return MemberResource::collection(ListQuery::sort($query, $request, 'member_number')->paginate(ListQuery::perPage($request)));
     }
@@ -41,7 +48,7 @@ class MemberController extends Controller
     /**
      * Tambah anggota
      *
-     * Nomor anggota dibuat otomatis. Akun login dibuat dengan username = nomor anggota dan
+     * `member_number` diisi NRP/NIP/No Anggota USIPA. Akun login dibuat dengan username = NRP dan
      * password sementara yang hanya dikirim sekali di `meta.temporary_password`; anggota wajib menggantinya saat login pertama.
      * Simpanan pokok pendaftaran (`SAVINGS_PRINCIPAL_AMOUNT`) langsung tercatat di simpanan anggota.
      */
@@ -49,11 +56,11 @@ class MemberController extends Controller
     {
         Gate::authorize('create', Member::class);
 
-        /** @var array{name: string, work_unit_id: int, phone?: string|null, joined_at: string, salary_deduction_amount: int} $data */
+        /** @var array{member_number: string, name: string, work_unit_id: int, usipa_customer_id?: string|null, rank_id?: int|null, satker_id?: int|null, phone?: string|null, joined_at: string, salary_deduction_amount: int} $data */
         $data = $request->validated();
         $result = $this->members->create($data, recordPrincipal: true);
 
-        return (new MemberResource($result['member']->load(['workUnit', 'user', 'wallet'])))
+        return (new MemberResource($result['member']->load(self::RELATIONS)))
             ->additional(['meta' => ['temporary_password' => $result['password']]])
             ->response()
             ->setStatusCode(201);
@@ -66,27 +73,31 @@ class MemberController extends Controller
     {
         Gate::authorize('view', $member);
 
-        return new MemberResource($member->load(['workUnit', 'user', 'wallet']));
+        return new MemberResource($member->load(self::RELATIONS));
     }
 
     /**
      * Ubah data anggota
+     *
+     * NRP (`member_number`) yang diubah ikut mengganti username login dan tercatat di audit log.
      */
     public function update(UpdateMemberRequest $request, Member $member): MemberResource
     {
         Gate::authorize('update', $member);
 
-        return new MemberResource($this->members->update($member, $request->validated())->load(['workUnit', 'user', 'wallet']));
+        return new MemberResource($this->members->update($member, $request->validated())->load(self::RELATIONS));
     }
 
     /**
      * Aktifkan anggota
+     *
+     * Ditolak `MEMBER_DECEASED` bila status keanggotaan Meninggal Dunia.
      */
     public function activate(Member $member): MemberResource
     {
         Gate::authorize('update', $member);
 
-        return new MemberResource($this->members->setStatus($member, MemberStatus::Active)->load(['workUnit', 'user', 'wallet']));
+        return new MemberResource($this->members->setStatus($member, MemberStatus::Active)->load(self::RELATIONS));
     }
 
     /**
@@ -98,7 +109,26 @@ class MemberController extends Controller
     {
         Gate::authorize('update', $member);
 
-        return new MemberResource($this->members->setStatus($member, MemberStatus::Inactive)->load(['workUnit', 'user', 'wallet']));
+        return new MemberResource($this->members->setStatus($member, MemberStatus::Inactive)->load(self::RELATIONS));
+    }
+
+    /**
+     * Ubah status keanggotaan
+     *
+     * Status keanggotaan USIPA (Aktif/Mutasi/Pensiun/Meninggal Dunia), terpisah dari status akun. Meninggal Dunia
+     * sekaligus menonaktifkan akun dan mengakhiri sesinya; status lain tidak mengubah akun. Tercatat di audit log beserta alasan.
+     */
+    public function changeMembershipStatus(ChangeMembershipStatusRequest $request, Member $member): MemberResource
+    {
+        Gate::authorize('update', $member);
+
+        $member = $this->members->setMembershipStatus(
+            $member,
+            MembershipStatus::from($request->string('membership_status')->value()),
+            $request->string('reason')->trim()->value(),
+        );
+
+        return new MemberResource($member->load(self::RELATIONS));
     }
 
     /**

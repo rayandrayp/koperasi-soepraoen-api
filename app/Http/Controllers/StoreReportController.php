@@ -13,7 +13,9 @@ use App\Http\Support\Export\Report;
 use App\Http\Support\Export\ReportExport;
 use App\Http\Support\ListQuery;
 use App\Http\Support\ReportRange;
+use App\Models\Rank;
 use App\Models\Sale;
+use App\Models\Satker;
 use App\Models\StocktakeItem;
 use App\Models\WorkUnit;
 use App\Services\ReportService;
@@ -37,7 +39,7 @@ class StoreReportController extends Controller
      *
      * Per anggota dengan ≥ 1 penjualan selesai dalam rentang (kasir dan online): jumlah transaksi, nominal per cara bayar
      * (`credit` dan `coupon` selalu 0 sampai fiturnya ada; `transfer` = QRIS), total belanja, dan jasa. Transaksi tanpa
-     * anggota tidak masuk. `nrp` dan `rank` null sampai data NRP/pangkat anggota tersedia. `totals` dari seluruh hasil filter.
+     * anggota tidak masuk. `nrp` = NRP (`member_number`); `rank` null bila pangkat belum diisi. `totals` dari seluruh hasil filter.
      */
     public function memberPurchases(MemberPurchaseReportRequest $request): JsonResponse|Response
     {
@@ -45,7 +47,9 @@ class StoreReportController extends Controller
         $range = $request->range();
         $search = $request->string('q')->trim()->value();
         $workUnitId = $request->filled('work_unit_id') ? $request->integer('work_unit_id') : null;
-        $query = $this->reports->memberPurchases($range, $search, $workUnitId);
+        $rankId = $request->filled('rank_id') ? $request->integer('rank_id') : null;
+        $satkerId = $request->filled('satker_id') ? $request->integer('satker_id') : null;
+        $query = $this->reports->memberPurchases($range, $search, $workUnitId, $rankId, $satkerId);
 
         $totals = DB::query()->fromSub((clone $query)->reorder(), 'r')
             ->selectRaw('COUNT(*) AS members, COALESCE(SUM(transactions), 0) AS transactions, COALESCE(SUM(cash), 0) AS cash, COALESCE(SUM(wallet), 0) AS wallet, COALESCE(SUM(qris), 0) AS qris, COALESCE(SUM(total), 0) AS total, COALESCE(SUM(service), 0) AS service')
@@ -62,13 +66,15 @@ class StoreReportController extends Controller
                 ->range($range)
                 ->filter('Cari', $search !== '' ? $search : null)
                 ->filter('Unit kerja', $workUnitId !== null ? (string) WorkUnit::query()->whereKey($workUnitId)->value('name') : null)
+                ->filter('Pangkat', $rankId !== null ? (string) Rank::query()->whereKey($rankId)->value('name') : null)
+                ->filter('Satker', $satkerId !== null ? (string) Satker::query()->whereKey($satkerId)->value('name') : null)
                 ->summary('Jumlah anggota', (int) ($totals->members ?? 0), ColumnType::Integer)
                 ->summary('Jumlah transaksi', (int) ($totals->transactions ?? 0), ColumnType::Integer)
                 ->summary('Total belanja', (int) ($totals->total ?? 0))
                 ->summary('Total jasa', (int) ($totals->service ?? 0))
                 ->table('Rekap belanja anggota', [
                     Column::text('nama', 'Nama', fn (object $r) => ((array) $r)['name'])->width(26),
-                    Column::text('pangkat', 'Pangkat', fn () => '–')->width(9),
+                    Column::text('pangkat', 'Pangkat', fn (object $r) => ((array) $r)['rank_name'] ?? '–')->width(9),
                     Column::code('nrp_nip', 'NRP/NIP', fn (object $r) => ((array) $r)['member_number'])->width(14),
                     Column::integer('jml_transaksi', 'Jml Trans.', fn (object $r) => $int($r, 'transactions'))->withTotal(),
                     Column::money('tunai', 'Tunai', fn (object $r) => $int($r, 'cash'))->withTotal(),
@@ -79,7 +85,7 @@ class StoreReportController extends Controller
                     Column::money('total_belanja', 'Total Belanja', fn (object $r) => $int($r, 'total'))->withTotal(),
                     Column::money('total_jasa', 'Total Jasa', fn (object $r) => $int($r, 'service'))->withTotal(),
                 ], $query)
-                ->note('NRP/NIP sementara berisi nomor anggota sampai data NRP tersedia. Transfer = QRIS; Saldo = saldo anggota. Kredit dan Kupon belum tersedia.')
+                ->note('Transfer = QRIS; Saldo = saldo anggota. Kredit dan Kupon belum tersedia.')
                 ->note('Hanya transaksi selesai milik anggota. Transaksi tanpa anggota: '.(int) ($guests->count ?? 0).' transaksi, Rp '.number_format((int) ($guests->total ?? 0), 0, ',', '.').'.')
                 ->download($request, $format);
         }
@@ -87,9 +93,9 @@ class StoreReportController extends Controller
         $page = $query->paginate(ListQuery::perPage($request));
 
         return response()->json([
-            /** @var list<array{member: array{id: int, member_number: string, name: string, nrp: string|null, rank: string|null}, transactions: int, cash: int, credit: int, coupon: int, wallet: int, transfer: int, total: int, service: int}> */
+            /** @var list<array{member: array{id: int, member_number: string, name: string, nrp: string, rank: string|null}, transactions: int, cash: int, credit: int, coupon: int, wallet: int, transfer: int, total: int, service: int}> */
             'data' => array_map(fn (object $r) => [
-                'member' => ['id' => $int($r, 'id'), 'member_number' => (string) ((array) $r)['member_number'], 'name' => (string) ((array) $r)['name'], 'nrp' => null, 'rank' => null],
+                'member' => ['id' => $int($r, 'id'), 'member_number' => (string) ((array) $r)['member_number'], 'name' => (string) ((array) $r)['name'], 'nrp' => (string) ((array) $r)['member_number'], 'rank' => ((array) $r)['rank_name'] ?? null],
                 'transactions' => $int($r, 'transactions'),
                 'cash' => $int($r, 'cash'),
                 'credit' => 0,

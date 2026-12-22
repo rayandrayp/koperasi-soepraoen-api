@@ -15,6 +15,7 @@ beforeEach(function () {
 function memberPayload(array $overrides = []): array
 {
     return [
+        'member_number' => '11960012340001',
         'name' => 'Dewi Lestari',
         'work_unit_id' => test()->workUnit->id,
         'phone' => '081234567890',
@@ -24,29 +25,31 @@ function memberPayload(array $overrides = []): array
     ];
 }
 
-it('admin menambah anggota dengan nomor otomatis dan akun login', function () {
+it('admin menambah anggota dengan NRP sebagai nomor anggota dan username login', function () {
     $this->actingAs(userWithRole(Role::Admin));
 
     $response = $this->postJson('/api/v1/members', memberPayload())
         ->assertCreated()
-        ->assertJsonPath('data.member_number', 'SPR-0001')
+        ->assertJsonPath('data.member_number', '11960012340001')
         ->assertJsonPath('data.work_unit.name', 'Farmasi')
+        ->assertJsonPath('data.membership_status', 'active')
+        ->assertJsonPath('data.rank', null)
+        ->assertJsonPath('data.satker', null)
+        ->assertJsonPath('data.usipa_customer_id', null)
         ->assertJsonPath('data.status', 'active')
         ->assertJsonPath('data.account.has_password', true)
         ->assertJsonPath('data.account.must_change_password', true);
 
     expect($response->json('meta.temporary_password'))->toBeString()->toHaveLength(10);
 
-    $this->postJson('/api/v1/members', memberPayload(['name' => 'Budi Santoso']))
-        ->assertJsonPath('data.member_number', 'SPR-0002');
-
-    $user = User::query()->where('username', 'SPR-0001')->firstOrFail();
+    $user = User::query()->where('username', '11960012340001')->firstOrFail();
     expect($user->hasRole('anggota'))->toBeTrue()
         ->and($user->name)->toBe('Dewi Lestari');
 });
 
 it('anggota baru login dengan password sementara lalu wajib menggantinya', function () {
     $created = app(MemberService::class)->create([
+        'member_number' => '31000',
         'name' => 'Dewi Lestari',
         'work_unit_id' => $this->workUnit->id,
         'joined_at' => '2024-03-01',
@@ -54,10 +57,10 @@ it('anggota baru login dengan password sementara lalu wajib menggantinya', funct
     $password = (string) $created['password'];
 
     $this->withHeader('Referer', 'http://localhost');
-    $this->postJson('/api/v1/auth/login', ['username' => 'SPR-0001', 'password' => $password])
+    $this->postJson('/api/v1/auth/login', ['username' => '31000', 'password' => $password])
         ->assertOk()
         ->assertJsonPath('data.must_change_password', true)
-        ->assertJsonPath('data.member.member_number', 'SPR-0001');
+        ->assertJsonPath('data.member.member_number', '31000');
 
     $memberId = $created['member']->id;
     $this->getJson("/api/v1/members/{$memberId}")
@@ -80,6 +83,9 @@ it('memvalidasi data anggota sesuai aturan prototype', function (array $override
         ->assertUnprocessable()
         ->assertJsonValidationErrors([$field]);
 })->with([
+    'NRP kosong' => [['member_number' => null], 'member_number'],
+    'NRP berisi huruf' => [['member_number' => 'SPR-0001'], 'member_number'],
+    'NRP lebih dari 18 angka' => [['member_number' => '1234567890123456789'], 'member_number'],
     'nama berisi angka' => [['name' => 'Dewi 2'], 'name'],
     'nama terlalu pendek' => [['name' => 'Ab'], 'name'],
     'HP tidak diawali 08' => [['phone' => '6281234567890'], 'phone'],
@@ -102,16 +108,16 @@ it('menolak unit kerja nonaktif', function () {
 
 it('mencari dan menyaring daftar anggota', function () {
     $this->actingAs(userWithRole(Role::Admin));
-    Member::factory()->create(['name' => 'Dewi Lestari', 'member_number' => 'SPR-0003', 'work_unit_id' => $this->workUnit->id]);
-    Member::factory()->create(['name' => 'Budi Santoso', 'member_number' => 'SPR-0004']);
-    Member::factory()->inactive()->create(['name' => 'Siti Aminah', 'member_number' => 'SPR-0005']);
+    Member::factory()->create(['name' => 'Dewi Lestari', 'member_number' => '11003', 'work_unit_id' => $this->workUnit->id]);
+    Member::factory()->create(['name' => 'Budi Santoso', 'member_number' => '11004']);
+    Member::factory()->inactive()->create(['name' => 'Siti Aminah', 'member_number' => '11005']);
 
-    $this->getJson('/api/v1/members?q=dewi')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.member_number', 'SPR-0003');
-    $this->getJson('/api/v1/members?q=spr-0004')->assertJsonPath('data.0.name', 'Budi Santoso');
+    $this->getJson('/api/v1/members?q=dewi')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.member_number', '11003');
+    $this->getJson('/api/v1/members?q=11004')->assertJsonPath('data.0.name', 'Budi Santoso');
     $this->getJson('/api/v1/members?status=inactive')->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Siti Aminah');
     $this->getJson("/api/v1/members?work_unit_id={$this->workUnit->id}")->assertJsonCount(1, 'data');
     $this->getJson('/api/v1/members?sort=-member_number&per_page=2')
-        ->assertJsonPath('data.0.member_number', 'SPR-0005')
+        ->assertJsonPath('data.0.member_number', '11005')
         ->assertJsonPath('meta.total', 3)
         ->assertJsonCount(2, 'data');
     $this->getJson('/api/v1/members?sort=password')->assertUnprocessable();
@@ -194,7 +200,7 @@ it('menilai tanggal bergabung dengan hari WIB, bukan UTC (AR-17)', function () {
 
     $this->postJson('/api/v1/members', memberPayload(['joined_at' => '2026-12-18']))->assertCreated();
 
-    $this->postJson('/api/v1/members', memberPayload(['name' => 'Rina Wati', 'joined_at' => '2026-12-19']))
+    $this->postJson('/api/v1/members', memberPayload(['member_number' => '22', 'name' => 'Rina Wati', 'joined_at' => '2026-12-19']))
         ->assertUnprocessable()
         ->assertJsonPath('errors.joined_at.0', 'Tanggal bergabung tidak boleh melewati 2026-12-18.');
 });

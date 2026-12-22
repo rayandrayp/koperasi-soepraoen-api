@@ -12,7 +12,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** Username staf, atau nomor anggota (mis. `SPR-0001`) untuk anggota. */
+            /** Username staf, atau NRP/NIP/No Anggota USIPA untuk anggota. */
             'username' => ['required', 'string', 'max:50'],
             'password' => ['required', 'string', 'max:255'],
         ];

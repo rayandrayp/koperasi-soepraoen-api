@@ -137,7 +137,7 @@ class ReportService
      * transaksi, nominal per metode bayar, total belanja, dan jasa (total item − harga beli snapshot × qty).
      * Transaksi tanpa anggota tidak masuk. Urut nama.
      */
-    public function memberPurchases(ReportRange $range, ?string $search = null, ?int $workUnitId = null): QueryBuilder
+    public function memberPurchases(ReportRange $range, ?string $search = null, ?int $workUnitId = null, ?int $rankId = null, ?int $satkerId = null): QueryBuilder
     {
         $completed = fn (QueryBuilder $q) => $q->where('sales.status', SaleStatus::Completed->value)
             ->whereNotNull('sales.member_id')
@@ -160,11 +160,14 @@ class ReportService
             ->joinSub($sales, 's', 's.member_id', '=', 'members.id')
             ->leftJoinSub($payments, 'p', 'p.member_id', '=', 'members.id')
             ->leftJoinSub($service, 'j', 'j.member_id', '=', 'members.id')
+            ->leftJoin('ranks', 'ranks.id', '=', 'members.rank_id')
             ->when($search !== null && $search !== '', fn (QueryBuilder $q) => $q->where(fn (QueryBuilder $q) => $q
                 ->where('members.member_number', $search)
                 ->orWhere('members.name', 'like', '%'.addcslashes((string) $search, '%_\\').'%')))
             ->when($workUnitId !== null, fn (QueryBuilder $q) => $q->where('members.work_unit_id', $workUnitId))
-            ->select('members.id', 'members.member_number', 'members.name')
+            ->when($rankId !== null, fn (QueryBuilder $q) => $q->where('members.rank_id', $rankId))
+            ->when($satkerId !== null, fn (QueryBuilder $q) => $q->where('members.satker_id', $satkerId))
+            ->select('members.id', 'members.member_number', 'members.name', 'ranks.name AS rank_name')
             ->selectRaw('s.transactions, s.total, COALESCE(p.cash, 0) AS cash, COALESCE(p.wallet, 0) AS wallet, COALESCE(p.qris, 0) AS qris, COALESCE(j.service, 0) AS service')
             ->orderBy('members.name')
             ->orderBy('members.id');

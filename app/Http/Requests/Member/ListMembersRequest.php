@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Member;
 
+use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
 use App\Http\Support\ListQuery;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,10 +16,13 @@ class ListMembersRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** Cari nama (sebagian) atau nomor anggota. */
+            /** Cari nama (sebagian) atau awal NRP/nomor anggota. */
             'q' => ['sometimes', 'string', 'max:100'],
             'status' => ['sometimes', Rule::enum(MemberStatus::class)],
+            'membership_status' => ['sometimes', Rule::enum(MembershipStatus::class)],
             'work_unit_id' => ['sometimes', 'integer'],
+            'rank_id' => ['sometimes', 'integer'],
+            'satker_id' => ['sometimes', 'integer'],
             ...ListQuery::rules(['member_number', 'name', 'joined_at', 'created_at']),
         ];
     }

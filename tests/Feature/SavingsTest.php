@@ -25,6 +25,7 @@ it('mencatat simpanan pokok saat admin mendaftarkan anggota baru', function () {
     $this->actingAs($this->admin);
 
     $id = $this->postJson('/api/v1/members', [
+        'member_number' => '41001',
         'name' => 'Dewi Lestari',
         'work_unit_id' => WorkUnit::factory()->create()->id,
         'joined_at' => '2026-12-01',
@@ -52,6 +53,7 @@ it('tidak mencatat simpanan pokok bila nominal di konfigurasi 0', function () {
     $this->actingAs($this->admin);
 
     $this->postJson('/api/v1/members', [
+        'member_number' => '41002',
         'name' => 'Dewi Lestari',
         'work_unit_id' => WorkUnit::factory()->create()->id,
         'joined_at' => '2026-12-01',
