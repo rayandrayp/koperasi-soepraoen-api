@@ -73,6 +73,7 @@ it('menghitung penjualan bersih per tanggal WIB dan memisahkan void', function (
             ['method' => 'cash', 'transactions' => 2, 'amount' => 42000],
             ['method' => 'qris', 'transactions' => 0, 'amount' => 0],
             ['method' => 'wallet', 'transactions' => 1, 'amount' => 5000],
+            ['method' => 'credit', 'transactions' => 0, 'amount' => 0],
         ])
         ->assertJsonPath('data.by_channel.cashiers.0.cashier.name', 'Kasir Satu')
         ->assertJsonPath('data.by_channel.cashiers.0.transactions', 3)

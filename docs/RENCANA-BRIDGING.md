@@ -196,6 +196,8 @@ Perkiraan: B0 dan B1 masing-masing satu sesi; B2–B4 masing-masing satu sesi; B
 
 Urutan yang disarankan: **B0 → B1 → B5 (sandbox lebih dulu, dengan `/ping` dan `/members`) → B2 → B3 → B4.** Dengan urutan ini PUSKOPAD bisa mulai membangun pemanggilnya sejak B1, sementara endpoint lain menyusul.
 
+**Pelaksanaan B4b (23 Desember 2026), sebelum K1 terjawab.** Selesai: `/store/credits`, `/store/credits/{number}/installments`, `/store/credit-payments`, `/store/credit-limits`, dan kredit di sandbox. Semua endpoint yang direncanakan sudah ada; sisanya keputusan §9 dan checklist go-live. Rincian di `docs/ASUMSI.md` bagian B4b.
+
 **Pelaksanaan B4a (23 Desember 2026), sebelum K1 terjawab.** Selesai: tujuh endpoint `/store/*` di §5 dan data toko sandbox. Berbeda dari §5: `/store/sales` tanpa `include=items` dan `/store/stock` tanpa `as_of`. B4b (berikutnya): kredit belanja (daftar, jadwal, pembayaran). Rincian di `docs/ASUMSI.md` bagian B4a.
 
 **Pelaksanaan B3 (23 Desember 2026), sebelum K1 terjawab.** Selesai: `/loans`, `/loans/{number}/installments`, `/loan-payments`, `/deductions` (dengan `PERIOD_NOT_CLOSED` dan `include_open`), data pinjaman dan potong gaji sandbox, dan smoke script. Rincian di `docs/ASUMSI.md` bagian B3.

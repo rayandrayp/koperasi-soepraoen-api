@@ -87,4 +87,10 @@ call "/store/stocktakes?period=$PERIOD" 'data.[].stocktake_number,data.[].differ
 call '/store/stock?limit=5' 'data.[].sku,data.[].stock,data.[].stock_value,meta.has_more'
 call '/store/sales?limit=5' 'data.[].number,data.[].status,data.[].total,data.[].payments.cash,data.[].updated_at,meta.server_time'
 
+call '/store/credits?limit=5' 'data.[].number,data.[].member_number,data.[].status,data.[].remaining_principal,meta.server_time'
+CREDIT="$(json '$d["data"][0]["number"]')"
+call "/store/credits/$CREDIT/installments" 'data.[].number,data.[].period,data.[].is_overdue,meta.credit_number'
+call '/store/credit-payments?limit=5' 'data.[].credit_number,data.[].type,data.[].total,meta.server_time'
+call /store/credit-limits 'data.[].member_number,data.[].limit,data.[].used,data.[].available'
+
 echo "Semua endpoint OK."

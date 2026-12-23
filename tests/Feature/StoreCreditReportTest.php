@@ -223,12 +223,16 @@ it('mencetak kartu angsuran dan kwitansi pembayaran kredit', function () {
     $this->get("/api/v1/store-credits/{$credit->id}/card?format=csv")->assertForbidden();
 });
 
-it('laporan transaksi memuat pembayaran kredit belanja', function () {
+it('laporan transaksi dan laporan penjualan memuat pembayaran kredit belanja', function () {
     cashierCredit($this->budi);
 
     $this->getJson('/api/v1/reports/sales/transactions')->assertOk()
         ->assertJsonPath('data.0.total', 64000)
         ->assertJsonPath('data.0.payments', ['cash' => 0, 'qris' => 0, 'wallet' => 0, 'credit' => 64000]);
+
+    $this->getJson('/api/v1/reports/sales')->assertOk()
+        ->assertJsonPath('data.summary.total', 64000)
+        ->assertJsonPath('data.by_payment_method.3', ['method' => 'credit', 'transactions' => 1, 'amount' => 64000]);
 
     $rows = csvRows($this->get('/api/v1/reports/sales/transactions?format=csv')->assertOk());
     expect(array_combine($rows[0], $rows[1])['kredit'])->toBe('64000');

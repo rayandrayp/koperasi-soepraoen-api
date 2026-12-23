@@ -7,6 +7,7 @@ use App\Enums\LoanStatus;
 use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\PosBillType;
 use App\Enums\Role;
 use App\Enums\SaleReversalType;
 use App\Enums\SavingKind;
@@ -17,6 +18,7 @@ use App\Models\Rank;
 use App\Models\Sale;
 use App\Models\Satker;
 use App\Models\SavingsLoanPosting;
+use App\Models\StoreCredit;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\WorkUnit;
@@ -31,6 +33,7 @@ use App\Services\SaleService;
 use App\Services\SavingsLedger;
 use App\Services\SavingsLoanPostingService;
 use App\Services\StocktakeService;
+use App\Services\StoreCreditService;
 use App\Services\WalletPinService;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile;
@@ -175,7 +178,8 @@ class BridgingSandboxSeeder extends Seeder
     /**
      * Transaksi toko dua bulan lalu, bulan lalu, dan hari ini lewat alur kasir: penjualan tunai dan penjualan dengan
      * saldo anggota demo di setiap bulan, satu retur (dua bulan lalu), satu void, satu pembelian, dan satu opname dengan
-     * selisih (bulan lalu). Dilewati bila sudah ada transaksi.
+     * selisih (bulan lalu). Hari ini juga tiga kredit belanja: berjalan dengan satu angsuran terbayar, lunas, dan batal
+     * karena void. Dilewati bila sudah ada transaksi.
      */
     private function seedStore(): void
     {
@@ -193,16 +197,22 @@ class BridgingSandboxSeeder extends Seeder
         $cashier = User::query()->where('username', 'kasir.demo')->firstOrFail();
         $buyer = Member::query()->where('member_number', '21010001')->firstOrFail();
         app(WalletPinService::class)->change($buyer->wallet, '135790', null);
+        $buyer->update(['credit_limit' => 1000000]);
+        $credits = app(StoreCreditService::class);
+        $tenors = $credits->tenors();
         $products = Product::query()->whereIn('sku', ['DM-003', 'DM-005', 'DM-008'])->orderBy('sku')->get();
         [$sugar, $noodle, $water] = [$products[0], $products[1], $products[2]];
 
-        $sell = function (Product $product, int $quantity, bool $wallet, string $key) use ($sales, $bills, $cashier, $buyer): Sale {
+        $sell = function (Product $product, int $quantity, PaymentMethod $method, string $key, ?int $tenor = null) use ($sales, $bills, $cashier, $buyer): Sale {
             $amount = $product->selling_price * $quantity;
-            $bill = $wallet ? $bills->authorize($bills->create($cashier, $amount), $buyer->refresh(), '135790') : null;
+            $bill = $method === PaymentMethod::Cash ? null : $bills->authorize(
+                $bills->create($cashier, $amount, type: $method === PaymentMethod::Credit ? PosBillType::Credit : PosBillType::Wallet),
+                $buyer->refresh(), '135790', $tenor,
+            );
             [$sale] = $sales->create($cashier, [['product_id' => $product->id, 'quantity' => $quantity]], null, null, [[
-                'method' => $wallet ? PaymentMethod::Wallet : PaymentMethod::Cash,
+                'method' => $method,
                 'amount' => $amount,
-                'cash_received' => $wallet ? null : $amount,
+                'cash_received' => $method === PaymentMethod::Cash ? $amount : null,
                 'pay_token_id' => null,
                 'pos_bill_id' => $bill?->id,
                 'qris_payment_id' => null,
@@ -218,17 +228,17 @@ class BridgingSandboxSeeder extends Seeder
                 $period = LoanCalculator::addMonths($current, $offset);
                 Carbon::setTestNow($offset === 0 ? $previousNow : Carbon::createFromFormat('!Y-m-d H:i', "{$period}-10 03:00", 'UTC'));
                 $shift = $shifts->open($cashier, 100000);
-                $sell($sugar, 2, false, "sandbox-{$period}-tunai");
-                $sell($noodle, 5, true, "sandbox-{$period}-saldo");
+                $sell($sugar, 2, PaymentMethod::Cash, "sandbox-{$period}-tunai");
+                $sell($noodle, 5, PaymentMethod::Wallet, "sandbox-{$period}-saldo");
 
                 if ($offset === -2) {
-                    $returned = $sell($water, 3, false, "sandbox-{$period}-retur");
+                    $returned = $sell($water, 3, PaymentMethod::Cash, "sandbox-{$period}-retur");
                     $adminShift = $shifts->open($admin, 100000);
                     $reversals->reverse($returned, SaleReversalType::Return, $admin, 'Barang rusak (sandbox)', null, "sandbox-{$period}-retur");
                     $shifts->close($adminShift, $shifts->summarize($adminShift)['expected_cash'], null, $admin);
                 }
                 if ($offset === -1) {
-                    $voided = $sell($water, 1, false, "sandbox-{$period}-void");
+                    $voided = $sell($water, 1, PaymentMethod::Cash, "sandbox-{$period}-void");
                     $reversals->reverse($voided, SaleReversalType::Void, $admin, 'Salah input (sandbox)', null, "sandbox-{$period}-void");
 
                     app(PurchaseService::class)->create([
@@ -244,6 +254,18 @@ class BridgingSandboxSeeder extends Seeder
                         ['product_id' => $water->id, 'counted_quantity' => $water->refresh()->stock_on_hand],
                     ], $admin);
                     $stocktakes->confirm($stocktake, $admin);
+                }
+
+                if ($offset === 0 && $tenors !== []) {
+                    $credit = fn (Sale $sale): StoreCredit => StoreCredit::query()->where('sale_id', $sale->id)->firstOrFail();
+                    $running = $sell($sugar, 6, PaymentMethod::Credit, "sandbox-{$period}-kredit-berjalan", max($tenors));
+                    $credits->payInstallment($credit($running), $admin, 'sandbox-kredit-berjalan-1');
+                    $paidOff = $sell($noodle, 20, PaymentMethod::Credit, "sandbox-{$period}-kredit-lunas", min($tenors));
+                    for ($n = 1; $n <= min($tenors); $n++) {
+                        $credits->payInstallment($credit($paidOff), $admin, "sandbox-kredit-lunas-{$n}");
+                    }
+                    $cancelled = $sell($water, 10, PaymentMethod::Credit, "sandbox-{$period}-kredit-batal", min($tenors));
+                    $reversals->reverse($cancelled, SaleReversalType::Void, $admin, 'Salah input (sandbox)', null, "sandbox-{$period}-kredit-batal");
                 }
 
                 $shifts->close($shift, $shifts->summarize($shift)['expected_cash'], null, $cashier);
