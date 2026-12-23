@@ -9,9 +9,10 @@
 # tidak melayani kode/skema setengah jadi; perbaiki lalu jalankan ulang, atau `php artisan up` secara manual.
 #
 # Lokasi dan nama dapat diubah lewat variabel lingkungan:
-#   DEPLOY_DIR_DEV / DEPLOY_DIR_PROD     direktori API   (bawaan /var/www/koperasi-dev/api, /var/www/koperasi/api)
+#   DEPLOY_DIR_DEV / DEPLOY_DIR_PROD     direktori API   (bawaan /var/www/koperasi-api-dev, /var/www/koperasi-api)
 #   DEPLOY_URL_DEV / DEPLOY_URL_PROD     URL dasar        (bawaan https://dev.koperasi.example, https://koperasi.example)
 #   DEPLOY_QUEUE_DEV / DEPLOY_QUEUE_PROD program supervisor (bawaan koperasi-dev-queue, koperasi-queue)
+#   DEPLOY_PHP                           perintah PHP     (bawaan php8.3; `php` di server bersama bisa versi lain)
 set -euo pipefail
 
 usage() {
@@ -23,7 +24,7 @@ target="${1:-}"
 case "$target" in
     dev)
         ref="${2:-main}"
-        dir="${DEPLOY_DIR_DEV:-/var/www/koperasi-dev/api}"
+        dir="${DEPLOY_DIR_DEV:-/var/www/koperasi-api-dev}"
         url="${DEPLOY_URL_DEV:-https://dev.koperasi.example}"
         queue="${DEPLOY_QUEUE_DEV:-koperasi-dev-queue}"
         expected_env="sandbox"
@@ -31,7 +32,7 @@ case "$target" in
     prod)
         ref="${2:-}"
         [[ "$ref" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Prod hanya dari tag rilis vX.Y.Z." >&2; usage; }
-        dir="${DEPLOY_DIR_PROD:-/var/www/koperasi/api}"
+        dir="${DEPLOY_DIR_PROD:-/var/www/koperasi-api}"
         url="${DEPLOY_URL_PROD:-https://koperasi.example}"
         queue="${DEPLOY_QUEUE_PROD:-koperasi-queue}"
         expected_env="production"
@@ -40,6 +41,9 @@ case "$target" in
         usage
         ;;
 esac
+
+php="${DEPLOY_PHP:-php8.3}"
+composer="$(command -v composer)"
 
 cd "$dir"
 
@@ -56,7 +60,7 @@ if [[ "$target" == "prod" ]]; then
 fi
 
 echo "==> $target: $(git describe --tags --always) -> $ref"
-php artisan down --retry=30
+"$php" artisan down --retry=30
 
 if [[ "$target" == "prod" ]]; then
     git checkout --quiet --detach "refs/tags/$ref"
@@ -65,10 +69,10 @@ else
     git merge --ff-only --quiet "origin/$ref"
 fi
 
-composer install --no-dev --optimize-autoloader --no-interaction
-php artisan migrate --force
-php artisan optimize
-php artisan up
+"$php" "$composer" install --no-dev --optimize-autoloader --no-interaction
+"$php" artisan migrate --force
+"$php" artisan optimize
+"$php" artisan up
 
 sudo supervisorctl restart "$queue:*"
 

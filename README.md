@@ -356,7 +356,7 @@ Khusus admin.
 - **Backup harian** dijalankan scheduler pukul 01.00 WIB lewat `php artisan backup:database` (mysqldump + gzip, retensi `BACKUP_KEEP_DAYS`).
 - **Uji restore mingguan** lewat `php artisan backup:verify`, ke database sementara.
 - **Health check** `/api/v1/health` menampilkan `backup: ok | stale | missing`.
-- **Deployment** (Nginx, PHP-FPM, cron, supervisor, SSL, `.env` production, restore) dijelaskan di [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Deployment** (Apache, PHP-FPM, cron, supervisor, SSL, `.env` production, restore) dijelaskan di [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - **Data contoh** untuk lokal/staging: `php artisan db:seed --class=DemoSeeder`. Ditolak di production.
 
 Di lokal Windows, arahkan `BACKUP_MYSQLDUMP_PATH` dan `BACKUP_MYSQL_PATH` ke `C:\wamp64\bin\mysql\mysql9.1.0\bin\mysqldump.exe` dan `...\mysql.exe`. Test backup otomatis di-skip bila klien tersebut tidak ada.
