@@ -204,6 +204,7 @@ class ReportController extends Controller
                     Column::money('saldo', 'Saldo', fn (Sale $s) => $paid($s, 'wallet'))->csvOnly(),
                     Column::money('hpp', 'HPP', fn (Sale $s) => (int) $s->getAttribute('cost'))->csvOnly(),
                     Column::money('laba_kotor', 'Laba kotor', $profit)->csvOnly(),
+                    Column::money('kredit', 'Kredit', fn (Sale $s) => $paid($s, 'credit'))->csvOnly(),
                 ], $query)
                 ->csvOrder('nomor', 'waktu', 'sumber', 'status', 'kasir', 'no_anggota', 'pesanan', 'subtotal', 'diskon', 'total', 'tunai', 'qris', 'saldo', 'hpp', 'laba_kotor')
                 ->note('Baris total menjumlahkan semua transaksi yang tampil, termasuk void/retur; penjualan selesai ada di ringkasan.')
@@ -216,7 +217,7 @@ class ReportController extends Controller
             /**
              * `gross_profit` nol untuk transaksi yang di-void/diretur.
              *
-             * @var list<array{id: int, number: string, completed_at: string, source: string, status: string, cashier: array{id: int, name: string}, member: array{id: int, member_number: string, name: string}|null, order_number: string|null, subtotal: int, discount: int, total: int, payments: array{cash: int, qris: int, wallet: int}, cost: int, gross_profit: int}>
+             * @var list<array{id: int, number: string, completed_at: string, source: string, status: string, cashier: array{id: int, name: string}, member: array{id: int, member_number: string, name: string}|null, order_number: string|null, subtotal: int, discount: int, total: int, payments: array{cash: int, qris: int, wallet: int, credit: int}, cost: int, gross_profit: int}>
              */
             'data' => array_map(fn (Sale $s) => [
                 'id' => $s->id,
@@ -230,7 +231,7 @@ class ReportController extends Controller
                 'subtotal' => $s->subtotal,
                 'discount' => $s->discount_amount,
                 'total' => $s->total,
-                'payments' => ['cash' => $paid($s, 'cash'), 'qris' => $paid($s, 'qris'), 'wallet' => $paid($s, 'wallet')],
+                'payments' => ['cash' => $paid($s, 'cash'), 'qris' => $paid($s, 'qris'), 'wallet' => $paid($s, 'wallet'), 'credit' => $paid($s, 'credit')],
                 'cost' => (int) $s->getAttribute('cost'),
                 'gross_profit' => $s->status === SaleStatus::Completed ? $s->total - (int) $s->getAttribute('cost') : 0,
             ], $page->items()),

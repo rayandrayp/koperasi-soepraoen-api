@@ -7,14 +7,17 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SaleSource;
 use App\Enums\SaleStatus;
+use App\Enums\StocktakeStatus;
 use App\Enums\StoreCreditStatus;
 use App\Http\Support\ReportRange;
 use App\Models\Member;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
+use App\Models\StocktakeItem;
 use App\Models\Wallet;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -172,6 +175,45 @@ class ReportService
             ->selectRaw('s.transactions, s.total, COALESCE(p.cash, 0) AS cash, COALESCE(p.wallet, 0) AS wallet, COALESCE(p.qris, 0) AS qris, COALESCE(p.credit, 0) AS credit, COALESCE(j.service, 0) AS service')
             ->orderBy('members.name')
             ->orderBy('members.id');
+    }
+
+    /**
+     * Riwayat pembelian (format PUSKOPAD): menambah `item_quantity`, `cost_value`, dan `selling_value` (qty × harga jual
+     * produk saat ini) ke query pembelian. Urut tanggal pembelian.
+     *
+     * @param  Builder<Purchase>  $query
+     * @return Builder<Purchase>
+     */
+    public function purchaseHistory(Builder $query): Builder
+    {
+        $sellingValue = DB::table('purchase_items')
+            ->join('products', 'products.id', '=', 'purchase_items.product_id')
+            ->whereColumn('purchase_items.purchase_id', 'purchases.id')
+            ->selectRaw('COALESCE(SUM(purchase_items.quantity * products.selling_price), 0)');
+
+        return $query->withSum('items as item_quantity', 'quantity')
+            ->withSum('items as cost_value', 'subtotal')
+            ->selectSub($sellingValue, 'selling_value')
+            ->orderBy('purchased_on')
+            ->orderBy('id');
+    }
+
+    /**
+     * Barang dari opname yang dikonfirmasi dalam rentang, dengan `stocktake_number`, `confirmed_at`, dan `counter_name`.
+     *
+     * @return Builder<StocktakeItem>
+     */
+    public function stocktakeItems(ReportRange $range): Builder
+    {
+        return StocktakeItem::query()
+            ->join('stocktakes', 'stocktakes.id', '=', 'stocktake_items.stocktake_id')
+            ->join('users', 'users.id', '=', 'stocktake_items.counted_by')
+            ->with('product')
+            ->select('stocktake_items.*', 'stocktakes.number AS stocktake_number', 'stocktakes.confirmed_at AS confirmed_at', 'users.name AS counter_name')
+            ->where('stocktakes.status', StocktakeStatus::Confirmed->value)
+            ->whereBetween('stocktakes.confirmed_at', [$range->startUtc(), $range->endUtc()])
+            ->orderBy('stocktakes.confirmed_at')
+            ->orderBy('stocktake_items.id');
     }
 
     /**

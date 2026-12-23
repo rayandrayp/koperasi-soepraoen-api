@@ -2,6 +2,11 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.24.0 — 2026-12-23 (kredit belanja di laporan transaksi)
+
+**Diperbaiki**
+- `GET /reports/sales/transactions`: `payments.credit` (JSON) dan kolom `kredit` (CSV, di akhir). Sebelumnya pembayaran kredit belanja tidak muncul, sehingga jumlah pembayaran bisa lebih kecil dari `total`.
+
 ## 0.23.0 — 2026-12-23 (laporan dan impor kredit belanja, KB3)
 
 Laporan kredit belanja format PUSKOPAD, kartu angsuran, kwitansi, dan impor kredit lama. Rincian keputusan di `docs/ASUMSI.md`, bagian KB3.

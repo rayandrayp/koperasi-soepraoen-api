@@ -649,6 +649,19 @@ Kontrak bridging 0.2.0. Kontrak API utama tidak berubah. B5 dikerjakan sebelum B
 - Data simpanan, pinjaman, potongan, dan toko untuk sandbox ditambahkan di B2–B4 bersama endpointnya.
 
 **Belum bisa dicentang dari sisi kode:** "PUSKOPAD berhasil memanggil semua endpoint di dev" dan "checklist go-live disetujui pengurus". Keduanya menunggu instans dev terpasang dan konfirmasi dari pihak luar.
+## B4a — toko di API bridging (rencana disetujui pemilik proyek, 2026-12-23)
+
+Kontrak bridging 0.6.0, kontrak API 0.24.0. Dikerjakan sebelum K1 terjawab. Kredit belanja menyusul di B4b.
+
+- Laporan per bulan memakai query `ReportService` yang sama dengan API utama; query riwayat pembelian dan opname dipindah ke sana. Respons utuh tanpa halaman, karena satu bulan dibatasi jumlah anggota, barang, atau faktur.
+- `closed` = bulan sudah lewat (WIB), bukan terkunci: retur, pembatalan faktur, dan faktur mundur masih mengubah angkanya.
+- Rincian barang per transaksi tidak dikirim, karena menunjukkan isi belanja tiap anggota. Ditambahkan hanya bila PUSKOPAD membutuhkannya.
+- Persediaan hanya posisi saat ini, karena harga beli lama tidak tersimpan. Hanya barang aktif, sama dengan laporan.
+- Kupon 0; metode bayar dan jatuh tempo pembelian null, karena belum dicatat.
+- `sales.updated_at` hanya berubah saat void atau retur (model menolak perubahan lain), jadi cukup untuk sinkron. Indeks `updated_at, id` ditambahkan.
+- Seeder sandbox: data demo kini bertanggal awal dua bulan lalu, agar stok dan saldo awal mendahului transaksi. Anggota demo 21010001 diberi PIN 135790 untuk pembayaran saldo.
+- Laporan transaksi API utama kini memuat pembayaran kredit belanja, yang sebelumnya terlewat sejak KB1.
+
 ## Perbaikan bridging: celah sinkron dan field USIPA (disetujui pemilik proyek, 2026-12-23)
 
 Kontrak bridging 0.5.0.

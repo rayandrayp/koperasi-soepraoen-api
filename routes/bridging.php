@@ -6,6 +6,7 @@ use App\Http\Controllers\Bridging\MasterDataController;
 use App\Http\Controllers\Bridging\MemberController;
 use App\Http\Controllers\Bridging\PingController;
 use App\Http\Controllers\Bridging\SavingsController;
+use App\Http\Controllers\Bridging\StoreController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -36,4 +37,14 @@ Route::middleware('bridging.scope:loans')->group(function () {
 
 Route::middleware('bridging.scope:deductions')->group(function () {
     Route::get('/deductions', [DeductionController::class, 'index'])->name('deductions.index');
+});
+
+Route::middleware('bridging.scope:store')->prefix('store')->name('store.')->group(function () {
+    Route::get('/monthly', [StoreController::class, 'monthly'])->name('monthly');
+    Route::get('/member-purchases', [StoreController::class, 'memberPurchases'])->name('member-purchases');
+    Route::get('/products-sold', [StoreController::class, 'productsSold'])->name('products-sold');
+    Route::get('/purchases', [StoreController::class, 'purchases'])->name('purchases');
+    Route::get('/stocktakes', [StoreController::class, 'stocktakes'])->name('stocktakes');
+    Route::get('/stock', [StoreController::class, 'stock'])->name('stock');
+    Route::get('/sales', [StoreController::class, 'sales'])->name('sales');
 });

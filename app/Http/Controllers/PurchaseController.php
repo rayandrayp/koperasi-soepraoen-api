@@ -15,6 +15,7 @@ use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\PurchaseService;
+use App\Services\ReportService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -26,7 +27,7 @@ class PurchaseController extends Controller
 {
     private const RELATIONS = ['supplier', 'items.product', 'creator', 'voider'];
 
-    public function __construct(private readonly PurchaseService $purchases) {}
+    public function __construct(private readonly PurchaseService $purchases, private readonly ReportService $reports) {}
 
     /**
      * Daftar pembelian
@@ -116,16 +117,7 @@ class PurchaseController extends Controller
      */
     private function historyReport(ListPurchasesRequest $request, Builder $query, ?string $status): Report
     {
-        $sellingValue = DB::table('purchase_items')
-            ->join('products', 'products.id', '=', 'purchase_items.product_id')
-            ->whereColumn('purchase_items.purchase_id', 'purchases.id')
-            ->selectRaw('COALESCE(SUM(purchase_items.quantity * products.selling_price), 0)');
-
-        $query->withSum('items as item_quantity', 'quantity')
-            ->withSum('items as cost_value', 'subtotal')
-            ->selectSub($sellingValue, 'selling_value')
-            ->orderBy('purchased_on')
-            ->orderBy('id');
+        $query = $this->reports->purchaseHistory($query);
 
         $totals = DB::query()->fromSub((clone $query)->reorder()->toBase(), 'p')
             ->selectRaw('COUNT(*) AS purchases, COALESCE(SUM(total_amount), 0) AS total, COALESCE(SUM(selling_value), 0) AS selling, COALESCE(SUM(cost_value), 0) AS cost')

@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "description": "API baca-saja untuk PUSKOPAD. Autentikasi: header `Authorization: Bearer <token>` milik klien integrasi; IP pemanggil harus terdaftar. Rincian: docs/RENCANA-BRIDGING.md dan docs/CHANGELOG-BRIDGING.md."
     },
     "servers": [
@@ -1525,7 +1525,7 @@
                                                 "api_version": {
                                                     "type": "string",
                                                     "description": "Versi kontrak API bridging.",
-                                                    "const": "0.5.0"
+                                                    "const": "0.6.0"
                                                 }
                                             },
                                             "required": [
@@ -1893,6 +1893,1388 @@
                                             "type": "array",
                                             "items": {
                                                 "$ref": "#/components/schemas/BridgingSavingsTransactionResource"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima dikurangi 5 menit (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor",
+                                                "has_more",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/store/monthly": {
+            "get": {
+                "operationId": "bridging.store.monthly",
+                "description": "Penjualan bersih per cara bayar, HPP, qty terjual, pembelian/kulakan, dan jasa; sama dengan Laporan\nRekapitulasi Bulanan Toko. Cakupan: `store`.\nError: `PERIOD_NOT_CLOSED` (409) untuk bulan berjalan tanpa `include_open=1`.",
+                "summary": "Rekap bulanan toko",
+                "tags": [
+                    "Store"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "description": "Bulan laporan (YYYY-MM, WIB); tidak boleh di masa depan.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "include_open",
+                        "in": "query",
+                        "description": "`1` untuk menerima bulan berjalan (angka sementara).",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "transactions": {
+                                                    "type": "integer"
+                                                },
+                                                "sales": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": "integer"
+                                                        },
+                                                        "cash": {
+                                                            "type": "integer"
+                                                        },
+                                                        "credit": {
+                                                            "type": "integer"
+                                                        },
+                                                        "coupon": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "wallet": {
+                                                            "type": "integer"
+                                                        },
+                                                        "transfer": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "total",
+                                                        "cash",
+                                                        "credit",
+                                                        "coupon",
+                                                        "wallet",
+                                                        "transfer"
+                                                    ]
+                                                },
+                                                "cost": {
+                                                    "type": "integer"
+                                                },
+                                                "quantity": {
+                                                    "type": "integer"
+                                                },
+                                                "purchases": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "total": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "total"
+                                                    ]
+                                                },
+                                                "service": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "transactions",
+                                                "sales",
+                                                "cost",
+                                                "quantity",
+                                                "purchases",
+                                                "service"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "period_status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "closed",
+                                                        "open"
+                                                    ]
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "period_status",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/store/member-purchases": {
+            "get": {
+                "operationId": "bridging.store.member-purchases",
+                "description": "Anggota dengan minimal satu transaksi selesai pada bulan itu; sama dengan Laporan Rekapitulasi Belanja Anggota.\nTransaksi tanpa anggota tidak masuk. Cakupan: `store`.\nError: `PERIOD_NOT_CLOSED` (409) untuk bulan berjalan tanpa `include_open=1`.",
+                "summary": "Rekap belanja per anggota",
+                "tags": [
+                    "Store"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "description": "Bulan laporan (YYYY-MM, WIB); tidak boleh di masa depan.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "include_open",
+                        "in": "query",
+                        "description": "`1` untuk menerima bulan berjalan (angka sementara).",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "member_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "member_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "usipa_customer_id": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "rank": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "transactions": {
+                                                        "type": "integer"
+                                                    },
+                                                    "cash": {
+                                                        "type": "integer"
+                                                    },
+                                                    "credit": {
+                                                        "type": "integer"
+                                                    },
+                                                    "coupon": {
+                                                        "type": "integer"
+                                                    },
+                                                    "wallet": {
+                                                        "type": "integer"
+                                                    },
+                                                    "transfer": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total": {
+                                                        "type": "integer"
+                                                    },
+                                                    "service": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "member_id",
+                                                    "member_number",
+                                                    "usipa_customer_id",
+                                                    "name",
+                                                    "rank",
+                                                    "transactions",
+                                                    "cash",
+                                                    "credit",
+                                                    "coupon",
+                                                    "wallet",
+                                                    "transfer",
+                                                    "total",
+                                                    "service"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "period_status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "closed",
+                                                        "open"
+                                                    ]
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "period_status",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/store/products-sold": {
+            "get": {
+                "operationId": "bridging.store.products-sold",
+                "description": "Per barang pada bulan itu, urut qty terbanyak; sama dengan Laporan Barang Terjual. Cakupan: `store`.\nError: `PERIOD_NOT_CLOSED` (409) untuk bulan berjalan tanpa `include_open=1`.",
+                "summary": "Barang terjual",
+                "tags": [
+                    "Store"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "description": "Bulan laporan (YYYY-MM, WIB); tidak boleh di masa depan.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "include_open",
+                        "in": "query",
+                        "description": "`1` untuk menerima bulan berjalan (angka sementara).",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "product_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "sku": {
+                                                        "type": "string"
+                                                    },
+                                                    "barcodes": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "category": {
+                                                        "type": "string"
+                                                    },
+                                                    "unit": {
+                                                        "type": "string"
+                                                    },
+                                                    "quantity": {
+                                                        "type": "integer"
+                                                    },
+                                                    "revenue": {
+                                                        "type": "integer"
+                                                    },
+                                                    "cost": {
+                                                        "type": "integer"
+                                                    },
+                                                    "service": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "product_id",
+                                                    "sku",
+                                                    "barcodes",
+                                                    "name",
+                                                    "category",
+                                                    "unit",
+                                                    "quantity",
+                                                    "revenue",
+                                                    "cost",
+                                                    "service"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "period_status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "closed",
+                                                        "open"
+                                                    ]
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "period_status",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/store/purchases": {
+            "get": {
+                "operationId": "bridging.store.purchases",
+                "description": "Faktur aktif dengan tanggal pembelian pada bulan itu; sama dengan Laporan Riwayat Belanja Barang. Faktur yang\ndibatalkan tidak dikirim. `payment_method` dan `due_date` selalu null karena belum dicatat. Cakupan: `store`.\nError: `PERIOD_NOT_CLOSED` (409) untuk bulan berjalan tanpa `include_open=1`.",
+                "summary": "Riwayat pembelian barang (kulakan)",
+                "tags": [
+                    "Store"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "description": "Bulan laporan (YYYY-MM, WIB); tidak boleh di masa depan.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "include_open",
+                        "in": "query",
+                        "description": "`1` untuk menerima bulan berjalan (angka sementara).",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "number": {
+                                                        "type": "string"
+                                                    },
+                                                    "supplier_invoice_number": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "supplier": {
+                                                        "type": "string"
+                                                    },
+                                                    "purchased_on": {
+                                                        "type": "string"
+                                                    },
+                                                    "due_date": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "payment_method": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "quantity": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total": {
+                                                        "type": "integer"
+                                                    },
+                                                    "selling_value": {
+                                                        "type": "integer"
+                                                    },
+                                                    "estimated_service": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "number",
+                                                    "supplier_invoice_number",
+                                                    "supplier",
+                                                    "purchased_on",
+                                                    "due_date",
+                                                    "payment_method",
+                                                    "quantity",
+                                                    "total",
+                                                    "selling_value",
+                                                    "estimated_service"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "period_status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "closed",
+                                                        "open"
+                                                    ]
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "period_status",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/store/stocktakes": {
+            "get": {
+                "operationId": "bridging.store.stocktakes",
+                "description": "Satu baris per barang dari opname yang dikonfirmasi pada bulan itu; sama dengan Laporan Riwayat Stok Opname.\nCakupan: `store`.\nError: `PERIOD_NOT_CLOSED` (409) untuk bulan berjalan tanpa `include_open=1`.",
+                "summary": "Riwayat stok opname",
+                "tags": [
+                    "Store"
+                ],
+                "parameters": [
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "required": true,
+                        "description": "Bulan laporan (YYYY-MM, WIB); tidak boleh di masa depan.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "include_open",
+                        "in": "query",
+                        "description": "`1` untuk menerima bulan berjalan (angka sementara).",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "stocktake_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "confirmed_at": {
+                                                        "type": "string"
+                                                    },
+                                                    "product_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "sku": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "system_quantity": {
+                                                        "type": "integer"
+                                                    },
+                                                    "counted_quantity": {
+                                                        "type": "integer"
+                                                    },
+                                                    "difference": {
+                                                        "type": "integer"
+                                                    },
+                                                    "unit_cost": {
+                                                        "type": "integer"
+                                                    },
+                                                    "unit_price": {
+                                                        "type": "integer"
+                                                    },
+                                                    "difference_cost": {
+                                                        "type": "integer"
+                                                    },
+                                                    "difference_price": {
+                                                        "type": "integer"
+                                                    },
+                                                    "counted_by": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "stocktake_number",
+                                                    "confirmed_at",
+                                                    "product_id",
+                                                    "sku",
+                                                    "name",
+                                                    "system_quantity",
+                                                    "counted_quantity",
+                                                    "difference",
+                                                    "unit_cost",
+                                                    "unit_price",
+                                                    "difference_cost",
+                                                    "difference_price",
+                                                    "counted_by"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "string"
+                                                },
+                                                "period_status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "closed",
+                                                        "open"
+                                                    ]
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "period_status",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/store/stock": {
+            "get": {
+                "operationId": "bridging.store.stock",
+                "description": "Posisi saat ini untuk semua barang aktif, urut `id`; sama dengan Daftar Persediaan Barang. Nominal = stok \u00d7\nharga beli saat ini. Ikuti `meta.next_cursor` sampai `meta.has_more` false. Cakupan: `store`.",
+                "summary": "Persediaan barang",
+                "tags": [
+                    "Store"
+                ],
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "sku": {
+                                                        "type": "string"
+                                                    },
+                                                    "barcodes": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "category": {
+                                                        "type": "string"
+                                                    },
+                                                    "unit": {
+                                                        "type": "string"
+                                                    },
+                                                    "stock": {
+                                                        "type": "integer"
+                                                    },
+                                                    "purchase_price": {
+                                                        "type": "integer"
+                                                    },
+                                                    "selling_price": {
+                                                        "type": "integer"
+                                                    },
+                                                    "stock_value": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "sku",
+                                                    "barcodes",
+                                                    "name",
+                                                    "category",
+                                                    "unit",
+                                                    "stock",
+                                                    "purchase_price",
+                                                    "selling_price",
+                                                    "stock_value"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor",
+                                                "has_more",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/store/sales": {
+            "get": {
+                "operationId": "bridging.store.sales",
+                "description": "Urut `updated_at, id`, tanpa rincian barang. Void dan retur mengubah `status` transaksi asal, sehingga barisnya\nterkirim ulang. Sinkron pertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai `meta.has_more` false.\nSimpan `meta.server_time` dari **halaman pertama** sebagai `updated_since` sinkron berikutnya. `server_time`\ndimundurkan 5 menit, jadi sebagian baris terkirim ulang; simpan dengan upsert per `id`. Cakupan: `store`.",
+                "summary": "Transaksi penjualan (sinkron bertahap)",
+                "tags": [
+                    "Store"
+                ],
+                "parameters": [
+                    {
+                        "name": "updated_since",
+                        "in": "query",
+                        "description": "Hanya transaksi yang berubah pada/sesudah waktu ini (ISO 8601). Isi dengan `meta.server_time` halaman pertama sinkron sebelumnya.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya; kirim ulang filter yang sama.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SaleStatus"
+                        }
+                    },
+                    {
+                        "name": "member_number",
+                        "in": "query",
+                        "description": "Hanya transaksi satu anggota (NRP).",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 50
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `BridgingSaleResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/BridgingSaleResource"
                                             }
                                         },
                                         "meta": {
@@ -2433,6 +3815,129 @@
                 ],
                 "title": "BridgingRankResource"
             },
+            "BridgingSaleResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string",
+                        "description": "Nomor struk."
+                    },
+                    "completed_at": {
+                        "type": "string",
+                        "description": "Waktu transaksi (ISO 8601 UTC); menentukan bulan laporannya."
+                    },
+                    "source": {
+                        "description": "`kasir` atau `online`.",
+                        "$ref": "#/components/schemas/SaleSource"
+                    },
+                    "status": {
+                        "description": "`completed`, `voided` (dibatalkan), atau `returned` (diretur). Hanya `completed` yang dihitung di laporan.",
+                        "$ref": "#/components/schemas/SaleStatus"
+                    },
+                    "reversed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Waktu void atau retur (ISO 8601 UTC)."
+                    },
+                    "cashier": {
+                        "type": "string"
+                    },
+                    "member_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Null untuk transaksi tanpa anggota."
+                    },
+                    "member_number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "usipa_customer_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "subtotal": {
+                        "type": "integer"
+                    },
+                    "discount": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "payments": {
+                        "type": "object",
+                        "description": "Jumlah per cara bayar; `transfer` = QRIS, `wallet` = saldo anggota, `credit` = kredit belanja, `coupon` 0 sampai fiturnya ada.",
+                        "properties": {
+                            "cash": {
+                                "type": "integer"
+                            },
+                            "credit": {
+                                "type": "integer"
+                            },
+                            "coupon": {
+                                "type": "integer",
+                                "const": 0
+                            },
+                            "wallet": {
+                                "type": "integer"
+                            },
+                            "transfer": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "cash",
+                            "credit",
+                            "coupon",
+                            "wallet",
+                            "transfer"
+                        ]
+                    },
+                    "cost": {
+                        "type": "integer",
+                        "description": "HPP: harga beli saat transaksi \u00d7 qty."
+                    },
+                    "service": {
+                        "type": "integer",
+                        "description": "Jasa: total \u2212 HPP; 0 untuk transaksi yang dibatalkan atau diretur."
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "description": "Waktu perubahan terakhir, termasuk karena void atau retur (ISO 8601 UTC)."
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "completed_at",
+                    "source",
+                    "status",
+                    "reversed_at",
+                    "cashier",
+                    "member_id",
+                    "member_number",
+                    "usipa_customer_id",
+                    "subtotal",
+                    "discount",
+                    "total",
+                    "payments",
+                    "cost",
+                    "service",
+                    "updated_at"
+                ],
+                "title": "BridgingSaleResource"
+            },
             "BridgingSatkerResource": {
                 "type": "object",
                 "properties": {
@@ -2576,6 +4081,25 @@
                     "deceased"
                 ],
                 "title": "MembershipStatus"
+            },
+            "SaleSource": {
+                "type": "string",
+                "description": "Asal penjualan. `online` dipakai pesanan online (M6).\n",
+                "enum": [
+                    "kasir",
+                    "online"
+                ],
+                "title": "SaleSource"
+            },
+            "SaleStatus": {
+                "type": "string",
+                "description": "Status penjualan. `voided` dan `returned` hanya bisa dicapai dari `completed`, satu kali.\n",
+                "enum": [
+                    "completed",
+                    "voided",
+                    "returned"
+                ],
+                "title": "SaleStatus"
             },
             "SavingKind": {
                 "type": "string",

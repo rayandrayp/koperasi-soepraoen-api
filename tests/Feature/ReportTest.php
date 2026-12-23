@@ -116,7 +116,7 @@ it('mendaftar transaksi termasuk yang di-void dengan rincian pembayaran', functi
         ->assertJsonPath('meta.total', 4)
         ->assertJsonPath('data.0.status', 'voided')
         ->assertJsonPath('data.0.gross_profit', 0)
-        ->assertJsonPath('data.1.payments', ['cash' => 32000, 'qris' => 0, 'wallet' => 0])
+        ->assertJsonPath('data.1.payments', ['cash' => 32000, 'qris' => 0, 'wallet' => 0, 'credit' => 0])
         ->assertJsonPath('data.1.cost', 20000)
         ->assertJsonPath('data.3.payments.wallet', 5000)
         ->assertJsonPath('data.3.member.member_number', $this->member->member_number);

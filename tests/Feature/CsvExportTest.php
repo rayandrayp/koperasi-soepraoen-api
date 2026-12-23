@@ -59,9 +59,9 @@ it('mengekspor laporan penjualan, produk, transaksi, dan saldo', function () {
 
     $transactions = csvRows($this->get('/api/v1/reports/sales/transactions?format=csv')->assertOk());
     // Kolom lama tetap di urutan semula; kolom baru E2 ditambahkan di akhir.
-    expect($transactions[0])->toBe(['nomor', 'waktu', 'sumber', 'status', 'kasir', 'no_anggota', 'pesanan', 'subtotal', 'diskon', 'total', 'tunai', 'qris', 'saldo', 'hpp', 'laba_kotor', 'pelanggan', 'pembayaran'])
+    expect($transactions[0])->toBe(['nomor', 'waktu', 'sumber', 'status', 'kasir', 'no_anggota', 'pesanan', 'subtotal', 'diskon', 'total', 'tunai', 'qris', 'saldo', 'hpp', 'laba_kotor', 'pelanggan', 'pembayaran', 'kredit'])
         ->and(array_slice($transactions[1], 1, 4))->toBe(['2026-12-10 23:30:00', 'kasir', 'completed', 'Kasir Satu'])
-        ->and(array_slice($transactions[1], 9))->toBe(['32000', '32000', '0', '0', '20000', '12000', 'Umum', 'Tunai']);
+        ->and(array_slice($transactions[1], 9))->toBe(['32000', '32000', '0', '0', '20000', '12000', 'Umum', 'Tunai', '0']);
 
     expect(csvRows($this->get('/api/v1/reports/wallets?format=csv')->assertOk())[1])
         ->toBe([$this->member->member_number, $this->member->name, $this->member->workUnit->name, 'active', '25000', '0', '25000']);

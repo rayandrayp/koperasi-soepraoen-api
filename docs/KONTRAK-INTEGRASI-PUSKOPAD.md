@@ -1,6 +1,6 @@
 # Kontrak integrasi API bridging Koperasi RS Tk.II dr. Soepraoen untuk PUSKOPAD
 
-Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.5.0**.
+Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.6.0**.
 
 Rujukan resmi:
 - skema lengkap setiap endpoint: `docs/bridging-openapi.json` (OpenAPI 3.1), juga tersedia interaktif di `https://dev.koperasi.example/docs/bridging` (hanya instans dev);
@@ -12,7 +12,7 @@ Domain di dokumen ini masih contoh (`koperasi.example`); alamat sebenarnya diber
 
 - API **baca-saja** (hanya `GET`), JSON UTF-8.
 - Uang berupa integer rupiah. Waktu dalam ISO 8601 UTC (`2026-12-22T03:00:00Z`). Tanggal tanpa jam berupa `YYYY-MM-DD`.
-- Data saat ini: anggota, master pangkat, master satker, simpanan (saldo dan mutasi), pinjaman (beserta jadwal dan pembayaran), dan daftar potongan gaji. Data toko menyusul.
+- Data saat ini: anggota, master pangkat, master satker, simpanan (saldo dan mutasi), pinjaman (beserta jadwal dan pembayaran), daftar potongan gaji, dan toko (laporan bulanan, persediaan, transaksi). Rincian kredit belanja menyusul.
 - Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Field baru bisa ditambahkan di v1, jadi **abaikan field yang tidak dikenal**.
 
 ## 2. Lingkungan
@@ -20,7 +20,7 @@ Domain di dokumen ini masih contoh (`koperasi.example`); alamat sebenarnya diber
 | | Dev / sandbox | Prod |
 |---|---|---|
 | Base URL | `https://dev.koperasi.example/api/bridging/v1` | `https://koperasi.example/api/bridging/v1` |
-| Data | sintetis (50 anggota fiktif beserta simpanan, pinjaman, dan potong gaji), bisa direset kapan saja | data koperasi |
+| Data | sintetis (50 anggota fiktif beserta simpanan, pinjaman, potong gaji, dan transaksi toko), bisa direset kapan saja | data koperasi |
 | Token | diawali `<id>|rstdev_` | diawali `<id>|rstprod_` |
 | IP pemanggil | semua IP diterima | hanya IP server PUSKOPAD yang didaftarkan |
 | `GET /ping` → `environment` | `sandbox` | `production` |
@@ -39,7 +39,7 @@ Accept: application/json
 ```
 
 - Kirim token **utuh**, termasuk bagian `<id>|` di depannya.
-- Token punya **cakupan**. Saat ini yang dipakai: `members` (anggota dan master), `savings` (simpanan), `loans` (pinjaman), dan `deductions` (daftar potongan). `GET /ping` tidak butuh cakupan.
+- Token punya **cakupan**. Saat ini yang dipakai: `members` (anggota dan master), `savings` (simpanan), `loans` (pinjaman), `deductions` (daftar potongan), dan `store` (toko). `GET /ping` tidak butuh cakupan.
 - Token punya **masa berlaku** (bawaan 365 hari); lihat `token_expires_at` di `GET /ping`.
 - Di prod, permintaan hanya diterima dari IP yang didaftarkan koperasi.
 - Batas permintaan: **60 per menit per klien**. Bila terlewati, server menjawab 429 dengan header `Retry-After` (detik).
@@ -60,6 +60,13 @@ Accept: application/json
 | `GET /loans/{number}/installments` | `loans` | jadwal angsuran satu pinjaman |
 | `GET /loan-payments` | `loans` | pembayaran pinjaman, sinkron bertahap (§5). Filter `loan_number` |
 | `GET /deductions?period=YYYY-MM` | `deductions` | daftar potongan gaji per anggota satu periode, beserta realisasinya bila sudah diposting |
+| `GET /store/monthly?period=YYYY-MM` | `store` | rekap bulanan toko |
+| `GET /store/member-purchases?period=YYYY-MM` | `store` | rekap belanja per anggota |
+| `GET /store/products-sold?period=YYYY-MM` | `store` | barang terjual |
+| `GET /store/purchases?period=YYYY-MM` | `store` | riwayat pembelian barang (kulakan) |
+| `GET /store/stocktakes?period=YYYY-MM` | `store` | riwayat stok opname per barang |
+| `GET /store/stock` | `store` | persediaan barang aktif saat ini |
+| `GET /store/sales` | `store` | transaksi penjualan, sinkron bertahap (§5). Filter `status`, `member_number` |
 
 **Field anggota**
 
@@ -146,13 +153,45 @@ Daftar potongan gaji simpan pinjam yang dikirim koperasi ke bagian keuangan; ang
 - Realisasi (`realization`, `outcome`, `failure_reason`, `meta.realization`) hanya diisi untuk periode `closed`. `outcome`: `paid`, `failed` (menjadi tunggakan), atau `skipped` (sudah dibayar dengan cara lain atau kredit dibatalkan).
 - `meta.totals` berisi total seluruh periode. Halaman memakai `cursor` dan `limit` seperti §5. Periode tanpa daftar potongan dijawab 404.
 
+**Toko, per bulan** (`/store/monthly`, `/store/member-purchases`, `/store/products-sold`, `/store/purchases`, `/store/stocktakes`)
+
+Angkanya sama dengan laporan toko format PUSKOPAD untuk bulan yang sama. Setiap respons berisi seluruh data bulan itu, tanpa halaman.
+
+- `meta.period_status`: `closed` untuk bulan yang sudah lewat (WIB), `open` untuk bulan berjalan. Bulan berjalan ditolak 409 `PERIOD_NOT_CLOSED`, kecuali diberi `include_open=1`.
+- **`closed` di toko tidak berarti terkunci.** Retur sesudah pergantian bulan, pembatalan faktur, atau faktur yang dicatat mundur masih mengubah angka bulan itu. Ambil ulang bulan sebelumnya beberapa kali di awal bulan berikutnya.
+- Cara bayar: `cash` tunai, `credit` kredit belanja potong gaji, `wallet` saldo anggota, `transfer` QRIS, `coupon` selalu 0 (belum ada).
+- `cost` = HPP (harga beli saat transaksi × qty), `service` = jasa (penjualan − HPP). Hanya transaksi selesai yang dihitung.
+- `/store/member-purchases` hanya memuat transaksi milik anggota, jadi jumlahnya bisa lebih kecil dari `/store/monthly`.
+- `/store/purchases`: `payment_method` dan `due_date` selalu null karena belum dicatat koperasi. `selling_value` memakai harga jual saat permintaan diterima.
+- `/store/stocktakes`: `difference` = stok fisik − stok sistem; `difference_cost` dan `difference_price` = selisih × HPP dan × harga jual.
+
+**Persediaan** (`GET /store/stock`): `id` (kunci), `sku`, `barcodes[]`, `name`, `category`, `unit`, `stock`, `purchase_price` (HPP), `selling_price` (HPJ), `stock_value` (stok × HPP). Posisi saat permintaan diterima; posisi tanggal lampau tidak tersedia. Halaman memakai `cursor` dan `limit` seperti §5, tanpa `updated_since`.
+
+**Transaksi penjualan** (`GET /store/sales`)
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `id`, `number` | integer, string | ID (**kunci**) dan nomor struk |
+| `completed_at` | ISO 8601 UTC | waktu transaksi; menentukan bulan laporannya |
+| `source` | string | `kasir` atau `online` |
+| `status` | string | `completed`, `voided` (dibatalkan), `returned` (diretur) |
+| `reversed_at` | ISO 8601 UTC\|null | waktu void atau retur |
+| `cashier` | string | nama kasir |
+| `member_id`, `member_number`, `usipa_customer_id` | | null untuk transaksi tanpa anggota |
+| `subtotal`, `discount`, `total` | integer | rupiah |
+| `payments` | objek | `cash`, `credit`, `coupon`, `wallet`, `transfer` |
+| `cost`, `service` | integer | HPP dan jasa; `service` 0 bila dibatalkan atau diretur |
+| `updated_at` | ISO 8601 UTC | berubah saat void atau retur |
+
+Rincian barang per transaksi tidak dikirim. Void dan retur selalu untuk seluruh transaksi dan muncul sebagai baris yang sama dengan `status` baru.
+
 ## 5. Sinkron bertahap
 
-`GET /members`, `GET /savings/transactions`, `GET /loans`, dan `GET /loan-payments` tidak memakai nomor halaman, karena nomor halaman bisa melompati baris yang berubah di tengah sinkron. Gantinya:
+`GET /members`, `GET /savings/transactions`, `GET /loans`, `GET /loan-payments`, dan `GET /store/sales` tidak memakai nomor halaman, karena nomor halaman bisa melompati baris yang berubah di tengah sinkron. Gantinya:
 
 | Parameter | Keterangan |
 |---|---|
-| `updated_since` | hanya baris dengan `updated_at` (anggota, pinjaman) atau `created_at` (mutasi, pembayaran) **pada atau sesudah** waktu ini (ISO 8601; zona apa pun) |
+| `updated_since` | hanya baris dengan `updated_at` (anggota, pinjaman, transaksi toko) atau `created_at` (mutasi, pembayaran) **pada atau sesudah** waktu ini (ISO 8601; zona apa pun) |
 | `cursor` | `meta.next_cursor` dari halaman sebelumnya |
 | `limit` | 1–500 baris per halaman, bawaan 100 |
 
@@ -175,7 +214,7 @@ Urutan selalu `updated_at` (mutasi dan pembayaran: `created_at`), lalu `id`. Alu
 
 Baris yang berubah di tengah sinkron pindah ke ujung urutan, sehingga tetap terambil di halaman berikutnya. Anggota tidak pernah dihapus dari RST; anggota yang keluar berubah `membership_status`-nya.
 
-Di keempat endpoint ini `meta.server_time` **dimundurkan 5 menit**. Perubahan yang sedang disimpan saat permintaan diterima bisa baru terlihat sesudahnya; dengan jarak ini perubahan itu terambil di sinkron berikutnya. Akibatnya sebagian baris terkirim ulang, dan upsert menurut `id` membuatnya aman.
+Di semua endpoint ini `meta.server_time` **dimundurkan 5 menit**. Perubahan yang sedang disimpan saat permintaan diterima bisa baru terlihat sesudahnya; dengan jarak ini perubahan itu terambil di sinkron berikutnya. Akibatnya sebagian baris terkirim ulang, dan upsert menurut `id` membuatnya aman.
 
 Kursor yang rusak atau buatan sendiri ditolak dengan 422 `VALIDATION_FAILED`. Bila itu terjadi, ulangi sinkron dari langkah 1 dengan `updated_since` terakhir yang berhasil.
 
@@ -193,6 +232,7 @@ curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/savings/transactions?limit=500&updated_since=2026-12-21T00:00:00Z"
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/loans?limit=500&updated_since=2026-12-21T00:00:00Z"
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/deductions?period=2026-11&limit=500"
+curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/store/monthly?period=2026-11"
 ```
 
 **PHP (ekstensi curl, tanpa pustaka tambahan)**
@@ -241,7 +281,7 @@ do {
 saveLastSync($nextSince);
 ```
 
-`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD. Mutasi simpanan, pinjaman, dan pembayaran pinjaman disinkronkan dengan pola yang sama: ganti path menjadi `/savings/transactions`, simpan `server_time` terpisah, dan upsert menurut `id` mutasi.
+`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD. Mutasi simpanan, pinjaman, pembayaran pinjaman, dan transaksi toko disinkronkan dengan pola yang sama: ganti path menjadi `/savings/transactions`, simpan `server_time` terpisah, dan upsert menurut `id` mutasi.
 
 ## 7. Error
 
@@ -259,7 +299,7 @@ Semua error berbentuk:
 | 403 | `INTEGRATION_FORBIDDEN_IP` | IP pemanggil tidak terdaftar | kirim IP server ke koperasi |
 | 403 | `INTEGRATION_SCOPE_MISSING` | token tidak punya cakupan endpoint itu | minta cakupan tambahan |
 | 404 | `NOT_FOUND` | data (mis. NRP, nomor pinjaman, atau daftar potongan periode itu) tidak ada | |
-| 409 | `PERIOD_NOT_CLOSED` | periode potong gaji belum diposting | ulangi setelah koperasi memposting, atau kirim `include_open=1` untuk angka sementara |
+| 409 | `PERIOD_NOT_CLOSED` | periode potong gaji belum diposting, atau bulan laporan toko masih berjalan | ulangi setelah periode selesai, atau kirim `include_open=1` untuk angka sementara |
 | 422 | `VALIDATION_FAILED` | parameter salah; rincian di `errors` | perbaiki parameter |
 | 429 | `TOO_MANY_REQUESTS` | melewati 60 permintaan per menit | tunggu `Retry-After` detik |
 | 503 | `INTEGRATION_DISABLED` | API sedang dimatikan koperasi (pemeliharaan/insiden) | ulangi beberapa menit lagi |

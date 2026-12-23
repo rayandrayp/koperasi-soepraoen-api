@@ -4,7 +4,7 @@
 #   scripts/bridging-smoke.sh https://dev.koperasi.example/api/bridging/v1 <token>
 #
 # Butuh curl dan php (pemeriksaan JSON memakai php -r karena jq belum tentu terpasang).
-# Token butuh cakupan members, savings, loans, dan deductions. Keluar dengan kode 1 pada kegagalan pertama.
+# Token butuh cakupan members, savings, loans, deductions, dan store. Keluar dengan kode 1 pada kegagalan pertama.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -78,5 +78,13 @@ call "/loans/$LOAN/installments" 'data.[].number,data.[].period,data.[].is_overd
 call '/loan-payments?limit=5' 'data.[].loan_number,data.[].type,data.[].total,meta.server_time'
 PERIOD="$(date -u -d "$(date -u +%Y-%m-15) -1 month" +%Y-%m 2>/dev/null || date -u -v-1m +%Y-%m)"
 call "/deductions?period=$PERIOD" 'data.[].member_number,data.[].total_amount,data.[].realization,meta.period_status,meta.totals.total'
+
+call "/store/monthly?period=$PERIOD" 'data.period,data.sales.total,data.cost,data.service,meta.period_status'
+call "/store/member-purchases?period=$PERIOD" 'data.[].member_number,data.[].total,data.[].service'
+call "/store/products-sold?period=$PERIOD" 'data.[].sku,data.[].quantity,data.[].revenue'
+call "/store/purchases?period=$PERIOD" 'data.[].number,data.[].supplier,data.[].total'
+call "/store/stocktakes?period=$PERIOD" 'data.[].stocktake_number,data.[].difference'
+call '/store/stock?limit=5' 'data.[].sku,data.[].stock,data.[].stock_value,meta.has_more'
+call '/store/sales?limit=5' 'data.[].number,data.[].status,data.[].total,data.[].payments.cash,data.[].updated_at,meta.server_time'
 
 echo "Semua endpoint OK."

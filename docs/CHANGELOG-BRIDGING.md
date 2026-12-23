@@ -2,6 +2,20 @@
 
 Perubahan kontrak API bridging PUSKOPAD (`/api/bridging/v1`, `docs/bridging-openapi.json`), terbaru di atas. Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Penambahan field boleh terjadi di v1, dan pemanggil harus mengabaikan field yang tidak dikenal. Rancangan lengkap ada di `docs/RENCANA-BRIDGING.md`.
 
+## 0.6.0 — 2026-12-23 (toko, B4a)
+
+**Baru** (cakupan `store`)
+- Laporan per bulan, dikirim utuh tanpa halaman, dengan `meta.period`, `meta.period_status` (`closed`/`open`), dan `meta.server_time`:
+  - `GET /store/monthly?period=YYYY-MM`: penjualan per cara bayar, HPP, qty, pembelian, dan jasa.
+  - `GET /store/member-purchases?period=`: rekap belanja per anggota.
+  - `GET /store/products-sold?period=`: barang terjual.
+  - `GET /store/purchases?period=`: faktur pembelian aktif. `payment_method` dan `due_date` selalu null.
+  - `GET /store/stocktakes?period=`: barang dari opname yang dikonfirmasi.
+- Bulan berjalan ditolak `PERIOD_NOT_CLOSED` (409) kecuali `include_open=1`; bulan di masa depan ditolak 422.
+- `GET /store/stock`: persediaan barang aktif saat ini, kursor per barang.
+- `GET /store/sales`: transaksi tanpa rincian barang, sinkron bertahap urut `updated_at, id`, `meta.server_time` dimundurkan 5 menit. Void dan retur mengirim ulang transaksinya dengan `status` baru. Filter `status`, `member_number`.
+- Sandbox: transaksi toko tiga bulan (tunai dan saldo anggota), satu retur, satu void, satu pembelian, dan satu opname.
+
 ## 0.5.0 — 2026-12-23 (celah sinkron dan field USIPA)
 
 **Diperbaiki**
