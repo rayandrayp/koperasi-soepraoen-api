@@ -649,6 +649,16 @@ Kontrak bridging 0.2.0. Kontrak API utama tidak berubah. B5 dikerjakan sebelum B
 - Data simpanan, pinjaman, potongan, dan toko untuk sandbox ditambahkan di B2–B4 bersama endpointnya.
 
 **Belum bisa dicentang dari sisi kode:** "PUSKOPAD berhasil memanggil semua endpoint di dev" dan "checklist go-live disetujui pengurus". Keduanya menunggu instans dev terpasang dan konfirmasi dari pihak luar.
+## Deployment di server RS (keputusan pemilik proyek, 2026-12-23)
+
+Menggantikan target VPS dan Nginx di `docs/spec.md` dan `docs/RENCANA-BRIDGING.md` §6.
+
+- Server Ubuntu dengan Apache milik RS, dipakai bersama aplikasi lain. Folder: `koperasi` (frontend), `koperasi-api` (prod), `koperasi-api-dev` (sandbox). Dev tanpa frontend.
+- Prod dan dev adalah clone terpisah dengan `.env`, database, dan user database sendiri.
+- Folder API ditutup di tingkat server Apache; hanya `public/` yang dibuka di virtual host masing-masing, karena situs lain di server bisa membuka `/var/www`.
+- Prod memakai pool PHP-FPM sendiri, bukan `www`, agar `.env` tidak terbaca aplikasi lain. Perintah memakai `php8.3` karena `php` di server bisa versi lain.
+- Belum diketahui: domain, versi Ubuntu dan MySQL, dan apakah ada proxy di depan Apache. `trustProxies` belum diatur sampai alamat proxy diketahui.
+
 ## B6 — bridging siap dipakai PUSKOPAD (rencana disetujui pemilik proyek, 2026-12-23)
 
 Kontrak bridging 0.8.0. API utama tidak berubah.

@@ -38,7 +38,7 @@ Daftar ini disusun dari modul PUSKOPAD, template impor USIPA (RENCANA-PUSKOPAD A
 ## 3. Arsitektur
 
 ```
-PUSKOPAD (server)  ──HTTPS + Bearer token──▶  Nginx  ──▶  Laravel /api/bridging/v1/*
+PUSKOPAD (server)  ──HTTPS + Bearer token──▶  Apache ──▶  Laravel /api/bridging/v1/*
                                                           ├─ middleware: token klien, IP, cakupan, throttle, log akses
                                                           ├─ controller baca-saja (namespace Bridging)
                                                           └─ query bersama ReportService/Service yang sudah ada
@@ -196,6 +196,8 @@ Perkiraan: B0 dan B1 masing-masing satu sesi; B2–B4 masing-masing satu sesi; B
 
 Urutan yang disarankan: **B0 → B1 → B5 (sandbox lebih dulu, dengan `/ping` dan `/members`) → B2 → B3 → B4.** Dengan urutan ini PUSKOPAD bisa mulai membangun pemanggilnya sejak B1, sementara endpoint lain menyusul.
 
+**Server (23 Desember 2026, keputusan pemilik proyek).** Dev dan prod dipasang di server RS yang dipakai bersama (Ubuntu, Apache), folder `koperasi`, `koperasi-api`, dan `koperasi-api-dev`. Ini menggantikan usulan VPS dan Nginx di §6; panduannya `docs/DEPLOYMENT.md`.
+
 **Pelaksanaan B6 (23 Desember 2026), siap dipakai PUSKOPAD.** Selesai: `/loan-installments` dan `/store/credit-installments` (tunggakan tanpa memanggil jadwal satu per satu), contoh klien PHP `docs/contoh/klien-bridging.php`, dan daftar pertanyaan `docs/PERTANYAAN-PUSKOPAD.md`. Rincian di `docs/ASUMSI.md` bagian B6.
 
 **Pelaksanaan B4b (23 Desember 2026), sebelum K1 terjawab.** Selesai: `/store/credits`, `/store/credits/{number}/installments`, `/store/credit-payments`, `/store/credit-limits`, dan kredit di sandbox. Semua endpoint yang direncanakan sudah ada; sisanya keputusan §9 dan checklist go-live. Rincian di `docs/ASUMSI.md` bagian B4b.
@@ -229,7 +231,7 @@ Urutan yang disarankan: **B0 → B1 → B5 (sandbox lebih dulu, dengan `/ping` d
 | K3 | Perlukah *push*/webhook ke PUSKOPAD? | Tidak di v1 |
 | K4 | Data pribadi USIPA (email, tempat/tanggal lahir, alamat, jenis kelamin, agama, Limit USIPA): disimpan di RST dan dikirim? | Tidak, sampai ada dasar hukumnya; bila ya, jadi milestone U2 dengan cakupan `members.personal` |
 | K5 | Asuransi pinjaman dan Jenis Bayar BS/PG belum ada di RST. Ditambahkan? | Mengikuti berkas E3: asuransi 0, Jenis Bayar `PG` (kontrak 0.5.0) |
-| K6 | Domain dev dan prod yang dipakai, dan satu VPS atau dua? | Satu VPS, subdomain `dev.`. Domain belum ditentukan; dokumen memakai `koperasi.example` |
+| K6 | Domain dev dan prod yang dipakai, dan satu VPS atau dua? | Terjawab sebagian: server RS bersama, subdomain `dev.`. Domain belum ditentukan; dokumen memakai `koperasi.example` |
 | K7 | Deploy otomatis `main` → dev lewat GitHub Actions (kunci SSH di Secrets)? | Manual dengan `scripts/deploy.sh` dulu |
 | K8 | Masa berlaku token dan jadwal rotasi | 365 hari, rotasi tahunan dengan masa tumpang-tindih 14 hari |
 
