@@ -649,6 +649,14 @@ Kontrak bridging 0.2.0. Kontrak API utama tidak berubah. B5 dikerjakan sebelum B
 - Data simpanan, pinjaman, potongan, dan toko untuk sandbox ditambahkan di B2–B4 bersama endpointnya.
 
 **Belum bisa dicentang dari sisi kode:** "PUSKOPAD berhasil memanggil semua endpoint di dev" dan "checklist go-live disetujui pengurus". Keduanya menunggu instans dev terpasang dan konfirmasi dari pihak luar.
+## B6 — bridging siap dipakai PUSKOPAD (rencana disetujui pemilik proyek, 2026-12-23)
+
+Kontrak bridging 0.8.0. API utama tidak berubah.
+
+- Angsuran semua pinjaman dan kredit dikirim lewat `/loan-installments` dan `/store/credit-installments`. Ini mengoreksi B4b, yang menganggap jadwal per nomor cukup untuk melihat tunggakan: satu permintaan per pinjaman terlalu banyak untuk batas 60 per menit, dan gagal potong tidak mengubah `updated_at`.
+- Keduanya posisi saat ini (kursor per `id`), bukan sinkron bertahap, karena status menunggak juga berubah hanya karena bulan berganti.
+- Contoh klien ditulis untuk PHP 7.4 ke atas karena versi di PUSKOPAD belum diketahui, dan menyimpan ke berkas JSON sebagai pengganti database. Sudah dijalankan ke sandbox lokal dengan PHP 7.4, termasuk kasus 429, 503, token salah, dan salah lingkungan.
+
 ## B4b — kredit belanja di API bridging (rencana disetujui pemilik proyek, 2026-12-23)
 
 Kontrak bridging 0.7.0, kontrak API 0.25.0. Dikerjakan sebelum K1 terjawab.

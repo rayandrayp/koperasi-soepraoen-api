@@ -2,6 +2,12 @@
 
 Perubahan kontrak API bridging PUSKOPAD (`/api/bridging/v1`, `docs/bridging-openapi.json`), terbaru di atas. Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Penambahan field boleh terjadi di v1, dan pemanggil harus mengabaikan field yang tidak dikenal. Rancangan lengkap ada di `docs/RENCANA-BRIDGING.md`.
 
+## 0.8.0 — 2026-12-23 (semua angsuran sekaligus, B6)
+
+**Baru**
+- `GET /loan-installments` (cakupan `loans`) dan `GET /store/credit-installments` (cakupan `store`): angsuran semua pinjaman atau kredit belanja, kursor per `id`. Filter `overdue=1` (hanya tunggakan) dan `loan_number` / `credit_number`. Gagal potong gaji langsung terlihat di sini, padahal tidak mengubah `updated_at` pinjaman atau kreditnya.
+- Contoh klien PHP untuk semua data: `docs/contoh/klien-bridging.php`.
+
 ## 0.7.0 — 2026-12-23 (kredit belanja, B4b)
 
 **Baru** (cakupan `store`)

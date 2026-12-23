@@ -118,6 +118,27 @@ it('mengirim ulang kredit yang dibatalkan dengan sisa nol dan tanpa tunggakan', 
     expect(array_column(bridgingStore("credits/{$credit->number}/installments")->json('data'), 'is_overdue'))->toBe([false, false]);
 });
 
+it('mengirim angsuran semua kredit dan tunggakannya sama dengan laporan pelanggan kredit', function () {
+    $credit = bridgingCredit($this->budi, 64000, 3);
+    $cancelled = bridgingCredit($this->dewi);
+    reverseSale(Sale::findOrFail($cancelled->sale_id), 'void', ['reason' => 'Batal'])->assertOk();
+    $this->travelTo('2027-02-10 03:00:00');
+
+    $all = bridgingStore('credit-installments')->assertOk()->assertJsonCount(5, 'data')->json('data');
+    expect(collect($all)->countBy('credit_status')->all())->toBe(['active' => 3, 'cancelled' => 2]);
+    $single = bridgingStore("credits/{$credit->number}/installments")->json('data');
+    expect(array_map(fn (array $r) => array_intersect_key($r, $single[0]), array_slice($all, 0, 3)))->toBe($single);
+
+    $first = bridgingStore('credit-installments?overdue=1&limit=1')->assertJsonPath('meta.overdue_cutoff', '2027-02')->assertJsonPath('meta.has_more', true);
+    $second = bridgingStore('credit-installments?overdue=1&limit=1&cursor='.$first->json('meta.next_cursor'))->assertJsonPath('meta.has_more', false);
+    $overdue = collect([...$first->json('data'), ...$second->json('data')]);
+    expect($overdue->pluck('period')->all())->toBe(['2026-12', '2027-01'])
+        ->and($overdue->pluck('is_overdue')->all())->toBe([true, true]);
+    $customers = collect($this->actingAs($this->admin)->getJson('/api/v1/reports/store-credit-customers')->assertOk()->json('data'))->pluck('overdue', 'member.member_number');
+    expect($overdue->sum('total'))->toBe($customers['SPR-0001']);
+    bridgingStore("credit-installments?credit_number={$cancelled->number}")->assertJsonCount(2, 'data')->assertJsonPath('data.0.is_overdue', false);
+});
+
 it('sisa hutang sama dengan laporan pelanggan kredit dan limit sama dengan laporan limit', function () {
     $service = app(StoreCreditService::class);
     $service->payInstallment(bridgingCredit($this->budi), $this->admin, 'bridging-sama-1');
@@ -164,10 +185,10 @@ it('tidak melewatkan kredit dan pembayaran yang berubah di tengah sinkron', func
 it('mensyaratkan cakupan store dan mencatat jumlah baris', function () {
     $credit = bridgingCredit($this->budi);
     $loans = integrationToken(integrationClient(name: 'Hanya pinjaman'), [BridgingScope::Loans]);
-    foreach (['credits', "credits/{$credit->number}/installments", 'credit-payments', 'credit-limits'] as $path) {
+    foreach (['credits', "credits/{$credit->number}/installments", 'credit-installments', 'credit-payments', 'credit-limits'] as $path) {
         $this->withToken($loans)->getJson("/api/bridging/v1/store/{$path}")->assertForbidden()->assertJsonPath('code', 'INTEGRATION_SCOPE_MISSING');
         bridgingStore($path)->assertOk();
     }
 
-    expect(IntegrationAccessLog::query()->whereNotNull('rows')->orderBy('id')->pluck('rows')->all())->toBe([1, 2, 0, 2]);
+    expect(IntegrationAccessLog::query()->whereNotNull('rows')->orderBy('id')->pluck('rows')->all())->toBe([1, 2, 2, 0, 2]);
 });

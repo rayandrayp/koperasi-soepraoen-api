@@ -75,6 +75,7 @@ call '/savings/transactions?limit=5' 'data.[].id,data.[].member_number,data.[].k
 call '/loans?limit=2' 'data.[].number,data.[].member_number,data.[].status,data.[].remaining_principal,meta.has_more,meta.server_time'
 LOAN="$(json '$d["data"][0]["number"]')"
 call "/loans/$LOAN/installments" 'data.[].number,data.[].period,data.[].is_overdue,meta.loan_number'
+call '/loan-installments?overdue=1&limit=5' 'data.[].id,data.[].loan_number,data.[].member_number,data.[].is_overdue,meta.overdue_cutoff'
 call '/loan-payments?limit=5' 'data.[].loan_number,data.[].type,data.[].total,meta.server_time'
 PERIOD="$(date -u -d "$(date -u +%Y-%m-15) -1 month" +%Y-%m 2>/dev/null || date -u -v-1m +%Y-%m)"
 call "/deductions?period=$PERIOD" 'data.[].member_number,data.[].total_amount,data.[].realization,meta.period_status,meta.totals.total'
@@ -90,6 +91,7 @@ call '/store/sales?limit=5' 'data.[].number,data.[].status,data.[].total,data.[]
 call '/store/credits?limit=5' 'data.[].number,data.[].member_number,data.[].status,data.[].remaining_principal,meta.server_time'
 CREDIT="$(json '$d["data"][0]["number"]')"
 call "/store/credits/$CREDIT/installments" 'data.[].number,data.[].period,data.[].is_overdue,meta.credit_number'
+call '/store/credit-installments?limit=5' 'data.[].id,data.[].credit_number,data.[].credit_status,data.[].is_overdue,meta.overdue_cutoff'
 call '/store/credit-payments?limit=5' 'data.[].credit_number,data.[].type,data.[].total,meta.server_time'
 call /store/credit-limits 'data.[].member_number,data.[].limit,data.[].used,data.[].available'
 

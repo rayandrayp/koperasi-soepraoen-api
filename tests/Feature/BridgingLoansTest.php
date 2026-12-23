@@ -225,18 +225,56 @@ it('mengirim daftar potongan sama dengan berkas daftar potongan dan menandai per
     $this->withToken($this->token)->getJson('/api/bridging/v1/deductions')->assertUnprocessable()->assertJsonValidationErrors('period');
 });
 
+it('mengirim angsuran semua pinjaman dan langsung menampilkan yang gagal potong gaji', function () {
+    $budi = memberWithSavings(0, ['member_number' => 'SPR-0001']);
+    $dewi = memberWithSavings(0, ['member_number' => 'SPR-0002', 'usipa_customer_id' => 'PLG002']);
+    $loans = [bridgingLoan($budi), bridgingLoan($dewi)];
+    $this->withToken($this->token)->getJson('/api/bridging/v1/loan-installments?overdue=1')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.overdue_cutoff', '2026-12');
+
+    $this->travelTo('2026-12-22 03:00:00');
+    $this->actingAs($this->admin);
+    $id = $this->postJson('/api/v1/savings-loan-postings', ['period' => '2026-12'])->assertCreated()->json('data.id');
+    $lines = ['periode;no_anggota;nama;terpotong;keterangan', "2026-12;SPR-0001;{$budi->name};138400;", "2026-12;SPR-0002;{$dewi->name};50000;Gaji kurang"];
+    $this->post("/api/v1/savings-loan-postings/{$id}/realization", ['file' => UploadedFile::fake()->createWithContent('realisasi.csv', implode("\n", $lines)."\n")], ['Accept' => 'application/json'])->assertOk();
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson("/api/v1/savings-loan-postings/{$id}/post", ['control_total' => 188400])->assertOk();
+
+    // Gagal potong tidak mengubah pinjamannya, jadi hanya terlihat di daftar angsuran.
+    $this->withToken($this->token)->getJson('/api/bridging/v1/loans?updated_since=2026-12-22T00:00:00Z')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $loans[0]->id);
+    $overdue = $this->withToken($this->token)->getJson('/api/bridging/v1/loan-installments?overdue=1')
+        ->assertOk()
+        ->assertJsonPath('meta', ['next_cursor' => null, 'has_more' => false, 'overdue_cutoff' => '2027-01', 'server_time' => '2026-12-22T03:00:00Z'])
+        ->assertJsonPath('data', [[
+            'id' => $loans[1]->installments()->where('number', 1)->value('id'), 'loan_number' => $loans[1]->number, 'loan_status' => 'active',
+            'member_id' => $dewi->id, 'member_number' => 'SPR-0002', 'usipa_customer_id' => 'PLG002',
+            'number' => 1, 'period' => '2026-12', 'principal' => 83400, 'interest' => 5000, 'total' => 88400, 'paid_at' => null, 'payment_id' => null, 'payment_type' => null,
+            'is_overdue' => true, 'deduction_failure' => 'Gaji kurang',
+        ]])->json('data');
+    $report = $this->getJson('/api/v1/loans?overdue=1')->assertOk()->json('data');
+    expect(collect($overdue)->groupBy('loan_number')->map->sum('total')->all())->toBe(collect($report)->pluck('overdue_amount', 'number')->all());
+
+    $all = bridgingPages($this->token, 'loan-installments', ['limit' => 5]);
+    expect(collect($all)->pluck('id')->unique())->toHaveCount(12);
+    foreach ($loans as $loan) {
+        $single = $this->withToken($this->token)->getJson("/api/bridging/v1/loans/{$loan->number}/installments")->json('data');
+        $rows = collect($all)->where('loan_number', $loan->number)->sortBy('number')->values();
+        expect($rows->map(fn (array $r) => array_intersect_key($r, $single[0]))->all())->toBe($single);
+    }
+    $this->withToken($this->token)->getJson("/api/bridging/v1/loan-installments?loan_number={$loans[0]->number}")->assertJsonCount(6, 'data');
+    $this->withToken($this->token)->getJson('/api/bridging/v1/loan-installments?overdue=ya')->assertUnprocessable()->assertJsonValidationErrors('overdue');
+});
+
 it('mensyaratkan cakupan loans dan deductions dan mencatat jumlah baris', function () {
     bridgingLoan(memberWithSavings(0));
     $savingsOnly = integrationToken(integrationClient(name: 'Hanya simpanan'), [BridgingScope::Savings]);
     $loansOnly = integrationToken(integrationClient(name: 'Hanya pinjaman'), [BridgingScope::Loans]);
 
-    foreach (['loans', 'loan-payments', 'deductions?period=2026-12'] as $path) {
+    foreach (['loans', 'loan-installments', 'loan-payments', 'deductions?period=2026-12'] as $path) {
         $this->withToken($savingsOnly)->getJson("/api/bridging/v1/{$path}")->assertForbidden()->assertJsonPath('code', 'INTEGRATION_SCOPE_MISSING');
     }
     $this->withToken($loansOnly)->getJson('/api/bridging/v1/deductions?period=2026-12')->assertForbidden();
     $this->withToken($loansOnly)->getJson('/api/bridging/v1/loans')->assertOk();
 
-    expect(IntegrationAccessLog::query()->orderBy('id')->pluck('rows')->all())->toBe([null, null, null, null, 1]);
+    expect(IntegrationAccessLog::query()->orderBy('id')->pluck('rows')->all())->toBe([null, null, null, null, null, 1]);
 });
 
 it('seeder sandbox membuat pinjaman, periode yang sudah diposting, dan periode terbuka', function () {

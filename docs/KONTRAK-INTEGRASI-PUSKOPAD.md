@@ -1,10 +1,11 @@
 # Kontrak integrasi API bridging Koperasi RS Tk.II dr. Soepraoen untuk PUSKOPAD
 
-Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.7.0**.
+Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.8.0**.
 
 Rujukan resmi:
 - skema lengkap setiap endpoint: `docs/bridging-openapi.json` (OpenAPI 3.1), juga tersedia interaktif di `https://dev.koperasi.example/docs/bridging` (hanya instans dev);
-- riwayat perubahan: `docs/CHANGELOG-BRIDGING.md`.
+- riwayat perubahan: `docs/CHANGELOG-BRIDGING.md`;
+- contoh klien PHP untuk semua data: `docs/contoh/klien-bridging.php`.
 
 Domain di dokumen ini masih contoh (`koperasi.example`); alamat sebenarnya diberikan koperasi bersama token.
 
@@ -58,6 +59,7 @@ Accept: application/json
 | `GET /savings/transactions` | `savings` | mutasi simpanan, sinkron bertahap (§5). Filter `member_number`, `kind` |
 | `GET /loans` | `loans` | pinjaman yang sudah cair, sinkron bertahap (§5). Filter `status`, `member_number` |
 | `GET /loans/{number}/installments` | `loans` | jadwal angsuran satu pinjaman |
+| `GET /loan-installments` | `loans` | angsuran semua pinjaman saat ini. Filter `overdue`, `loan_number` |
 | `GET /loan-payments` | `loans` | pembayaran pinjaman, sinkron bertahap (§5). Filter `loan_number` |
 | `GET /deductions?period=YYYY-MM` | `deductions` | daftar potongan gaji per anggota satu periode, beserta realisasinya bila sudah diposting |
 | `GET /store/monthly?period=YYYY-MM` | `store` | rekap bulanan toko |
@@ -69,6 +71,7 @@ Accept: application/json
 | `GET /store/sales` | `store` | transaksi penjualan, sinkron bertahap (§5). Filter `status`, `member_number` |
 | `GET /store/credits` | `store` | kredit belanja, sinkron bertahap (§5). Filter `status`, `member_number` |
 | `GET /store/credits/{number}/installments` | `store` | jadwal angsuran satu kredit |
+| `GET /store/credit-installments` | `store` | angsuran semua kredit belanja saat ini. Filter `overdue`, `credit_number` |
 | `GET /store/credit-payments` | `store` | pembayaran kredit belanja, sinkron bertahap (§5). Filter `credit_number` |
 | `GET /store/credit-limits` | `store` | limit kredit belanja per anggota saat ini |
 
@@ -146,6 +149,8 @@ Hanya pinjaman yang sudah cair: `status` `active` (berjalan) atau `paid_off` (lu
 
 **Jadwal angsuran** (`GET /loans/{number}/installments`): `number`, `period` (YYYY-MM), `principal`, `interest`, `total`, `paid_at`, `payment_id`, `payment_type`, `is_overdue` (belum dibayar dan periodenya sudah lewat atau sudah diposting), dan `deduction_failure` (alasan gagal potong gaji). `meta.overdue_cutoff` = periode pertama yang belum terhitung menunggak.
 
+**Semua angsuran pinjaman** (`GET /loan-installments`): field yang sama ditambah `id` (kunci), `loan_number`, `loan_status`, dan data anggota. **Pakai ini untuk tunggakan:** `overdue=1` mengirim hanya angsuran yang menunggak. Gagal potong gaji dan pergantian bulan tidak mengubah `updated_at` pinjaman, jadi tunggakan baru tidak terlihat lewat sinkron `GET /loans`. Ini posisi saat ini tanpa `updated_since`: ambil semua halaman (`cursor`, `limit` seperti §5), lalu ganti seluruh salinan lama.
+
 **Pembayaran pinjaman** (`GET /loan-payments`): `id` (kunci), `loan_number`, data anggota, `type` (`payroll_deduction` potong gaji, `cash_installment` tunai, `early_payoff` pelunasan dipercepat, `migration` terbayar di sistem lama), `principal`, `interest`, `total`, `installment_numbers`, `description`, `created_at`. Pembayaran tidak pernah diubah.
 
 **Daftar potongan** (`GET /deductions?period=YYYY-MM`)
@@ -210,6 +215,8 @@ Kredit yang dibatalkan tetap dikirim; hapus dari tagihan di sisi PUSKOPAD. Sisa 
 
 **Jadwal angsuran kredit** (`GET /store/credits/{number}/installments`): `number`, `period`, `principal`, `service`, `total`, `paid_at`, `payment_id`, `payment_type`, `is_overdue`, `deduction_failure`; artinya sama dengan jadwal angsuran pinjaman. `meta.status` = status kredit; angsuran kredit `cancelled` tidak lagi ditagih.
 
+**Semua angsuran kredit** (`GET /store/credit-installments`): field yang sama ditambah `id` (kunci), `credit_number`, `credit_status`, dan data anggota. Cara pakainya sama dengan `GET /loan-installments`, termasuk `overdue=1` untuk tunggakan. Tanpa `overdue=1`, angsuran kredit yang dibatalkan ikut dikirim.
+
 **Pembayaran kredit** (`GET /store/credit-payments`): `id` (kunci), `credit_number`, data anggota, `type` (`payroll_deduction` potong gaji, `cash_installment` tunai, `migration` terbayar di sistem lama), `principal`, `service`, `total`, `installment_numbers`, `description`, `created_at`. Pembayaran tidak pernah diubah.
 
 **Limit kredit** (`GET /store/credit-limits`): data anggota, `limit`, `limit_source` (`member` khusus anggota, `rank` menurut pangkat, `default` bawaan), `used` (sisa pokok kredit berjalan), `available`. Semua anggota berakun aktif dikirim sekaligus; ganti seluruh salinan setiap kali mengambil.
@@ -220,7 +227,7 @@ Kredit yang dibatalkan tetap dikirim; hapus dari tagihan di sisi PUSKOPAD. Sisa 
 
 | Parameter | Keterangan |
 |---|---|
-| `updated_since` | hanya baris dengan `updated_at` (anggota, pinjaman, transaksi toko, kredit belanja) atau `created_at` (mutasi, pembayaran) **pada atau sesudah** waktu ini (ISO 8601; zona apa pun) |
+| `updated_since` | hanya baris dengan `updated_at` (anggota, pinjaman, transaksi toko, kredit belanja) atau `created_at` (mutasi, pembayaran) **pada atau sesudah** waktu ini (ISO 8601). Paling aman dalam UTC (`...Z`). Zona seperti `+07:00` harus ditulis `%2B07:00` di URL, karena `+` dibaca sebagai spasi dan ditolak 422 |
 | `cursor` | `meta.next_cursor` dari halaman sebelumnya |
 | `limit` | 1–500 baris per halaman, bawaan 100 |
 
@@ -261,6 +268,7 @@ curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/savings/transactions?limit=500&updated_since=2026-12-21T00:00:00Z"
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/loans?limit=500&updated_since=2026-12-21T00:00:00Z"
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/deductions?period=2026-11&limit=500"
+curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/loan-installments?overdue=1&limit=500"
 curl -sS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' "$BASE/store/monthly?period=2026-11"
 ```
 
@@ -310,7 +318,7 @@ do {
 saveLastSync($nextSince);
 ```
 
-`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD. Mutasi simpanan, pinjaman, pembayaran pinjaman, transaksi toko, dan kredit belanja disinkronkan dengan pola yang sama: ganti path menjadi `/savings/transactions`, simpan `server_time` terpisah, dan upsert menurut `id` mutasi.
+`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD. Contoh ini hanya menunjukkan alur sinkron. Program lengkap untuk semua data, dengan pengulangan saat 429 dan 503, ada di `docs/contoh/klien-bridging.php` (PHP 7.4 ke atas). Mutasi simpanan, pinjaman, pembayaran pinjaman, transaksi toko, dan kredit belanja disinkronkan dengan pola yang sama: ganti path menjadi `/savings/transactions`, simpan `server_time` terpisah, dan upsert menurut `id` mutasi.
 
 ## 7. Error
 
