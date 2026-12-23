@@ -196,6 +196,8 @@ Perkiraan: B0 dan B1 masing-masing satu sesi; B2–B4 masing-masing satu sesi; B
 
 Urutan yang disarankan: **B0 → B1 → B5 (sandbox lebih dulu, dengan `/ping` dan `/members`) → B2 → B3 → B4.** Dengan urutan ini PUSKOPAD bisa mulai membangun pemanggilnya sejak B1, sementara endpoint lain menyusul.
 
+**Pelaksanaan B6 (23 Desember 2026), siap dipakai PUSKOPAD.** Selesai: `/loan-installments` dan `/store/credit-installments` (tunggakan tanpa memanggil jadwal satu per satu), contoh klien PHP `docs/contoh/klien-bridging.php`, dan daftar pertanyaan `docs/PERTANYAAN-PUSKOPAD.md`. Rincian di `docs/ASUMSI.md` bagian B6.
+
 **Pelaksanaan B4b (23 Desember 2026), sebelum K1 terjawab.** Selesai: `/store/credits`, `/store/credits/{number}/installments`, `/store/credit-payments`, `/store/credit-limits`, dan kredit di sandbox. Semua endpoint yang direncanakan sudah ada; sisanya keputusan §9 dan checklist go-live. Rincian di `docs/ASUMSI.md` bagian B4b.
 
 **Pelaksanaan B4a (23 Desember 2026), sebelum K1 terjawab.** Selesai: tujuh endpoint `/store/*` di §5 dan data toko sandbox. Berbeda dari §5: `/store/sales` tanpa `include=items` dan `/store/stock` tanpa `as_of`. B4b (berikutnya): kredit belanja (daftar, jadwal, pembayaran). Rincian di `docs/ASUMSI.md` bagian B4a.
@@ -222,7 +224,7 @@ Urutan yang disarankan: **B0 → B1 → B5 (sandbox lebih dulu, dengan `/ping` d
 
 | # | Pertanyaan | Usulan bila belum dijawab |
 |---|---|---|
-| K1 | Data apa yang benar-benar dipakai PUSKOPAD, dan seberapa sering? Siapa kontak teknisnya? | **Belum terjawab.** Kerjakan B0, B1, B5 (sandbox dengan `/ping` dan `/members`) dulu; B2–B4 ditahan sampai terjawab |
+| K1 | Data apa yang benar-benar dipakai PUSKOPAD, dan seberapa sering? Siapa kontak teknisnya? | **Belum terjawab.** Pemilik proyek memutuskan B2–B4 tetap dikerjakan. Pertanyaannya siap dikirim: `docs/PERTANYAAN-PUSKOPAD.md` |
 | K2 | IP server PUSKOPAD (dev dan prod) | Wajib sebelum token prod |
 | K3 | Perlukah *push*/webhook ke PUSKOPAD? | Tidak di v1 |
 | K4 | Data pribadi USIPA (email, tempat/tanggal lahir, alamat, jenis kelamin, agama, Limit USIPA): disimpan di RST dan dikirim? | Tidak, sampai ada dasar hukumnya; bila ya, jadi milestone U2 dengan cakupan `members.personal` |

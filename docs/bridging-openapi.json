@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.7.0",
+        "version": "0.8.0",
         "description": "API baca-saja untuk PUSKOPAD. Autentikasi: header `Authorization: Bearer <token>` milik klien integrasi; IP pemanggil harus terdaftar. Rincian: docs/RENCANA-BRIDGING.md dan docs/CHANGELOG-BRIDGING.md."
     },
     "servers": [
@@ -833,6 +833,258 @@
                 }
             }
         },
+        "/loan-installments": {
+            "get": {
+                "operationId": "bridging.loan-installments.index",
+                "description": "Jadwal angsuran semua pinjaman sekaligus, urut `id`. Dengan `overdue=1` hanya tunggakan: belum dibayar dan\nperiodenya sudah lewat atau sudah diposting (gagal potong). Ini posisi saat permintaan diterima, bukan sinkron\nbertahap: ambil semua halaman lalu ganti salinan lama. Cakupan: `loans`.",
+                "summary": "Semua angsuran pinjaman",
+                "tags": [
+                    "Loan"
+                ],
+                "parameters": [
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "description": "`1` = hanya angsuran yang menunggak.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "loan_number",
+                        "in": "query",
+                        "description": "Hanya angsuran satu pinjaman.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 50
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya; kirim ulang filter yang sama.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "loan_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "loan_status": {
+                                                        "type": "string"
+                                                    },
+                                                    "member_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "member_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "usipa_customer_id": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "number": {
+                                                        "type": "integer"
+                                                    },
+                                                    "period": {
+                                                        "type": "string"
+                                                    },
+                                                    "principal": {
+                                                        "type": "integer"
+                                                    },
+                                                    "interest": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total": {
+                                                        "type": "integer"
+                                                    },
+                                                    "paid_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "payment_id": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "payment_type": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "is_overdue": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "deduction_failure": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "loan_number",
+                                                    "loan_status",
+                                                    "member_id",
+                                                    "member_number",
+                                                    "usipa_customer_id",
+                                                    "number",
+                                                    "period",
+                                                    "principal",
+                                                    "interest",
+                                                    "total",
+                                                    "paid_at",
+                                                    "payment_id",
+                                                    "payment_type",
+                                                    "is_overdue",
+                                                    "deduction_failure"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "overdue_cutoff": {
+                                                    "type": "string",
+                                                    "description": "Periode pertama yang belum terhitung menunggak (YYYY-MM)."
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor",
+                                                "has_more",
+                                                "overdue_cutoff",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/loan-payments": {
             "get": {
                 "operationId": "bridging.loan-payments.index",
@@ -1525,7 +1777,7 @@
                                                 "api_version": {
                                                     "type": "string",
                                                     "description": "Versi kontrak API bridging.",
-                                                    "const": "0.7.0"
+                                                    "const": "0.8.0"
                                                 }
                                             },
                                             "required": [
@@ -3737,6 +3989,258 @@
                     },
                     "404": {
                         "description": "`NOT_FOUND`: data tidak ditemukan.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/store/credit-installments": {
+            "get": {
+                "operationId": "bridging.store.credit-installments.index",
+                "description": "Jadwal angsuran semua kredit belanja sekaligus, urut `id`. Dengan `overdue=1` hanya tunggakan: kredit berjalan,\nangsuran belum dibayar, dan periodenya sudah lewat atau sudah diposting (gagal potong). Ini posisi saat permintaan\nditerima, bukan sinkron bertahap: ambil semua halaman lalu ganti salinan lama. Cakupan: `store`.",
+                "summary": "Semua angsuran kredit belanja",
+                "tags": [
+                    "StoreCredit"
+                ],
+                "parameters": [
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "description": "`1` = hanya angsuran yang menunggak.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "credit_number",
+                        "in": "query",
+                        "description": "Hanya angsuran satu kredit belanja.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 50
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "`meta.next_cursor` dari halaman sebelumnya; kirim ulang filter yang sama.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Baris per halaman; bawaan 100.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "credit_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "credit_status": {
+                                                        "type": "string"
+                                                    },
+                                                    "member_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "member_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "usipa_customer_id": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "number": {
+                                                        "type": "integer"
+                                                    },
+                                                    "period": {
+                                                        "type": "string"
+                                                    },
+                                                    "principal": {
+                                                        "type": "integer"
+                                                    },
+                                                    "service": {
+                                                        "type": "integer"
+                                                    },
+                                                    "total": {
+                                                        "type": "integer"
+                                                    },
+                                                    "paid_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "payment_id": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "payment_type": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "is_overdue": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "deduction_failure": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "credit_number",
+                                                    "credit_status",
+                                                    "member_id",
+                                                    "member_number",
+                                                    "usipa_customer_id",
+                                                    "number",
+                                                    "period",
+                                                    "principal",
+                                                    "service",
+                                                    "total",
+                                                    "paid_at",
+                                                    "payment_id",
+                                                    "payment_type",
+                                                    "is_overdue",
+                                                    "deduction_failure"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir."
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "overdue_cutoff": {
+                                                    "type": "string",
+                                                    "description": "Periode pertama yang belum terhitung menunggak (YYYY-MM)."
+                                                },
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "Waktu server saat permintaan diterima (ISO 8601 UTC)."
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor",
+                                                "has_more",
+                                                "overdue_cutoff",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.",
                         "content": {
                             "application/json": {
                                 "schema": {

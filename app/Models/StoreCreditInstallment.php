@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $store_credit_payment_id
  * @property string|null $deduction_failure
  * @property-read StoreCredit $credit
+ * @property-read StoreCreditPayment|null $payment
  */
 class StoreCreditInstallment extends Model
 {
@@ -50,5 +51,13 @@ class StoreCreditInstallment extends Model
     public function credit(): BelongsTo
     {
         return $this->belongsTo(StoreCredit::class, 'store_credit_id');
+    }
+
+    /**
+     * @return BelongsTo<StoreCreditPayment, $this>
+     */
+    public function payment(): BelongsTo
+    {
+        return $this->belongsTo(StoreCreditPayment::class, 'store_credit_payment_id');
     }
 }

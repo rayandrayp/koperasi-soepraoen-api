@@ -287,6 +287,7 @@ Usulan bawaan: satu VPS, subdomain `dev.`. Bila beban dev mengganggu prod, dev d
 | `DB_DATABASE` / `DB_USERNAME` | `koperasi_dev` / `koperasi_dev` | `koperasi` / `koperasi` |
 | `SESSION_DOMAIN`, `SANCTUM_STATEFUL_DOMAINS` | `dev.koperasi.example` | `koperasi.example` |
 | `BRIDGING_ENVIRONMENT` | `sandbox` | `production` |
+| `BRIDGING_ENABLED` | `true` | `false` sampai checklist §12.6 selesai |
 | `SANCTUM_TOKEN_PREFIX` | `rstdev_` | `rstprod_` |
 | `SCRAMBLE_DOCS_ENABLED` | `true` (`/docs/api`) | `false` |
 | `PAYMENT_GATEWAY` | `fake` atau Midtrans sandbox (`MIDTRANS_IS_PRODUCTION=false`) | `midtrans`, kunci produksi |
@@ -382,7 +383,8 @@ API bridging (`/api/bridging/v1`) mati selama `BRIDGING_ENABLED=false`. Langkah 
 
 ```bash
 php artisan bridging:client-create "PUSKOPAD Sandbox" --ip=203.0.113.10 --note="Kontak teknis: ..."
-php artisan bridging:token-issue "PUSKOPAD Sandbox" --name=sinkron --scope=members --scope=savings --days=365
+php artisan bridging:token-issue "PUSKOPAD Sandbox" --name=sinkron --scope=members --scope=savings --scope=loans --scope=deductions --scope=store --days=365
+# di prod beri hanya cakupan yang disepakati dengan PUSKOPAD
 # teks token tampil sekali; serahkan lewat saluran aman, bukan chat atau email biasa
 # lalu isi BRIDGING_ENABLED=true di .env dan jalankan: php artisan config:cache
 curl -H "Authorization: Bearer <token>" https://dev.koperasi.example/api/bridging/v1/ping
@@ -406,8 +408,8 @@ scripts/bridging-smoke.sh https://dev.koperasi.example/api/bridging/v1 '<token y
 
 - Reset **menghapus seluruh database dev**, termasuk akun staf dev. Command menolak berjalan bila `APP_ENV=production` atau `BRIDGING_ENVIRONMENT` bukan `sandbox`.
 - Setelah reset, token sandbox lama tidak berlaku. Kirim token baru ke PUSKOPAD lewat saluran aman.
-- Panduan untuk tim PUSKOPAD: `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`. Kirim bersama base URL dev dan token.
-- Smoke test memanggil `/ping`, `/members` (dua halaman), `/members/{nrp}`, dan kedua master, lalu keluar dengan kode 1 pada kegagalan pertama. Butuh `curl` dan `php`.
+- Kirim ke tim PUSKOPAD: base URL dev, token, `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`, `docs/bridging-openapi.json`, dan `docs/contoh/klien-bridging.php`. Pertanyaan yang perlu mereka jawab lebih dulu: `docs/PERTANYAAN-PUSKOPAD.md`.
+- Smoke test memanggil semua endpoint bridging dan keluar dengan kode 1 pada kegagalan pertama. Tokennya harus punya semua cakupan, seperti token dari `bridging:sandbox-reset`. Butuh `curl` dan `php`.
 
 ### 12.6 Checklist go-live prod (API bridging)
 

@@ -33,6 +33,7 @@ Route::middleware('bridging.scope:savings')->group(function () {
 Route::middleware('bridging.scope:loans')->group(function () {
     Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
     Route::get('/loans/{number}/installments', [LoanController::class, 'installments'])->name('loans.installments');
+    Route::get('/loan-installments', [LoanController::class, 'allInstallments'])->name('loan-installments.index');
     Route::get('/loan-payments', [LoanController::class, 'payments'])->name('loan-payments.index');
 });
 
@@ -50,6 +51,7 @@ Route::middleware('bridging.scope:store')->prefix('store')->name('store.')->grou
     Route::get('/sales', [StoreController::class, 'sales'])->name('sales');
     Route::get('/credits', [StoreCreditController::class, 'index'])->name('credits.index');
     Route::get('/credits/{number}/installments', [StoreCreditController::class, 'installments'])->name('credits.installments');
+    Route::get('/credit-installments', [StoreCreditController::class, 'allInstallments'])->name('credit-installments.index');
     Route::get('/credit-payments', [StoreCreditController::class, 'payments'])->name('credit-payments.index');
     Route::get('/credit-limits', [StoreCreditController::class, 'limits'])->name('credit-limits');
 });
