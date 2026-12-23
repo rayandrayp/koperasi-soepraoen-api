@@ -7,6 +7,7 @@ use App\Http\Controllers\Bridging\MemberController;
 use App\Http\Controllers\Bridging\PingController;
 use App\Http\Controllers\Bridging\SavingsController;
 use App\Http\Controllers\Bridging\StoreController;
+use App\Http\Controllers\Bridging\StoreCreditController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -47,4 +48,8 @@ Route::middleware('bridging.scope:store')->prefix('store')->name('store.')->grou
     Route::get('/stocktakes', [StoreController::class, 'stocktakes'])->name('stocktakes');
     Route::get('/stock', [StoreController::class, 'stock'])->name('stock');
     Route::get('/sales', [StoreController::class, 'sales'])->name('sales');
+    Route::get('/credits', [StoreCreditController::class, 'index'])->name('credits.index');
+    Route::get('/credits/{number}/installments', [StoreCreditController::class, 'installments'])->name('credits.installments');
+    Route::get('/credit-payments', [StoreCreditController::class, 'payments'])->name('credit-payments.index');
+    Route::get('/credit-limits', [StoreCreditController::class, 'limits'])->name('credit-limits');
 });

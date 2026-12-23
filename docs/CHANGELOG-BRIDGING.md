@@ -2,6 +2,15 @@
 
 Perubahan kontrak API bridging PUSKOPAD (`/api/bridging/v1`, `docs/bridging-openapi.json`), terbaru di atas. Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Penambahan field boleh terjadi di v1, dan pemanggil harus mengabaikan field yang tidak dikenal. Rancangan lengkap ada di `docs/RENCANA-BRIDGING.md`.
 
+## 0.7.0 — 2026-12-23 (kredit belanja, B4b)
+
+**Baru** (cakupan `store`)
+- `GET /store/credits`: kredit belanja, sinkron bertahap urut `updated_at, id`, termasuk yang dibatalkan (`cancelled`, sisa 0). Filter `status`, `member_number`.
+- `GET /store/credits/{number}/installments`: jadwal angsuran dengan `is_overdue` dan `deduction_failure`; `meta.overdue_cutoff`.
+- `GET /store/credit-payments`: pembayaran angsuran, sinkron bertahap urut `created_at, id`. Filter `credit_number`.
+- `GET /store/credit-limits`: limit, terpakai, dan sisa limit semua anggota berakun aktif, dikirim utuh.
+- Sandbox: tiga kredit belanja (berjalan, lunas, batal).
+
 ## 0.6.0 — 2026-12-23 (toko, B4a)
 
 **Baru** (cakupan `store`)

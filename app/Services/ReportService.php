@@ -100,12 +100,12 @@ class ReportService
                     'gross_profit' => $total - (int) ($costByDay[$date] ?? 0),
                 ];
             }, $range->dates()),
-            /** @var list<array{method: 'cash'|'qris'|'wallet', transactions: int, amount: int}> */
+            /** @var list<array{method: 'cash'|'qris'|'wallet'|'credit', transactions: int, amount: int}> */
             'by_payment_method' => array_map(fn (string $method) => [
                 'method' => $method,
                 'transactions' => (int) ($byMethod->get($method)->count ?? 0),
                 'amount' => (int) ($byMethod->get($method)->amount ?? 0),
-            ], ['cash', 'qris', 'wallet']),
+            ], ['cash', 'qris', 'wallet', 'credit']),
             'by_channel' => [
                 /** @var list<array{cashier: array{id: int, name: string}, transactions: int, total: int}> */
                 'cashiers' => $byCashier->map(fn ($row) => [

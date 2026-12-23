@@ -1,6 +1,6 @@
 # Kontrak integrasi API bridging Koperasi RS Tk.II dr. Soepraoen untuk PUSKOPAD
 
-Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.6.0**.
+Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.7.0**.
 
 Rujukan resmi:
 - skema lengkap setiap endpoint: `docs/bridging-openapi.json` (OpenAPI 3.1), juga tersedia interaktif di `https://dev.koperasi.example/docs/bridging` (hanya instans dev);
@@ -12,7 +12,7 @@ Domain di dokumen ini masih contoh (`koperasi.example`); alamat sebenarnya diber
 
 - API **baca-saja** (hanya `GET`), JSON UTF-8.
 - Uang berupa integer rupiah. Waktu dalam ISO 8601 UTC (`2026-12-22T03:00:00Z`). Tanggal tanpa jam berupa `YYYY-MM-DD`.
-- Data saat ini: anggota, master pangkat, master satker, simpanan (saldo dan mutasi), pinjaman (beserta jadwal dan pembayaran), daftar potongan gaji, dan toko (laporan bulanan, persediaan, transaksi). Rincian kredit belanja menyusul.
+- Data saat ini: anggota, master pangkat, master satker, simpanan (saldo dan mutasi), pinjaman (beserta jadwal dan pembayaran), daftar potongan gaji, dan toko (laporan bulanan, persediaan, transaksi, kredit belanja).
 - Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Field baru bisa ditambahkan di v1, jadi **abaikan field yang tidak dikenal**.
 
 ## 2. Lingkungan
@@ -67,6 +67,10 @@ Accept: application/json
 | `GET /store/stocktakes?period=YYYY-MM` | `store` | riwayat stok opname per barang |
 | `GET /store/stock` | `store` | persediaan barang aktif saat ini |
 | `GET /store/sales` | `store` | transaksi penjualan, sinkron bertahap (§5). Filter `status`, `member_number` |
+| `GET /store/credits` | `store` | kredit belanja, sinkron bertahap (§5). Filter `status`, `member_number` |
+| `GET /store/credits/{number}/installments` | `store` | jadwal angsuran satu kredit |
+| `GET /store/credit-payments` | `store` | pembayaran kredit belanja, sinkron bertahap (§5). Filter `credit_number` |
+| `GET /store/credit-limits` | `store` | limit kredit belanja per anggota saat ini |
 
 **Field anggota**
 
@@ -185,13 +189,38 @@ Angkanya sama dengan laporan toko format PUSKOPAD untuk bulan yang sama. Setiap 
 
 Rincian barang per transaksi tidak dikirim. Void dan retur selalu untuk seluruh transaksi dan muncul sebagai baris yang sama dengan `status` baru.
 
+**Kredit belanja** (`GET /store/credits`)
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `id`, `number` | integer, string | ID (**kunci**) dan nomor kredit RST; `number` dipakai di jadwal angsuran |
+| `legacy_number` | string\|null | nomor kredit di sistem PUSKOPAD (kredit hasil impor) |
+| `sale_number` | string\|null | nomor struk asal, sama dengan `number` di `GET /store/sales`; null untuk kredit hasil impor |
+| `member_id`, `member_number`, `usipa_customer_id` | | data anggota |
+| `amount`, `tenor` | integer | pokok (rupiah) dan jumlah angsuran (bulan) |
+| `service_rate_bp`, `total_service` | integer | jasa flat per bulan (basis poin) dan jumlah jasa seluruh jadwal |
+| `status` | string | `active` (berjalan), `paid_off` (lunas), `cancelled` (penjualannya di-void atau diretur) |
+| `principal_paid`, `service_paid` | integer | yang sudah dibayar |
+| `remaining_principal`, `remaining_service` | integer | sisa; 0 bila dibatalkan |
+| `installments_paid` | integer | jumlah angsuran yang sudah dibayar |
+| `created_at`, `paid_off_at`, `cancelled_at` | ISO 8601 UTC | kredit dibuat, lunas, dibatalkan |
+| `updated_at` | ISO 8601 UTC | berubah juga setiap ada pembayaran atau pembatalan |
+
+Kredit yang dibatalkan tetap dikirim; hapus dari tagihan di sisi PUSKOPAD. Sisa hutang anggota = jumlah `remaining_principal` + `remaining_service` semua kreditnya.
+
+**Jadwal angsuran kredit** (`GET /store/credits/{number}/installments`): `number`, `period`, `principal`, `service`, `total`, `paid_at`, `payment_id`, `payment_type`, `is_overdue`, `deduction_failure`; artinya sama dengan jadwal angsuran pinjaman. `meta.status` = status kredit; angsuran kredit `cancelled` tidak lagi ditagih.
+
+**Pembayaran kredit** (`GET /store/credit-payments`): `id` (kunci), `credit_number`, data anggota, `type` (`payroll_deduction` potong gaji, `cash_installment` tunai, `migration` terbayar di sistem lama), `principal`, `service`, `total`, `installment_numbers`, `description`, `created_at`. Pembayaran tidak pernah diubah.
+
+**Limit kredit** (`GET /store/credit-limits`): data anggota, `limit`, `limit_source` (`member` khusus anggota, `rank` menurut pangkat, `default` bawaan), `used` (sisa pokok kredit berjalan), `available`. Semua anggota berakun aktif dikirim sekaligus; ganti seluruh salinan setiap kali mengambil.
+
 ## 5. Sinkron bertahap
 
-`GET /members`, `GET /savings/transactions`, `GET /loans`, `GET /loan-payments`, dan `GET /store/sales` tidak memakai nomor halaman, karena nomor halaman bisa melompati baris yang berubah di tengah sinkron. Gantinya:
+`GET /members`, `GET /savings/transactions`, `GET /loans`, `GET /loan-payments`, `GET /store/sales`, `GET /store/credits`, dan `GET /store/credit-payments` tidak memakai nomor halaman, karena nomor halaman bisa melompati baris yang berubah di tengah sinkron. Gantinya:
 
 | Parameter | Keterangan |
 |---|---|
-| `updated_since` | hanya baris dengan `updated_at` (anggota, pinjaman, transaksi toko) atau `created_at` (mutasi, pembayaran) **pada atau sesudah** waktu ini (ISO 8601; zona apa pun) |
+| `updated_since` | hanya baris dengan `updated_at` (anggota, pinjaman, transaksi toko, kredit belanja) atau `created_at` (mutasi, pembayaran) **pada atau sesudah** waktu ini (ISO 8601; zona apa pun) |
 | `cursor` | `meta.next_cursor` dari halaman sebelumnya |
 | `limit` | 1–500 baris per halaman, bawaan 100 |
 
@@ -281,7 +310,7 @@ do {
 saveLastSync($nextSince);
 ```
 
-`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD. Mutasi simpanan, pinjaman, pembayaran pinjaman, dan transaksi toko disinkronkan dengan pola yang sama: ganti path menjadi `/savings/transactions`, simpan `server_time` terpisah, dan upsert menurut `id` mutasi.
+`loadLastSync`, `saveLastSync`, dan `upsertMember` adalah fungsi di sisi PUSKOPAD. Mutasi simpanan, pinjaman, pembayaran pinjaman, transaksi toko, dan kredit belanja disinkronkan dengan pola yang sama: ganti path menjadi `/savings/transactions`, simpan `server_time` terpisah, dan upsert menurut `id` mutasi.
 
 ## 7. Error
 
@@ -298,7 +327,7 @@ Semua error berbentuk:
 | 401 | `INTEGRATION_UNAUTHENTICATED` | token tidak ada, salah, dicabut, kedaluwarsa, atau klien dicabut | minta token baru ke koperasi; jangan diulang otomatis |
 | 403 | `INTEGRATION_FORBIDDEN_IP` | IP pemanggil tidak terdaftar | kirim IP server ke koperasi |
 | 403 | `INTEGRATION_SCOPE_MISSING` | token tidak punya cakupan endpoint itu | minta cakupan tambahan |
-| 404 | `NOT_FOUND` | data (mis. NRP, nomor pinjaman, atau daftar potongan periode itu) tidak ada | |
+| 404 | `NOT_FOUND` | data (mis. NRP, nomor pinjaman, nomor kredit, atau daftar potongan periode itu) tidak ada | |
 | 409 | `PERIOD_NOT_CLOSED` | periode potong gaji belum diposting, atau bulan laporan toko masih berjalan | ulangi setelah periode selesai, atau kirim `include_open=1` untuk angka sementara |
 | 422 | `VALIDATION_FAILED` | parameter salah; rincian di `errors` | perbaiki parameter |
 | 429 | `TOO_MANY_REQUESTS` | melewati 60 permintaan per menit | tunggu `Retry-After` detik |

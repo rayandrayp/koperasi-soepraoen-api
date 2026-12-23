@@ -649,6 +649,17 @@ Kontrak bridging 0.2.0. Kontrak API utama tidak berubah. B5 dikerjakan sebelum B
 - Data simpanan, pinjaman, potongan, dan toko untuk sandbox ditambahkan di B2–B4 bersama endpointnya.
 
 **Belum bisa dicentang dari sisi kode:** "PUSKOPAD berhasil memanggil semua endpoint di dev" dan "checklist go-live disetujui pengurus". Keduanya menunggu instans dev terpasang dan konfirmasi dari pihak luar.
+## B4b — kredit belanja di API bridging (rencana disetujui pemilik proyek, 2026-12-23)
+
+Kontrak bridging 0.7.0, kontrak API 0.25.0. Dikerjakan sebelum K1 terjawab.
+
+- Kredit yang dibatalkan tetap dikirim dengan status `cancelled` dan sisa 0, karena PUSKOPAD mungkin sudah menyimpannya sebagai berjalan.
+- Laporan Angsuran Macet dan Pelanggan Kredit tidak punya endpoint sendiri: sisa hutang dihitung dari `/store/credits`, dan tunggakan terlihat di jadwal angsuran per kredit.
+- `/store/credit-limits` dikirim utuh, karena limit bisa berubah lewat pangkat atau aturan bawaan tanpa mengubah data anggota. Hanya anggota berakun aktif, sama dengan Laporan Master Limit Kredit.
+- `created_at` kredit hasil impor adalah tanggal kredit di sistem lama; pembayaran `migration` bertanggal saat impor. Sinkron `/store/credits` memakai `updated_at`, jadi kredit impor tidak terlewat.
+- `by_payment_method` di `GET /reports/sales` kini memuat kredit belanja, yang terlewat sejak KB1.
+- Seeder sandbox memberi anggota demo 21010001 batas kredit khusus Rp 1.000.000, karena batas bawaan 0.
+
 ## B4a — toko di API bridging (rencana disetujui pemilik proyek, 2026-12-23)
 
 Kontrak bridging 0.6.0, kontrak API 0.24.0. Dikerjakan sebelum K1 terjawab. Kredit belanja menyusul di B4b.

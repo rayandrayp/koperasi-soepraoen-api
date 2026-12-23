@@ -2,6 +2,11 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.25.0 — 2026-12-23 (kredit belanja di laporan penjualan)
+
+**Diperbaiki**
+- `GET /reports/sales`: `by_payment_method[]` memuat `credit` (elemen terakhir), juga di tabel "Per metode bayar" Excel/PDF. Frontend: tambahkan label untuk metode `credit`.
+
 ## 0.24.0 — 2026-12-23 (kredit belanja di laporan transaksi)
 
 **Diperbaiki**

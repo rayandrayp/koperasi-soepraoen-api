@@ -336,7 +336,7 @@ API baca-saja untuk sistem PUSKOPAD di `/api/bridging/v1`, dengan kontrak terpis
 - Setiap panggilan tercatat di log akses.
 - Bawaannya mati (`BRIDGING_ENABLED=false`).
 - Klien dan token dikelola admin lewat `/api/v1/integration-clients` atau command `bridging:*` (lihat `docs/DEPLOYMENT.md` §12.4).
-- Endpoint: `/ping`, `/members`, `/members/{nrp}`, `/master/ranks`, `/master/satkers`, `/savings/balances`, `/savings/transactions`, `/loans`, `/loans/{number}/installments`, `/loan-payments`, `/deductions`, `/store/{monthly,member-purchases,products-sold,purchases,stocktakes,stock,sales}`. Panduan untuk PUSKOPAD: `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`.
+- Endpoint: `/ping`, `/members`, `/members/{nrp}`, `/master/ranks`, `/master/satkers`, `/savings/balances`, `/savings/transactions`, `/loans`, `/loans/{number}/installments`, `/loan-payments`, `/deductions`, `/store/{monthly,member-purchases,products-sold,purchases,stocktakes,stock,sales}`, `/store/credits`, `/store/credits/{number}/installments`, `/store/credit-payments`, `/store/credit-limits`. Panduan untuk PUSKOPAD: `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`.
 - Instans dev: `php artisan bridging:sandbox-reset` mengisi data sintetis dan membuat token sandbox; `scripts/bridging-smoke.sh <base-url> <token>` menguji semua endpoint (§12.5).
 
 ## Akun staf dan audit log

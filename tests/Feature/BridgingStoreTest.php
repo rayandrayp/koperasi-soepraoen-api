@@ -176,14 +176,16 @@ it('seeder sandbox mengisi setiap endpoint toko dengan data yang konsisten', fun
     $this->seed(BridgingSandboxSeeder::class);
 
     expect(now()->toDateTimeString())->toBe('2026-12-22 03:00:00')
-        ->and(Sale::query()->pluck('status')->countBy(fn ($s) => $s->value)->all())->toBe(['completed' => 6, 'returned' => 1, 'voided' => 1])
+        ->and(Sale::query()->pluck('status')->countBy(fn ($s) => $s->value)->all())->toBe(['completed' => 8, 'returned' => 1, 'voided' => 2])
         ->and(Member::query()->count())->toBe(50);
     foreach (['member-purchases', 'products-sold', 'purchases', 'stocktakes'] as $path) {
         expect($this->withToken($this->token)->getJson("/api/bridging/v1/store/{$path}?period=2026-11")->assertOk()->json('data'))->not->toBeEmpty();
     }
-    foreach (['2026-10', '2026-11', '2026-12'] as $period) {
-        $this->withToken($this->token)->getJson("/api/bridging/v1/store/monthly?include_open=1&period={$period}")->assertJsonPath('data.transactions', 2);
+    foreach (['2026-10' => 2, '2026-11' => 2, '2026-12' => 4] as $period => $transactions) {
+        $this->withToken($this->token)->getJson("/api/bridging/v1/store/monthly?include_open=1&period={$period}")->assertJsonPath('data.transactions', $transactions);
     }
+    expect(collect($this->withToken($this->token)->getJson('/api/bridging/v1/store/credits')->json('data'))->pluck('installments_paid', 'status')->all())
+        ->toBe(['active' => 1, 'paid_off' => 1, 'cancelled' => 0]);
     $this->artisan('stock:check')->assertSuccessful();
     $this->artisan('wallet:check')->assertSuccessful();
 });
