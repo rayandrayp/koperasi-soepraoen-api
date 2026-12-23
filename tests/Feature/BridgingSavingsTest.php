@@ -13,7 +13,15 @@ use Database\Seeders\BridgingSandboxSeeder;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
-    config(['koperasi.bridging.enabled' => true, 'koperasi.bridging.environment' => 'sandbox']);
+    config([
+        'koperasi.bridging.enabled' => true,
+        'koperasi.bridging.environment' => 'sandbox',
+        'koperasi.savings_loan.min_amount' => 500000,
+        'koperasi.savings_loan.plafon_base' => 500000,
+        'koperasi.savings_loan.plafon_multiplier' => 5,
+        'koperasi.savings_loan.plafon_max' => 25000000,
+        'koperasi.savings_loan.plafon_rounding' => 100000,
+    ]);
     $this->token = integrationToken(integrationClient(), [BridgingScope::Savings]);
 });
 
@@ -69,8 +77,8 @@ it('mengirim saldo saat ini sama dengan laporan simpanan dan saldo as_of dari le
         ->assertOk()
         ->assertJsonPath('meta.as_of', null)
         ->assertJsonPath('meta.server_time', '2026-12-22T03:00:00Z')
-        ->assertJsonPath('data.0', ['member_id' => $budi->id, 'member_number' => 'SPR-0001', 'usipa_customer_id' => 'PLG001', 'name' => 'Budi', 'pokok' => 100000, 'wajib' => 300000, 'sukarela' => 70000, 'total' => 470000])
-        ->assertJsonPath('data.2', ['member_id' => $kosong->id, 'member_number' => 'SPR-0003', 'usipa_customer_id' => $kosong->usipa_customer_id, 'name' => $kosong->name, 'pokok' => 0, 'wajib' => 0, 'sukarela' => 0, 'total' => 0])
+        ->assertJsonPath('data.0', ['member_id' => $budi->id, 'member_number' => 'SPR-0001', 'usipa_customer_id' => 'PLG001', 'name' => 'Budi', 'pokok' => 100000, 'wajib' => 300000, 'sukarela' => 70000, 'total' => 470000, 'usipa_limit' => 2300000])
+        ->assertJsonPath('data.2', ['member_id' => $kosong->id, 'member_number' => 'SPR-0003', 'usipa_customer_id' => $kosong->usipa_customer_id, 'name' => $kosong->name, 'pokok' => 0, 'wajib' => 0, 'sukarela' => 0, 'total' => 0, 'usipa_limit' => 500000])
         ->json('data');
 
     $this->actingAs(userWithRole(Role::Admin));

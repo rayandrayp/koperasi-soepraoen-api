@@ -37,6 +37,10 @@ class BridgingLoanResource extends JsonResource
             /** Bunga flat per bulan dari pokok, basis poin (100 = 1%). */
             'interest_rate_bp' => $this->interest_rate_bp,
             'admin_fee' => $this->admin_fee,
+            /** Biaya asuransi; selalu 0 karena koperasi tidak memungut asuransi. */
+            'insurance_fee' => 0,
+            /** Jenis Bayar USIPA; selalu `PG` (potong gaji). */
+            'usipa_payment_type' => 'PG',
             /** `active` (berjalan) atau `paid_off` (lunas). */
             'status' => $this->status,
             /** Jumlah bunga seluruh jadwal. */
@@ -47,6 +51,8 @@ class BridgingLoanResource extends JsonResource
             'remaining_interest' => $totalInterest - $this->interest_paid,
             /** Jumlah angsuran yang sudah dibayar. */
             'installments_paid' => (int) $this->getAttribute('installments_paid'),
+            /** Waktu pengajuan (ISO 8601 UTC). */
+            'submitted_at' => $this->submitted_at->toIso8601ZuluString(),
             /** Waktu pencairan (ISO 8601 UTC). */
             'disbursed_at' => $this->disbursed_at?->toIso8601ZuluString(),
             'paid_off_at' => $this->paid_off_at?->toIso8601ZuluString(),

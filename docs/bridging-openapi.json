@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "description": "API baca-saja untuk PUSKOPAD. Autentikasi: header `Authorization: Bearer <token>` milik klien integrasi; IP pemanggil harus terdaftar. Rincian: docs/RENCANA-BRIDGING.md dan docs/CHANGELOG-BRIDGING.md."
     },
     "servers": [
@@ -464,7 +464,7 @@
         "/loans": {
             "get": {
                 "operationId": "bridging.loans.index",
-                "description": "Urut `updated_at, id`. Pembayaran mengubah `updated_at`, jadi sisa pokok dan bunga ikut tersinkron. Sinkron\npertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai `meta.has_more` false. Simpan `meta.server_time`\ndari **halaman pertama** sebagai `updated_since` sinkron berikutnya; simpan dengan upsert per `id`.\nCakupan: `loans`.",
+                "description": "Urut `updated_at, id`. Pembayaran mengubah `updated_at`, jadi sisa pokok dan bunga ikut tersinkron. Sinkron\npertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai `meta.has_more` false. Simpan `meta.server_time`\ndari **halaman pertama** sebagai `updated_since` sinkron berikutnya. `server_time` dimundurkan 5 menit, jadi\nsebagian baris terkirim ulang; simpan dengan upsert per `id`. Cakupan: `loans`.",
                 "summary": "Daftar pinjaman (sinkron bertahap)",
                 "tags": [
                     "Loan"
@@ -548,7 +548,7 @@
                                                 },
                                                 "server_time": {
                                                     "type": "string",
-                                                    "description": "Waktu server saat permintaan diterima (ISO 8601 UTC)."
+                                                    "description": "Waktu server saat permintaan diterima dikurangi 5 menit (ISO 8601 UTC)."
                                                 }
                                             },
                                             "required": [
@@ -836,7 +836,7 @@
         "/loan-payments": {
             "get": {
                 "operationId": "bridging.loan-payments.index",
-                "description": "Urut `created_at, id`; pembayaran tidak pernah berubah. Alur sinkron sama dengan `GET /loans`, tetapi\n`meta.server_time` dimundurkan 5 menit sehingga sebagian baris terkirim ulang; simpan dengan upsert per `id`.\nCakupan: `loans`.",
+                "description": "Urut `created_at, id`; pembayaran tidak pernah berubah. Alur sinkron sama dengan `GET /loans`.\nCakupan: `loans`.",
                 "summary": "Pembayaran pinjaman (sinkron bertahap)",
                 "tags": [
                     "Loan"
@@ -1197,7 +1197,7 @@
         "/members": {
             "get": {
                 "operationId": "bridging.members.index",
-                "description": "Urut `updated_at, id`. Sinkron pertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai\n`meta.has_more` false. Simpan `meta.server_time` dari **halaman pertama** sebagai `updated_since` sinkron\nberikutnya. Baris bisa muncul lebih dari sekali; simpan dengan upsert per `id`.\nCakupan: `members`.",
+                "description": "Urut `updated_at, id`. Sinkron pertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai\n`meta.has_more` false. Simpan `meta.server_time` dari **halaman pertama** sebagai `updated_since` sinkron\nberikutnya. `server_time` dimundurkan 5 menit, jadi sebagian baris terkirim ulang; simpan dengan upsert per `id`.\nCakupan: `members`.",
                 "summary": "Daftar anggota (sinkron bertahap)",
                 "tags": [
                     "Member"
@@ -1268,7 +1268,7 @@
                                                 },
                                                 "server_time": {
                                                     "type": "string",
-                                                    "description": "Waktu server saat permintaan diterima (ISO 8601 UTC)."
+                                                    "description": "Waktu server saat permintaan diterima dikurangi 5 menit (ISO 8601 UTC)."
                                                 }
                                             },
                                             "required": [
@@ -1525,7 +1525,7 @@
                                                 "api_version": {
                                                     "type": "string",
                                                     "description": "Versi kontrak API bridging.",
-                                                    "const": "0.4.0"
+                                                    "const": "0.5.0"
                                                 }
                                             },
                                             "required": [
@@ -1697,6 +1697,9 @@
                                                     },
                                                     "total": {
                                                         "type": "integer"
+                                                    },
+                                                    "usipa_limit": {
+                                                        "type": "integer"
                                                     }
                                                 },
                                                 "required": [
@@ -1707,7 +1710,8 @@
                                                     "pokok",
                                                     "wajib",
                                                     "sukarela",
-                                                    "total"
+                                                    "total",
+                                                    "usipa_limit"
                                                 ]
                                             }
                                         },
@@ -2220,6 +2224,16 @@
                     "admin_fee": {
                         "type": "integer"
                     },
+                    "insurance_fee": {
+                        "type": "integer",
+                        "description": "Biaya asuransi; selalu 0 karena koperasi tidak memungut asuransi.",
+                        "const": 0
+                    },
+                    "usipa_payment_type": {
+                        "type": "string",
+                        "description": "Jenis Bayar USIPA; selalu `PG` (potong gaji).",
+                        "const": "PG"
+                    },
                     "status": {
                         "description": "`active` (berjalan) atau `paid_off` (lunas).",
                         "$ref": "#/components/schemas/LoanStatus"
@@ -2243,6 +2257,10 @@
                     "installments_paid": {
                         "type": "integer",
                         "description": "Jumlah angsuran yang sudah dibayar."
+                    },
+                    "submitted_at": {
+                        "type": "string",
+                        "description": "Waktu pengajuan (ISO 8601 UTC)."
                     },
                     "disbursed_at": {
                         "type": [
@@ -2273,6 +2291,8 @@
                     "tenor",
                     "interest_rate_bp",
                     "admin_fee",
+                    "insurance_fee",
+                    "usipa_payment_type",
                     "status",
                     "total_interest",
                     "principal_paid",
@@ -2280,6 +2300,7 @@
                     "remaining_principal",
                     "remaining_interest",
                     "installments_paid",
+                    "submitted_at",
                     "disbursed_at",
                     "paid_off_at",
                     "updated_at"

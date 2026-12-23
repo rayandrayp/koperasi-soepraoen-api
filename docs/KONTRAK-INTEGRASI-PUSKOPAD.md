@@ -1,6 +1,6 @@
 # Kontrak integrasi API bridging Koperasi RS Tk.II dr. Soepraoen untuk PUSKOPAD
 
-Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.2.0**.
+Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.5.0**.
 
 Rujukan resmi:
 - skema lengkap setiap endpoint: `docs/bridging-openapi.json` (OpenAPI 3.1), juga tersedia interaktif di `https://dev.koperasi.example/docs/bridging` (hanya instans dev);
@@ -89,6 +89,7 @@ Mengganti nama pangkat atau satker tidak mengubah `updated_at` anggota. Ambil ul
 | `member_id`, `member_number`, `usipa_customer_id`, `name` | | data anggota, sama dengan `GET /members` |
 | `pokok`, `wajib`, `sukarela` | integer | saldo per jenis simpanan (rupiah) |
 | `total` | integer | jumlah ketiganya |
+| `usipa_limit` | integer | Limit USIPA: plafon pinjaman yang dihitung dari `total` menurut aturan koperasi saat ini |
 
 - Semua anggota ikut, termasuk yang sudah keluar dan yang saldonya 0. Filter `membership_status`.
 - Tanpa `as_of`: saldo saat ini. Dengan `as_of=YYYY-MM-DD`: saldo pada akhir tanggal itu (WIB); tanggal di masa depan ditolak. `meta.as_of` mengulang tanggal yang dipakai.
@@ -123,11 +124,13 @@ Hanya pinjaman yang sudah cair: `status` `active` (berjalan) atau `paid_off` (lu
 | `amount`, `tenor` | integer | pokok (rupiah) dan jumlah angsuran (bulan) |
 | `interest_rate_bp` | integer | bunga flat per bulan dari pokok, basis poin (100 = 1%) |
 | `admin_fee` | integer | biaya admin saat pencairan |
+| `insurance_fee` | integer | biaya asuransi; selalu 0, koperasi tidak memungut asuransi |
+| `usipa_payment_type` | string | Jenis Bayar USIPA; selalu `PG` (potong gaji) |
 | `total_interest` | integer | bunga seluruh jadwal |
 | `principal_paid`, `interest_paid` | integer | yang sudah dibayar |
 | `remaining_principal`, `remaining_interest` | integer | sisa |
 | `installments_paid` | integer | jumlah angsuran yang sudah dibayar |
-| `disbursed_at`, `paid_off_at` | ISO 8601 UTC | pencairan dan pelunasan |
+| `submitted_at`, `disbursed_at`, `paid_off_at` | ISO 8601 UTC | pengajuan, pencairan, dan pelunasan |
 | `updated_at` | ISO 8601 UTC | berubah juga setiap ada pembayaran |
 
 **Jadwal angsuran** (`GET /loans/{number}/installments`): `number`, `period` (YYYY-MM), `principal`, `interest`, `total`, `paid_at`, `payment_id`, `payment_type`, `is_overdue` (belum dibayar dan periodenya sudah lewat atau sudah diposting), dan `deduction_failure` (alasan gagal potong gaji). `meta.overdue_cutoff` = periode pertama yang belum terhitung menunggak.
@@ -158,7 +161,7 @@ Respons:
 ```json
 {
   "data": [ { "id": 12, "member_number": "199001012020011000", "...": "..." } ],
-  "meta": { "next_cursor": "WyIyMDI2LTEyLTIy...", "has_more": true, "server_time": "2026-12-22T03:00:00Z" }
+  "meta": { "next_cursor": "WyIyMDI2LTEyLTIy...", "has_more": true, "server_time": "2026-12-22T02:55:00Z" }
 }
 ```
 
@@ -172,7 +175,7 @@ Urutan selalu `updated_at` (mutasi dan pembayaran: `created_at`), lalu `id`. Alu
 
 Baris yang berubah di tengah sinkron pindah ke ujung urutan, sehingga tetap terambil di halaman berikutnya. Anggota tidak pernah dihapus dari RST; anggota yang keluar berubah `membership_status`-nya.
 
-Khusus mutasi simpanan dan pembayaran pinjaman, `meta.server_time` **dimundurkan 5 menit**. Mutasi yang sedang disimpan saat permintaan diterima bisa baru terlihat sesudahnya; dengan jarak ini mutasi itu terambil di sinkron berikutnya. Akibatnya sebagian mutasi terkirim ulang, dan upsert menurut `id` membuatnya aman.
+Di keempat endpoint ini `meta.server_time` **dimundurkan 5 menit**. Perubahan yang sedang disimpan saat permintaan diterima bisa baru terlihat sesudahnya; dengan jarak ini perubahan itu terambil di sinkron berikutnya. Akibatnya sebagian baris terkirim ulang, dan upsert menurut `id` membuatnya aman.
 
 Kursor yang rusak atau buatan sendiri ditolak dengan 422 `VALIDATION_FAILED`. Bila itu terjadi, ulangi sinkron dari langkah 1 dengan `updated_since` terakhir yang berhasil.
 

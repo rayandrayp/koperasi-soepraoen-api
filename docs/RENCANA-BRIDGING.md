@@ -222,7 +222,7 @@ Urutan yang disarankan: **B0 → B1 → B5 (sandbox lebih dulu, dengan `/ping` d
 | K2 | IP server PUSKOPAD (dev dan prod) | Wajib sebelum token prod |
 | K3 | Perlukah *push*/webhook ke PUSKOPAD? | Tidak di v1 |
 | K4 | Data pribadi USIPA (email, tempat/tanggal lahir, alamat, jenis kelamin, agama, Limit USIPA): disimpan di RST dan dikirim? | Tidak, sampai ada dasar hukumnya; bila ya, jadi milestone U2 dengan cakupan `members.personal` |
-| K5 | Asuransi pinjaman dan Jenis Bayar BS/PG belum ada di RST. Ditambahkan? | Field dikirim `null` sampai diputuskan |
+| K5 | Asuransi pinjaman dan Jenis Bayar BS/PG belum ada di RST. Ditambahkan? | Mengikuti berkas E3: asuransi 0, Jenis Bayar `PG` (kontrak 0.5.0) |
 | K6 | Domain dev dan prod yang dipakai, dan satu VPS atau dua? | Satu VPS, subdomain `dev.`. Domain belum ditentukan; dokumen memakai `koperasi.example` |
 | K7 | Deploy otomatis `main` → dev lewat GitHub Actions (kunci SSH di Secrets)? | Manual dengan `scripts/deploy.sh` dulu |
 | K8 | Masa berlaku token dan jadwal rotasi | 365 hari, rotasi tahunan dengan masa tumpang-tindih 14 hari |

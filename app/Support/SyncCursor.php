@@ -21,10 +21,10 @@ final class SyncCursor
     public const MAX_LIMIT = 500;
 
     /**
-     * Baris ledger yang tercatat beberapa saat sebelum permintaan bisa baru selesai disimpan sesudahnya; `server_time`
-     * endpoint ledger dimundurkan sebanyak ini agar sinkron berikutnya mengambil ulang baris-baris itu.
+     * Baris yang bertanda waktu sebelum permintaan bisa baru selesai disimpan sesudahnya (mis. posting potong gaji);
+     * `server_time` endpoint sinkron dimundurkan sebanyak ini agar sinkron berikutnya mengambil ulang baris-baris itu.
      */
-    public const LEDGER_OVERLAP_MINUTES = 5;
+    public const OVERLAP_MINUTES = 5;
 
     /**
      * @template TModel of Model

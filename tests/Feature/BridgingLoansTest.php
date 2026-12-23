@@ -76,7 +76,7 @@ it('mengirim pinjaman cair beserta sisa pokok, jadwal, dan pembayarannya', funct
     $this->withToken($this->token)->getJson('/api/bridging/v1/loans')
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('meta.server_time', '2026-12-22T03:00:00Z')
+        ->assertJsonPath('meta.server_time', '2026-12-22T02:55:00Z')
         ->assertJsonPath('data.0', [
             'id' => $loan->id,
             'number' => $loan->number,
@@ -88,6 +88,8 @@ it('mengirim pinjaman cair beserta sisa pokok, jadwal, dan pembayarannya', funct
             'tenor' => 6,
             'interest_rate_bp' => 100,
             'admin_fee' => 5000,
+            'insurance_fee' => 0,
+            'usipa_payment_type' => 'PG',
             'status' => 'active',
             'total_interest' => 30000,
             'principal_paid' => 83400,
@@ -95,6 +97,7 @@ it('mengirim pinjaman cair beserta sisa pokok, jadwal, dan pembayarannya', funct
             'remaining_principal' => 416600,
             'remaining_interest' => 25000,
             'installments_paid' => 1,
+            'submitted_at' => '2026-12-11T03:00:00Z',
             'disbursed_at' => '2026-12-11T03:00:00Z',
             'paid_off_at' => null,
             'updated_at' => '2026-12-12T03:00:00Z',
@@ -154,6 +157,21 @@ it('tidak melewatkan pinjaman dan pembayaran yang berubah di tengah sinkron', fu
         ->and(collect($payments)->pluck('loan_number')->all())->toBe([$loans[0]->number, $loans[0]->number, $loans[1]->number]);
     $this->withToken($this->token)->getJson("/api/bridging/v1/loan-payments?loan_number={$loans[1]->number}")->assertJsonCount(1, 'data');
     $this->withToken($this->token)->getJson('/api/bridging/v1/loans?cursor=rusak')->assertUnprocessable()->assertJsonValidationErrors('cursor');
+});
+
+it('mengambil pinjaman yang baru selesai disimpan sesudah sinkron walau bertanda waktu sebelumnya', function () {
+    $loan = bridgingLoan(memberWithSavings(0));
+    $this->travelTo('2026-12-22 03:00:00');
+    $serverTime = $this->withToken($this->token)->getJson('/api/bridging/v1/loans')->json('meta.server_time');
+
+    // Transaksi panjang (mis. posting potong gaji): updated_at 02:59, tetapi baru terlihat sesudah sinkron 03:00.
+    $this->travelTo('2026-12-22 02:59:00');
+    app(LoanService::class)->payInstallment($loan, $this->admin, 'bridging-terlambat');
+    $this->travelTo('2026-12-22 03:10:00');
+
+    $this->withToken($this->token)->getJson('/api/bridging/v1/loans?updated_since='.$serverTime)
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.installments_paid', 1);
 });
 
 it('mengirim daftar potongan sama dengan berkas daftar potongan dan menandai periode terbuka', function () {
