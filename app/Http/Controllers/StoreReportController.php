@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\SaleStatus;
-use App\Enums\StocktakeStatus;
 use App\Http\Requests\Report\MemberPurchaseReportRequest;
 use App\Http\Requests\Report\MonthlyReportRequest;
 use App\Http\Requests\Report\StocktakeReportRequest;
@@ -179,19 +178,11 @@ class StoreReportController extends Controller
         Gate::authorize('viewReports');
         $range = $request->range();
 
-        $query = StocktakeItem::query()
-            ->join('stocktakes', 'stocktakes.id', '=', 'stocktake_items.stocktake_id')
-            ->join('users', 'users.id', '=', 'stocktake_items.counted_by')
-            ->with('product')
-            ->select('stocktake_items.*', 'stocktakes.number AS stocktake_number', 'stocktakes.confirmed_at AS confirmed_at', 'users.name AS counter_name')
-            ->where('stocktakes.status', StocktakeStatus::Confirmed->value)
-            ->whereBetween('stocktakes.confirmed_at', [$range->startUtc(), $range->endUtc()])
+        $query = $this->reports->stocktakeItems($range)
             ->when($request->filled('stocktake_id'), fn ($q) => $q->where('stocktakes.id', $request->integer('stocktake_id')))
             ->when($request->has('has_difference'), fn ($q) => $request->boolean('has_difference')
                 ? $q->where('stocktake_items.difference', '<>', 0)
-                : $q->where('stocktake_items.difference', 0))
-            ->orderBy('stocktakes.confirmed_at')
-            ->orderBy('stocktake_items.id');
+                : $q->where('stocktake_items.difference', 0));
 
         $totals = DB::query()->fromSub((clone $query)->reorder()->toBase(), 'r')
             ->selectRaw('COUNT(*) AS items, COALESCE(SUM(difference), 0) AS difference, COALESCE(SUM(difference * CAST(unit_cost AS SIGNED)), 0) AS cost, COALESCE(SUM(difference * CAST(unit_price AS SIGNED)), 0) AS price')

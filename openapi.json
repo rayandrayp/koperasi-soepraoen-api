@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.23.0",
+        "version": "0.24.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -11897,12 +11897,16 @@
                                                             },
                                                             "wallet": {
                                                                 "type": "integer"
+                                                            },
+                                                            "credit": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
                                                             "cash",
                                                             "qris",
-                                                            "wallet"
+                                                            "wallet",
+                                                            "credit"
                                                         ]
                                                     },
                                                     "cost": {

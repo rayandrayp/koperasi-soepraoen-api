@@ -12,7 +12,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 final class BridgingApi
 {
     /** Versi kontrak bridging; samakan dengan entri teratas docs/CHANGELOG-BRIDGING.md (dicek test). */
-    public const VERSION = '0.5.0';
+    public const VERSION = '0.6.0';
 
     public const PREFIX = 'api/bridging/v1';
 

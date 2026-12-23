@@ -222,3 +222,14 @@ it('mencetak kartu angsuran dan kwitansi pembayaran kredit', function () {
     $this->getJson("/api/v1/store-credit-payments/{$first}/receipt")->assertForbidden();
     $this->get("/api/v1/store-credits/{$credit->id}/card?format=csv")->assertForbidden();
 });
+
+it('laporan transaksi memuat pembayaran kredit belanja', function () {
+    cashierCredit($this->budi);
+
+    $this->getJson('/api/v1/reports/sales/transactions')->assertOk()
+        ->assertJsonPath('data.0.total', 64000)
+        ->assertJsonPath('data.0.payments', ['cash' => 0, 'qris' => 0, 'wallet' => 0, 'credit' => 64000]);
+
+    $rows = csvRows($this->get('/api/v1/reports/sales/transactions?format=csv')->assertOk());
+    expect(array_combine($rows[0], $rows[1])['kredit'])->toBe('64000');
+});

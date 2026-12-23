@@ -6,20 +6,32 @@ use App\Enums\DisbursementMethod;
 use App\Enums\LoanStatus;
 use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\Role;
+use App\Enums\SaleReversalType;
 use App\Enums\SavingKind;
 use App\Enums\SavingsTransactionType;
 use App\Models\Member;
+use App\Models\Product;
 use App\Models\Rank;
+use App\Models\Sale;
 use App\Models\Satker;
 use App\Models\SavingsLoanPosting;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Models\WorkUnit;
+use App\Services\CashShiftService;
 use App\Services\LoanCalculator;
 use App\Services\LoanService;
 use App\Services\MemberService;
+use App\Services\PosBillService;
+use App\Services\PurchaseService;
+use App\Services\SaleReversalService;
+use App\Services\SaleService;
 use App\Services\SavingsLedger;
 use App\Services\SavingsLoanPostingService;
+use App\Services\StocktakeService;
+use App\Services\WalletPinService;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -31,7 +43,7 @@ use RuntimeException;
  * 40 anggota, sehingga ada 50 anggota dengan keempat status keanggotaan, NRP 18 digit maupun pendek, sebagian
  * tanpa ID Pelanggan USIPA, tanpa pangkat, atau tanpa satker. Anggota sandbox juga diberi simpanan: pokok pendaftaran,
  * saldo awal wajib (dan sukarela untuk sebagian) bertanggal sebulan lalu, setoran sukarela hari ini, dan satu koreksi.
- * Pinjaman dan potong gaji: lihat seedLoansAndDeductions(). Ditolak di production; tidak dijalankan dua kali.
+ * Pinjaman dan potong gaji: lihat seedLoansAndDeductions(); toko: lihat seedStore(). Ditolak di production; tidak dijalankan dua kali.
  *
  *     php artisan db:seed --class=BridgingSandboxSeeder
  */
@@ -49,7 +61,14 @@ class BridgingSandboxSeeder extends Seeder
             throw new RuntimeException('BridgingSandboxSeeder tidak boleh dijalankan di production.');
         }
 
-        $this->call(DemoSeeder::class);
+        // Stok dan saldo awal demo bertanggal sebelum transaksi toko pertama.
+        $previousNow = Carbon::getTestNow();
+        Carbon::setTestNow(Carbon::createFromFormat('!Y-m-d H:i', LoanCalculator::addMonths(LoanCalculator::currentPeriod(), -2).'-01 03:00', 'UTC'));
+        try {
+            $this->call(DemoSeeder::class);
+        } finally {
+            Carbon::setTestNow($previousNow);
+        }
 
         if (Member::query()->where('member_number', self::memberNumber(0))->exists()) {
             $this->command?->warn('Data sandbox bridging sudah ada; dilewati.');
@@ -88,6 +107,7 @@ class BridgingSandboxSeeder extends Seeder
 
             $this->seedSavings($ledger, $created);
             $this->seedLoansAndDeductions($loans, $postings, $created);
+            $this->seedStore();
         });
 
         $this->command?->info('Data sandbox bridging dibuat: 40 anggota tambahan (total 50 dengan data demo) beserta simpanannya.');
@@ -109,11 +129,7 @@ class BridgingSandboxSeeder extends Seeder
             return;
         }
 
-        $admin = User::query()->firstOrCreate(
-            ['username' => 'pengurus.sandbox'],
-            ['name' => 'Pengurus Sandbox', 'password' => null, 'is_active' => false, 'must_change_password' => true],
-        );
-        $admin->assignRole(Role::Admin->value);
+        $admin = self::sandboxAdmin();
 
         $current = LoanCalculator::currentPeriod();
         $previous = LoanCalculator::addMonths($current, -1);
@@ -154,6 +170,98 @@ class BridgingSandboxSeeder extends Seeder
         }
 
         $postings->create($current, $admin);
+    }
+
+    /**
+     * Transaksi toko dua bulan lalu, bulan lalu, dan hari ini lewat alur kasir: penjualan tunai dan penjualan dengan
+     * saldo anggota demo di setiap bulan, satu retur (dua bulan lalu), satu void, satu pembelian, dan satu opname dengan
+     * selisih (bulan lalu). Dilewati bila sudah ada transaksi.
+     */
+    private function seedStore(): void
+    {
+        if (Sale::query()->exists()) {
+            $this->command?->warn('Sudah ada transaksi toko; data toko sandbox dilewati.');
+
+            return;
+        }
+
+        $sales = app(SaleService::class);
+        $reversals = app(SaleReversalService::class);
+        $shifts = app(CashShiftService::class);
+        $bills = app(PosBillService::class);
+        $admin = self::sandboxAdmin();
+        $cashier = User::query()->where('username', 'kasir.demo')->firstOrFail();
+        $buyer = Member::query()->where('member_number', '21010001')->firstOrFail();
+        app(WalletPinService::class)->change($buyer->wallet, '135790', null);
+        $products = Product::query()->whereIn('sku', ['DM-003', 'DM-005', 'DM-008'])->orderBy('sku')->get();
+        [$sugar, $noodle, $water] = [$products[0], $products[1], $products[2]];
+
+        $sell = function (Product $product, int $quantity, bool $wallet, string $key) use ($sales, $bills, $cashier, $buyer): Sale {
+            $amount = $product->selling_price * $quantity;
+            $bill = $wallet ? $bills->authorize($bills->create($cashier, $amount), $buyer->refresh(), '135790') : null;
+            [$sale] = $sales->create($cashier, [['product_id' => $product->id, 'quantity' => $quantity]], null, null, [[
+                'method' => $wallet ? PaymentMethod::Wallet : PaymentMethod::Cash,
+                'amount' => $amount,
+                'cash_received' => $wallet ? null : $amount,
+                'pay_token_id' => null,
+                'pos_bill_id' => $bill?->id,
+                'qris_payment_id' => null,
+            ]], null, $key, hash('sha256', $key));
+
+            return $sale;
+        };
+
+        $current = LoanCalculator::currentPeriod();
+        $previousNow = Carbon::getTestNow();
+        try {
+            foreach ([-2, -1, 0] as $offset) {
+                $period = LoanCalculator::addMonths($current, $offset);
+                Carbon::setTestNow($offset === 0 ? $previousNow : Carbon::createFromFormat('!Y-m-d H:i', "{$period}-10 03:00", 'UTC'));
+                $shift = $shifts->open($cashier, 100000);
+                $sell($sugar, 2, false, "sandbox-{$period}-tunai");
+                $sell($noodle, 5, true, "sandbox-{$period}-saldo");
+
+                if ($offset === -2) {
+                    $returned = $sell($water, 3, false, "sandbox-{$period}-retur");
+                    $adminShift = $shifts->open($admin, 100000);
+                    $reversals->reverse($returned, SaleReversalType::Return, $admin, 'Barang rusak (sandbox)', null, "sandbox-{$period}-retur");
+                    $shifts->close($adminShift, $shifts->summarize($adminShift)['expected_cash'], null, $admin);
+                }
+                if ($offset === -1) {
+                    $voided = $sell($water, 1, false, "sandbox-{$period}-void");
+                    $reversals->reverse($voided, SaleReversalType::Void, $admin, 'Salah input (sandbox)', null, "sandbox-{$period}-void");
+
+                    app(PurchaseService::class)->create([
+                        'supplier_id' => Supplier::query()->firstOrCreate(['name' => 'CV Pemasok Sandbox'])->id,
+                        'invoice_number' => 'SBX-001',
+                        'purchased_on' => "{$period}-10",
+                    ], [['product_id' => $sugar->id, 'quantity' => 20, 'unit_cost' => $sugar->purchase_price]], $admin);
+
+                    $stocktakes = app(StocktakeService::class);
+                    $stocktake = $stocktakes->create('Opname sandbox', $admin);
+                    $stocktakes->count($stocktake, [
+                        ['product_id' => $noodle->id, 'counted_quantity' => $noodle->refresh()->stock_on_hand - 1],
+                        ['product_id' => $water->id, 'counted_quantity' => $water->refresh()->stock_on_hand],
+                    ], $admin);
+                    $stocktakes->confirm($stocktake, $admin);
+                }
+
+                $shifts->close($shift, $shifts->summarize($shift)['expected_cash'], null, $cashier);
+            }
+        } finally {
+            Carbon::setTestNow($previousNow);
+        }
+    }
+
+    private static function sandboxAdmin(): User
+    {
+        $admin = User::query()->firstOrCreate(
+            ['username' => 'pengurus.sandbox'],
+            ['name' => 'Pengurus Sandbox', 'password' => null, 'is_active' => false, 'must_change_password' => true],
+        );
+        $admin->assignRole(Role::Admin->value);
+
+        return $admin;
     }
 
     /**
