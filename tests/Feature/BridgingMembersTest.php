@@ -73,7 +73,7 @@ it('mengirim field anggota sesuai kontrak', function () {
 
     $this->withToken($this->token)->getJson('/api/bridging/v1/members')
         ->assertOk()
-        ->assertExactJson(['data' => [$expected], 'meta' => ['next_cursor' => null, 'has_more' => false, 'server_time' => '2026-12-22T03:00:00Z']]);
+        ->assertExactJson(['data' => [$expected], 'meta' => ['next_cursor' => null, 'has_more' => false, 'server_time' => '2026-12-22T02:55:00Z']]);
 
     $this->withToken($this->token)->getJson('/api/bridging/v1/members/199001012020011000')
         ->assertOk()
@@ -130,8 +130,12 @@ it('baris yang berubah atau ditambah di tengah sinkron tetap terambil', function
         ->and($third->json('meta.has_more'))->toBeFalse()
         ->and($second->json('data.1.name'))->toBe('Nama Baru');
 
-    // Sinkron berikutnya dari server_time halaman pertama hanya memuat yang berubah sejak itu.
-    expect(array_merge(...syncMembers($this->token, ['updated_since' => $serverTime])))->toBe([$a->id, $d->id]);
+    // server_time mundur 5 menit: baris yang baru berubah terkirim ulang, yang lebih lama tidak.
+    expect($serverTime)->toBe('2026-12-22T02:56:00Z')
+        ->and(array_merge(...syncMembers($this->token, ['updated_since' => $serverTime])))->toBe([$b->id, $c->id, $a->id, $d->id]);
+    $this->travelTo('2026-12-22 03:07:00');
+    $later = $this->withToken($this->token)->getJson('/api/bridging/v1/members')->json('meta.server_time');
+    expect(array_merge(...syncMembers($this->token, ['updated_since' => $later])))->toBe([$a->id, $d->id]);
 });
 
 it('memfilter updated_since (inklusif) dan status keanggotaan', function () {

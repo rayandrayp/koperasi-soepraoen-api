@@ -9,6 +9,7 @@ use App\Http\Resources\Bridging\BridgingSavingsTransactionResource;
 use App\Http\Support\LocalDate;
 use App\Models\Member;
 use App\Models\SavingsTransaction;
+use App\Services\LoanCalculator;
 use App\Services\SavingsBalances;
 use App\Support\BridgingApi;
 use App\Support\SyncCursor;
@@ -19,7 +20,7 @@ use Illuminate\Validation\Rule;
 
 class SavingsController extends Controller
 {
-    public function __construct(private readonly SavingsBalances $balances) {}
+    public function __construct(private readonly SavingsBalances $balances, private readonly LoanCalculator $calculator) {}
 
     /**
      * Saldo simpanan per anggota
@@ -53,7 +54,7 @@ class SavingsController extends Controller
         BridgingApi::recordRows($request, $page['items']->count());
 
         return response()->json([
-            /** @var list<array{member_id: int, member_number: string, usipa_customer_id: string|null, name: string, pokok: int, wajib: int, sukarela: int, total: int}> */
+            /** @var list<array{member_id: int, member_number: string, usipa_customer_id: string|null, name: string, pokok: int, wajib: int, sukarela: int, total: int, usipa_limit: int}> */
             'data' => $page['items']->map(function (Member $member) use ($ledger) {
                 $balance = $ledger[$member->id] ?? [
                     'pokok' => $member->savingsAccount->balance_pokok,
@@ -61,13 +62,17 @@ class SavingsController extends Controller
                     'sukarela' => $member->savingsAccount->balance_sukarela,
                 ];
 
+                $total = $balance['pokok'] + $balance['wajib'] + $balance['sukarela'];
+
                 return [
                     'member_id' => $member->id,
                     'member_number' => $member->member_number,
                     'usipa_customer_id' => $member->usipa_customer_id,
                     'name' => $member->name,
                     ...$balance,
-                    'total' => $balance['pokok'] + $balance['wajib'] + $balance['sukarela'],
+                    'total' => $total,
+                    /** Limit USIPA: plafon pinjaman dari `total` menurut aturan saat ini, sama dengan berkas ekspor USIPA. */
+                    'usipa_limit' => $this->calculator->plafon($total),
                 ];
             })->all(),
             'meta' => [
@@ -103,7 +108,7 @@ class SavingsController extends Controller
             'member_number' => ['sometimes', 'string', 'max:50'],
             'kind' => ['sometimes', Rule::enum(SavingKind::class)],
         ]);
-        $serverTime = now()->subMinutes(SyncCursor::LEDGER_OVERLAP_MINUTES)->toIso8601ZuluString();
+        $serverTime = now()->subMinutes(SyncCursor::OVERLAP_MINUTES)->toIso8601ZuluString();
         $query = SavingsTransaction::query()
             ->with('account.member')
             ->when($request->filled('member_number'), fn ($q) => $q->whereHas('account.member', fn ($q) => $q->where('member_number', $request->string('member_number')->value())))

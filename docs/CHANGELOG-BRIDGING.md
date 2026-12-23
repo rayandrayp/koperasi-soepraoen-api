@@ -2,6 +2,15 @@
 
 Perubahan kontrak API bridging PUSKOPAD (`/api/bridging/v1`, `docs/bridging-openapi.json`), terbaru di atas. Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Penambahan field boleh terjadi di v1, dan pemanggil harus mengabaikan field yang tidak dikenal. Rancangan lengkap ada di `docs/RENCANA-BRIDGING.md`.
 
+## 0.5.0 — 2026-12-23 (celah sinkron dan field USIPA)
+
+**Diperbaiki**
+- `GET /members` dan `GET /loans`: `meta.server_time` dimundurkan 5 menit, seperti mutasi simpanan dan pembayaran pinjaman. Sebelumnya perubahan yang baru selesai disimpan sesudah sinkron (mis. posting potong gaji) bisa terlewat. Sebagian baris kini terkirim ulang; upsert menurut `id` tetap aman. Pemanggil yang sudah menyinkronkan dengan versi lama sebaiknya mengulang satu sinkron penuh.
+
+**Baru**
+- `GET /loans`: `submitted_at`, `insurance_fee` (selalu 0), `usipa_payment_type` (selalu `PG`).
+- `GET /savings/balances`: `usipa_limit` (Limit USIPA).
+
 ## 0.4.0 — 2026-12-23 (pinjaman dan daftar potongan, B3)
 
 **Baru** (cakupan `loans`)

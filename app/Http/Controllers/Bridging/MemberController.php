@@ -19,7 +19,7 @@ class MemberController extends Controller
      *
      * Urut `updated_at, id`. Sinkron pertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai
      * `meta.has_more` false. Simpan `meta.server_time` dari **halaman pertama** sebagai `updated_since` sinkron
-     * berikutnya. Baris bisa muncul lebih dari sekali; simpan dengan upsert per `id`.
+     * berikutnya. `server_time` dimundurkan 5 menit, jadi sebagian baris terkirim ulang; simpan dengan upsert per `id`.
      * Cakupan: `members`.
      */
     public function index(Request $request): AnonymousResourceCollection
@@ -33,7 +33,7 @@ class MemberController extends Controller
             'limit' => ['sometimes', 'integer', 'min:1', 'max:'.SyncCursor::MAX_LIMIT],
             'membership_status' => ['sometimes', Rule::enum(MembershipStatus::class)],
         ]);
-        $serverTime = now()->toIso8601ZuluString();
+        $serverTime = now()->subMinutes(SyncCursor::OVERLAP_MINUTES)->toIso8601ZuluString();
         $query = Member::query()
             ->with(['rank', 'satker', 'workUnit'])
             ->when($request->filled('membership_status'), fn ($q) => $q->where('membership_status', $request->string('membership_status')->value()));
@@ -50,7 +50,7 @@ class MemberController extends Controller
             /** Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir. */
             'next_cursor' => $page['next_cursor'],
             'has_more' => $page['has_more'],
-            /** Waktu server saat permintaan diterima (ISO 8601 UTC). */
+            /** Waktu server saat permintaan diterima dikurangi 5 menit (ISO 8601 UTC). */
             'server_time' => $serverTime,
         ]]);
     }

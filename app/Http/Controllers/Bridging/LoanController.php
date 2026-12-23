@@ -30,8 +30,8 @@ class LoanController extends Controller
      *
      * Urut `updated_at, id`. Pembayaran mengubah `updated_at`, jadi sisa pokok dan bunga ikut tersinkron. Sinkron
      * pertama tanpa `updated_since`; ikuti `meta.next_cursor` sampai `meta.has_more` false. Simpan `meta.server_time`
-     * dari **halaman pertama** sebagai `updated_since` sinkron berikutnya; simpan dengan upsert per `id`.
-     * Cakupan: `loans`.
+     * dari **halaman pertama** sebagai `updated_since` sinkron berikutnya. `server_time` dimundurkan 5 menit, jadi
+     * sebagian baris terkirim ulang; simpan dengan upsert per `id`. Cakupan: `loans`.
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -46,7 +46,7 @@ class LoanController extends Controller
             /** Hanya pinjaman satu anggota (NRP). */
             'member_number' => ['sometimes', 'string', 'max:50'],
         ]);
-        $serverTime = now()->toIso8601ZuluString();
+        $serverTime = now()->subMinutes(SyncCursor::OVERLAP_MINUTES)->toIso8601ZuluString();
         $query = self::disbursed()
             ->with('member')
             ->withSum('installments as total_interest', 'interest')
@@ -66,7 +66,7 @@ class LoanController extends Controller
             /** Kirim sebagai `cursor` untuk halaman berikutnya; null bila sudah halaman terakhir. */
             'next_cursor' => $page['next_cursor'],
             'has_more' => $page['has_more'],
-            /** Waktu server saat permintaan diterima (ISO 8601 UTC). */
+            /** Waktu server saat permintaan diterima dikurangi 5 menit (ISO 8601 UTC). */
             'server_time' => $serverTime,
         ]]);
     }
@@ -109,8 +109,7 @@ class LoanController extends Controller
     /**
      * Pembayaran pinjaman (sinkron bertahap)
      *
-     * Urut `created_at, id`; pembayaran tidak pernah berubah. Alur sinkron sama dengan `GET /loans`, tetapi
-     * `meta.server_time` dimundurkan 5 menit sehingga sebagian baris terkirim ulang; simpan dengan upsert per `id`.
+     * Urut `created_at, id`; pembayaran tidak pernah berubah. Alur sinkron sama dengan `GET /loans`.
      * Cakupan: `loans`.
      */
     public function payments(Request $request): AnonymousResourceCollection
@@ -125,7 +124,7 @@ class LoanController extends Controller
             /** Hanya pembayaran satu pinjaman. */
             'loan_number' => ['sometimes', 'string', 'max:50'],
         ]);
-        $serverTime = now()->subMinutes(SyncCursor::LEDGER_OVERLAP_MINUTES)->toIso8601ZuluString();
+        $serverTime = now()->subMinutes(SyncCursor::OVERLAP_MINUTES)->toIso8601ZuluString();
         $query = LoanPayment::query()
             ->with(['loan.member', 'installments'])
             ->when($request->filled('loan_number'), fn ($q) => $q->whereHas('loan', fn ($q) => $q->where('number', $request->string('loan_number')->value())));
