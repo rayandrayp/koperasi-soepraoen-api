@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Mencatat setiap panggilan API bridging setelah respons dikirim, termasuk yang ditolak (klien kosong bila
- * token tidak sah). Header tidak dicatat karena token ada di `Authorization`.
+ * token tidak sah), kecuali yang ditahan LimitRejectedCalls. Header tidak dicatat karena token ada di `Authorization`.
  */
 class LogBridgingAccess
 {
@@ -26,6 +26,12 @@ class LogBridgingAccess
     public function terminate(Request $request, Response $response): void
     {
         $started = $request->attributes->get(self::STARTED);
+
+        // terminate() tetap dipanggil walau permintaan ditahan LimitRejectedCalls sebelum handle().
+        if (! is_int($started)) {
+            return;
+        }
+
         $query = $request->query();
 
         IntegrationAccessLog::create([
@@ -36,7 +42,7 @@ class LogBridgingAccess
             'query' => $query === [] ? null : $query,
             'status' => $response->getStatusCode(),
             'rows' => BridgingApi::rows($request),
-            'duration_ms' => is_int($started) ? intdiv(hrtime(true) - $started, 1_000_000) : 0,
+            'duration_ms' => intdiv(hrtime(true) - $started, 1_000_000),
             'ip' => (string) $request->ip(),
             'request_id' => $response->headers->get('X-Request-Id'),
         ]);

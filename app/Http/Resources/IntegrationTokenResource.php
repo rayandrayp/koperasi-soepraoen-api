@@ -30,6 +30,10 @@ class IntegrationTokenResource extends JsonResource
             'scopes' => BridgingApi::scopes($this->resource),
             'last_used_at' => $this->last_used_at,
             'expires_at' => $this->expires_at,
+            /** Masih berlaku, tetapi kedaluwarsa dalam 30 hari; buat token pengganti. */
+            'expires_soon' => $this->expires_at !== null
+                && $this->expires_at->isFuture()
+                && $this->expires_at->lte(now()->addDays(BridgingApi::TOKEN_WARNING_DAYS)),
             'created_at' => $this->created_at,
         ];
     }

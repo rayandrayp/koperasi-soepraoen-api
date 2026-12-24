@@ -12,9 +12,12 @@ use Laravel\Sanctum\PersonalAccessToken;
 final class BridgingApi
 {
     /** Versi kontrak bridging; samakan dengan entri teratas docs/CHANGELOG-BRIDGING.md (dicek test). */
-    public const VERSION = '0.8.0';
+    public const VERSION = '0.8.1';
 
     public const PREFIX = 'api/bridging/v1';
+
+    /** Token ditandai `expires_soon` sejak sekian hari sebelum kedaluwarsa. */
+    public const TOKEN_WARNING_DAYS = 30;
 
     private const CLIENT = 'bridging.client';
 

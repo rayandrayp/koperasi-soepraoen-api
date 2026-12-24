@@ -165,7 +165,7 @@ return [
     | `production` = data koperasi. Di APP_ENV=production nilai selain `production` membuat API menolak melayani
     | (ProductionGuard), sehingga instans dev tidak bisa tanpa sengaja dijalankan sebagai prod atau sebaliknya.
     | - enabled: saklar API bridging; false = semua rute /api/bridging/v1 menjawab 503 (insiden, tanpa deploy).
-    | - rate_per_minute: batas permintaan per klien.
+    | - rate_per_minute: batas permintaan per klien, dan batas panggilan yang ditolak per IP.
     | - log_keep_days: log akses lebih tua dari ini dihapus `bridging:prune-logs` (terjadwal harian).
     | - token_ttl_days: masa berlaku bawaan token baru.
     */

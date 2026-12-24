@@ -504,9 +504,9 @@ curl -H "Authorization: Bearer <token>" https://dev.koperasi.example/api/bridgin
 
 - Klien dan token juga bisa dikelola admin lewat `/api/v1/integration-clients`. Log akses ada di `/api/v1/integration-access-logs`.
 - Mencabut token: `php8.3 artisan bridging:token-revoke "PUSKOPAD Sandbox" <id-token>`. Mencabut semua akses klien: ubah statusnya menjadi `revoked` lewat API admin.
-- Saat insiden: isi `BRIDGING_ENABLED=false` lalu `php8.3 artisan config:cache`. Semua rute bridging langsung menjawab 503 tanpa perlu deploy.
+- Saat insiden: isi `BRIDGING_ENABLED=false` lalu `php8.3 artisan config:cache`. Semua rute bridging langsung menjawab 503 (429 bila satu IP terus memanggil) tanpa perlu deploy.
 - Di prod, `--ip` harus berisi IP server PUSKOPAD. `0.0.0.0/0` ditolak.
-- Bila Apache berada di belakang proxy, atur `trustProxies` lebih dulu (§5.4) agar IP yang diperiksa adalah IP PUSKOPAD, bukan IP proxy.
+- Bila Apache berada di belakang proxy, atur `trustProxies` lebih dulu (§5.4) agar IP yang diperiksa adalah IP PUSKOPAD, bukan IP proxy. Tanpa itu, panggilan salah dari siapa pun juga ikut menahan PUSKOPAD, karena batas panggilan ditolak dihitung per IP.
 
 ### 12.5 Sandbox PUSKOPAD (instans dev)
 

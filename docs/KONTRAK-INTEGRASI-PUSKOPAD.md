@@ -1,6 +1,6 @@
 # Kontrak integrasi API bridging Koperasi RS Tk.II dr. Soepraoen untuk PUSKOPAD
 
-Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.8.0**.
+Dokumen ini untuk tim teknis PUSKOPAD yang membangun pemanggil (klien) API bridging. Kontrak versi **0.8.1**.
 
 Rujukan resmi:
 - skema lengkap setiap endpoint: `docs/bridging-openapi.json` (OpenAPI 3.1), juga tersedia interaktif di `https://dev.koperasi.example/docs/bridging` (hanya instans dev);
@@ -44,6 +44,7 @@ Accept: application/json
 - Token punya **masa berlaku** (bawaan 365 hari); lihat `token_expires_at` di `GET /ping`.
 - Di prod, permintaan hanya diterima dari IP yang didaftarkan koperasi.
 - Batas permintaan: **60 per menit per klien**. Bila terlewati, server menjawab 429 dengan header `Retry-After` (detik).
+- Panggilan yang ditolak (401, 403, 503) juga dibatasi 60 per menit **per alamat IP**. Sesudah itu semua panggilan dari IP itu dijawab 429 sampai `Retry-After` habis, termasuk yang tokennya sah. Jangan mengulang panggilan 401 dan 403 secara otomatis.
 - Header `X-Request-Id` boleh dikirim (8–64 karakter: huruf, angka, `.`, `-`, `_`); server mengembalikannya di respons. Tanpa header itu, server membuat ID sendiri. **Sertakan nilai ini saat melaporkan masalah.**
 
 ## 4. Endpoint
@@ -95,6 +96,8 @@ Accept: application/json
 Email, alamat, tempat/tanggal lahir, jenis kelamin, dan agama tidak disimpan di RST, jadi tidak dikirim.
 
 Mengganti nama pangkat atau satker tidak mengubah `updated_at` anggota. Ambil ulang kedua master di setiap sinkron (datanya kecil), lalu tampilkan nama dari master menurut `rank_id`/`satker_id`.
+
+Mengganti nama unit kerja (`work_unit`) juga tidak mengubah `updated_at`, dan tidak ada master untuk unit kerja. Bila kolom ini dipakai, sinkronkan ulang semua anggota tanpa `updated_since` secara berkala, misalnya sebulan sekali.
 
 **Saldo simpanan** (`GET /savings/balances`)
 
@@ -338,7 +341,7 @@ Semua error berbentuk:
 | 404 | `NOT_FOUND` | data (mis. NRP, nomor pinjaman, nomor kredit, atau daftar potongan periode itu) tidak ada | |
 | 409 | `PERIOD_NOT_CLOSED` | periode potong gaji belum diposting, atau bulan laporan toko masih berjalan | ulangi setelah periode selesai, atau kirim `include_open=1` untuk angka sementara |
 | 422 | `VALIDATION_FAILED` | parameter salah; rincian di `errors` | perbaiki parameter |
-| 429 | `TOO_MANY_REQUESTS` | melewati 60 permintaan per menit | tunggu `Retry-After` detik |
+| 429 | `TOO_MANY_REQUESTS` | melewati 60 permintaan per menit, atau terlalu banyak panggilan ditolak dari IP itu | tunggu `Retry-After` detik |
 | 503 | `INTEGRATION_DISABLED` | API sedang dimatikan koperasi (pemeliharaan/insiden) | ulangi beberapa menit lagi |
 | 500 | `SERVER_ERROR` | kesalahan di server koperasi | laporkan dengan `X-Request-Id` |
 
@@ -348,7 +351,7 @@ Semua error berbentuk:
 - Simpan token di tempat rahasia (variabel lingkungan atau secret manager), jangan di repositori kode atau log.
 - **Rotasi tahunan:** sekitar 14 hari sebelum `token_expires_at`, koperasi membuat token baru. Kedua token berlaku bersamaan sampai PUSKOPAD selesai beralih, lalu token lama dicabut.
 - **Bila token bocor:** segera kabari koperasi. Token dicabut saat itu juga dan token baru dibuat.
-- Setiap panggilan tercatat di log akses koperasi (waktu, endpoint, parameter, status, IP, `X-Request-Id`), tanpa menyimpan token.
+- Panggilan tercatat di log akses koperasi (waktu, endpoint, parameter, status, IP, `X-Request-Id`), tanpa menyimpan token.
 
 ## 9. Kontak dan pelaporan masalah
 

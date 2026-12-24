@@ -6,6 +6,7 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\Bridging\AuthenticateIntegrationClient;
 use App\Http\Middleware\Bridging\EnsureBridgingEnabled;
 use App\Http\Middleware\Bridging\EnsureBridgingScope;
+use App\Http\Middleware\Bridging\LimitRejectedCalls;
 use App\Http\Middleware\Bridging\LogBridgingAccess;
 use App\Http\Middleware\Bridging\RestrictIntegrationIp;
 use App\Http\Middleware\EnsurePasswordChanged;
@@ -34,10 +35,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         $middleware->api(prepend: [AssignRequestId::class], append: [SecurityHeaders::class]);
 
-        // API bridging PUSKOPAD: tanpa sesi/cookie. Log akses paling luar agar penolakan pun tercatat.
+        // API bridging PUSKOPAD: tanpa sesi/cookie. Log akses di luar pemeriksaan token agar penolakan pun tercatat.
         $middleware->group('bridging', [
             AssignRequestId::class,
             SecurityHeaders::class,
+            LimitRejectedCalls::class,
             LogBridgingAccess::class,
             EnsureBridgingEnabled::class,
             AuthenticateIntegrationClient::class,

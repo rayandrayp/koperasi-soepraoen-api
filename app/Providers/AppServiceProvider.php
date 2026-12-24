@@ -220,7 +220,7 @@ class AppServiceProvider extends ServiceProvider
         $errors = [
             401 => '`INTEGRATION_UNAUTHENTICATED`: token tidak ada, tidak dikenal, dicabut, kedaluwarsa, atau kliennya dicabut.',
             403 => '`INTEGRATION_FORBIDDEN_IP`: IP pemanggil tidak terdaftar; `INTEGRATION_SCOPE_MISSING`: token tidak punya cakupan endpoint ini.',
-            429 => '`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.',
+            429 => '`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.',
             503 => '`INTEGRATION_DISABLED`: API integrasi sedang dimatikan oleh koperasi.',
         ];
 

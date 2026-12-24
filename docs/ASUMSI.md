@@ -843,6 +843,17 @@ Panduan: `docs/PERPINDAHAN-DATA.md`. Kontrak API tidak berubah.
 - `savings-loan:check` kini juga memeriksa pembayaran kredit belanja.
 - Mutasi impor tetap dicatat pada waktu impor, bukan tanggal cut-off, karena itu waktu sebenarnya data masuk ke ledger.
 
+## Perbaikan bridging (disetujui pemilik proyek, 2026-12-25)
+
+Kontrak bridging 0.8.1, kontrak API 0.27.0.
+
+- **Panggilan yang ditolak dibatasi per IP.** Throttle per klien (B1 nomor 6) baru berlaku setelah token dan IP lolos, sehingga panggilan bertoken salah tidak terbatas dan semuanya masuk log akses. `LimitRejectedCalls` dipasang sebelum log akses dan menghitung jawaban 401, 403, dan 503.
+- Batasnya sama dengan `BRIDGING_RATE_PER_MINUTE`, tanpa pengaturan baru. Panggilan yang berhasil tidak dihitung.
+- **Yang ditahan tidak masuk log akses.** Penolakan sebelum batas tercapai tetap tercatat, jadi sumbernya masih terlihat. Ini mengubah B1 ("mencatat setiap panggilan").
+- **Risiko:** klien sah yang satu IP dengan pengirim panggilan salah ikut tertahan paling lama satu menit. Bila ada proxy dan `trustProxies` belum diatur, semua pemanggil terbaca sebagai satu IP, jadi pengaturan itu wajib sebelum API dibuka (`docs/DEPLOYMENT.md` §5.4).
+- **Token ditandai 30 hari sebelum habis** (`expires_soon`), lebih awal dari jadwal rotasi 14 hari. Tidak ada email atau notifikasi, karena aplikasi belum punya jalur pengiriman.
+- **Unit kerja** tidak diberi endpoint master, karena bukan data USIPA. Perilaku sinkronnya cukup dicatat di kontrak.
+
 ## P1 — password anggota massal (rencana disetujui pemilik proyek, 2026-12-24)
 
 - **Password acak, bukan NRP atau tanggal lahir.** Pola seperti itu bisa ditebak rekan kerja, padahal anggota yang baru masuk membuat PIN saldo sendiri tanpa pemeriksaan lain.
