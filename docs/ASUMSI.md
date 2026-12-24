@@ -829,7 +829,22 @@ Hasil dan temuan di `docs/UJI-BEBAN.md`. Kode aplikasi tidak diubah.
 - Membuat kode bayar mengunci baris anggota dan berjalan `READ COMMITTED` dengan percobaan ulang. Kontrak API tidak berubah.
 - `BusinessException` berstatus di bawah 500 tidak masuk log aplikasi. Kejadian yang perlu ditelusuri dicatat di audit log.
 
+## G1 — gladi perpindahan data (rencana disetujui pemilik proyek, 2026-12-24)
+
+Panduan: `docs/PERPINDAHAN-DATA.md`. Kontrak API tidak berubah.
+
+- Berkas contoh di `docs/contoh/perpindahan` dipakai langsung oleh `MigrationRehearsalTest`, sehingga contoh dan kode tidak bisa berbeda.
+- `migration:check` hanya membaca. Kode keluar gagal hanya untuk selisih terhadap total kontrol atau ledger; hal yang butuh penilaian (tunggakan, anggota tanpa simpanan) ditampilkan sebagai catatan.
+- NRP dibaca sama di semua berkas (termasuk potong gaji): spasi di mana pun dibuang.
+- NRP 18 digit berakhiran `000` ditolak di impor anggota, karena Excel membulatkan angka di atas 15 digit. Nomor urut NIP dimulai dari 001. Bila memang ada, anggota itu didaftarkan lewat formulir.
+- ID Pelanggan USIPA, nomor pinjaman lama, dan nomor kredit lama tidak membedakan huruf besar/kecil, sama dengan indeks unik MySQL. Nomor pinjaman lama yang sudah pernah diimpor ditolak.
+- Kredit lama tanpa nomor ditolak bila anggota, tanggal, nominal, dan tenornya sama dengan kredit yang sudah diimpor. Dua kredit kembar dalam satu berkas tetap diterima.
+- Periode angsuran pertama menerima `07/2026` dan `2026-7`, sama seperti berkas potong gaji.
+- `savings-loan:check` kini juga memeriksa pembayaran kredit belanja.
+- Mutasi impor tetap dicatat pada waktu impor, bukan tanggal cut-off, karena itu waktu sebenarnya data masuk ke ledger.
+
 ## Belum diputuskan / diketahui terbuka
+- **Password anggota hasil impor** hanya bisa diterbitkan satu per satu. Untuk 1.000+ anggota perlu cara massal; bentuk dan cara membagikannya belum diputuskan.
 - **Persen jasa dan batas kredit belanja per pangkat** (KB1) perlu ditetapkan pengurus. Sampai ada keputusan, jasa 0 dan batas bawaan 0.
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.

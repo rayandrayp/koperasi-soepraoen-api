@@ -38,20 +38,22 @@ class OpeningLoanImporter implements Importer
     public function validate(array $rows): array
     {
         $inputs = array_map(fn (array $row) => [
-            'no_anggota' => mb_strtoupper(trim($row['no_anggota'] ?? '')),
+            'no_anggota' => CsvValue::memberNumber($row['no_anggota'] ?? ''),
             'no_pinjaman_lama' => trim($row['no_pinjaman_lama'] ?? '') ?: null,
             'nominal' => CsvValue::rupiah($row['nominal'] ?? ''),
             'tenor' => CsvValue::integer($row['tenor'] ?? '', -1),
             'bunga_bp' => CsvValue::basisPoints($row['bunga_persen'] ?? ''),
-            'periode_angsuran_pertama' => trim($row['periode_angsuran_pertama'] ?? ''),
+            'periode_angsuran_pertama' => CsvValue::period($row['periode_angsuran_pertama'] ?? ''),
             'angsuran_terbayar' => CsvValue::integer($row['angsuran_terbayar'] ?? '', -1),
             'sisa_pokok' => CsvValue::rupiah($row['sisa_pokok'] ?? ''),
             'tanggal_cair' => CsvValue::date($row['tanggal_cair'] ?? ''),
             'keperluan' => trim($row['keperluan'] ?? '') ?: 'Pinjaman dari sistem lama',
         ], $rows);
 
-        $numberCounts = array_count_values(array_filter(array_column($inputs, 'no_anggota')));
-        $legacyCounts = array_count_values(array_filter(array_column($inputs, 'no_pinjaman_lama')));
+        $numberCounts = CsvValue::occurrences(array_column($inputs, 'no_anggota'));
+        $legacyCounts = CsvValue::occurrences(array_map(fn (array $input) => mb_strtolower((string) $input['no_pinjaman_lama']), $inputs));
+        $existingLegacy = Loan::query()->whereIn('legacy_number', array_map(strval(...), array_keys($legacyCounts)))->pluck('legacy_number')
+            ->map(fn (string $number) => mb_strtolower($number))->flip();
         $members = Member::query()->whereIn('member_number', array_keys($numberCounts))->get()->keyBy('member_number');
         $openLoans = Loan::query()
             ->whereIn('member_id', $members->pluck('id'))
@@ -86,8 +88,12 @@ class OpeningLoanImporter implements Importer
             if ($number !== '' && $numberCounts[$number] > 1) {
                 $errors[] = "Nomor anggota {$number} muncul lebih dari sekali di berkas; satu anggota hanya boleh punya satu pinjaman berjalan.";
             }
-            if ($input['no_pinjaman_lama'] !== null && $legacyCounts[$input['no_pinjaman_lama']] > 1) {
-                $errors[] = "Nomor pinjaman lama {$input['no_pinjaman_lama']} muncul lebih dari sekali di berkas.";
+            $legacy = $input['no_pinjaman_lama'];
+            if ($legacy !== null && $legacyCounts[mb_strtolower($legacy)] > 1) {
+                $errors[] = "Nomor pinjaman lama {$legacy} muncul lebih dari sekali di berkas.";
+            }
+            if ($legacy !== null && $existingLegacy->has(mb_strtolower($legacy))) {
+                $errors[] = "Nomor pinjaman lama {$legacy} sudah pernah diimpor.";
             }
             if ($number !== '' && $member === null) {
                 $errors[] = "Nomor anggota {$number} tidak dikenal.";

@@ -262,8 +262,8 @@ class SalaryTopupService
      */
     private function validate(string $period, array $rows): array
     {
-        $numbers = array_map(fn (array $row) => mb_strtoupper(trim($row['no_anggota'] ?? '')), $rows);
-        $counts = array_count_values(array_filter($numbers));
+        $numbers = array_map(fn (array $row) => CsvValue::memberNumber($row['no_anggota'] ?? ''), $rows);
+        $counts = CsvValue::occurrences($numbers);
         $members = Member::query()->with('workUnit')->whereIn('member_number', array_keys($counts))->get()->keyBy('member_number');
         $credited = $this->creditedMembers($period, $members->map(fn (Member $member) => $member->id)->values()->all());
 

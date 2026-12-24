@@ -64,6 +64,8 @@ php artisan storage:link
 
 ## Impor CSV
 
+Urutan dan persiapan memindahkan data dari sistem lama: [docs/PERPINDAHAN-DATA.md](docs/PERPINDAHAN-DATA.md).
+
 Admin mengunggah CSV, memeriksa pratinjau, lalu commit. Tidak ada data yang disimpan sebelum commit, dan hanya baris valid yang diproses.
 
 - Pemisah `,` atau `;` dideteksi otomatis (Excel berbahasa Indonesia menyimpan dengan `;`). BOM UTF-8 dan Windows-1252 diterima.
@@ -165,7 +167,8 @@ Pemeriksaan cache saldo terhadap ledger (keluar dengan kode gagal bila ada selis
 
 ```bash
 php artisan wallet:check
-php artisan savings-loan:check   # simpanan dan pembayaran pinjaman
+php artisan savings-loan:check   # simpanan, pembayaran pinjaman, dan kredit belanja
+php artisan migration:check      # hasil impor data lama terhadap total kontrol, plus ketiga pemeriksaan ledger
 ```
 
 | Variabel | Default | Arti |

@@ -12,6 +12,26 @@ use Throwable;
 final class CsvValue
 {
     /**
+     * Nomor anggota tanpa spasi: "19870512 201012 1 003" → "198705122010121003". Sama di semua berkas,
+     * agar anggota yang diimpor dari satu berkas dikenali di berkas lain.
+     */
+    public static function memberNumber(string $value): string
+    {
+        return mb_strtoupper(preg_replace('/[\s\x{00A0}]+/u', '', $value) ?? '');
+    }
+
+    /**
+     * Berapa kali tiap nilai muncul di berkas; nilai kosong dilewati, "0" tetap dihitung.
+     *
+     * @param  array<string|null>  $values
+     * @return array<int|string, int>
+     */
+    public static function occurrences(array $values): array
+    {
+        return array_count_values(array_filter($values, fn (?string $value) => $value !== null && $value !== ''));
+    }
+
+    /**
      * "Rp 12.500", "12500" → 12500. Koma/desimal tidak diterima.
      */
     public static function rupiah(string $value): int|string
