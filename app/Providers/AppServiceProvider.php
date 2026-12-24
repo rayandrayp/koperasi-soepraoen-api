@@ -34,6 +34,7 @@ use App\Policies\MasterDataPolicy;
 use App\Support\BridgingApi;
 use App\Support\ProductionGuard;
 use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\SecurityDocumentation\MiddlewareAuthSecurityStrategy;
 use Dedoc\Scramble\Support\Generator\Header;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Response;
@@ -70,6 +71,10 @@ class AppServiceProvider extends ServiceProvider
                 default => throw new LogicException('PAYMENT_GATEWAY tidak dikenal.'),
             };
         });
+
+        $this->app->when(MiddlewareAuthSecurityStrategy::class)
+            ->needs(SecurityScheme::class)
+            ->give(fn () => SecurityScheme::apiKey('cookie', 'koperasi_session'));
     }
 
     public function boot(): void

@@ -824,6 +824,11 @@ Hasil dan temuan di `docs/UJI-BEBAN.md`. Kode aplikasi tidak diubah.
 - k6 dipasang portabel di luar proyek; tidak ada dependensi baru. `LoadTestSeeder` menolak berjalan di luar `APP_ENV=load` dan database `koperasi_load` di 127.0.0.1:3317.
 - Skenario G (kode bayar serentak) ditambahkan setelah deadlock ditemukan, supaya perbaikannya nanti dapat dibuktikan.
 
+**Perbaikan temuan 1, 2, dan 4 (disetujui pemilik proyek, 2026-12-24)**
+- Config hanya boleh berisi nilai biasa (bukan objek), karena deployment memakai `config:cache`.
+- Membuat kode bayar mengunci baris anggota dan berjalan `READ COMMITTED` dengan percobaan ulang. Kontrak API tidak berubah.
+- `BusinessException` berstatus di bawah 500 tidak masuk log aplikasi. Kejadian yang perlu ditelusuri dicatat di audit log.
+
 ## Belum diputuskan / diketahui terbuka
 - **Persen jasa dan batas kredit belanja per pangkat** (KB1) perlu ditetapkan pengurus. Sampai ada keputusan, jasa 0 dan batas bawaan 0.
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.

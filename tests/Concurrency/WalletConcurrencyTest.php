@@ -57,6 +57,28 @@ it('kasir yang menebus kode yang sama bersamaan hanya satu yang berhasil', funct
         ->and($token->fresh()?->status)->toBe(PayTokenStatus::Claimed);
 });
 
+it('anggota berbeda yang membuat kode bayar bersamaan semuanya berhasil', function () {
+    $members = array_map(fn () => memberWithBalance(50000)->id, range(1, 48));
+    $start = (string) (microtime(true) + 6);
+
+    // Tiap proses memegang anggota yang berselang-seling agar indeks yang disentuh saling bersebelahan.
+    $args = array_map(fn (int $i) => ['issue', implode(',', array_filter($members, fn (int $key) => $key % 8 === $i, ARRAY_FILTER_USE_KEY)), $start], range(0, 7));
+
+    expect(array_sum(array_column(runWalletProcesses($args), 'ok')))->toBe(48)
+        ->and(WalletPayToken::query()->where('status', PayTokenStatus::Active->value)->count())->toBe(48);
+});
+
+it('satu anggota yang membuat kode bayar bersamaan hanya punya satu kode aktif', function () {
+    $member = memberWithBalance(50000);
+    $start = (string) (microtime(true) + 6);
+
+    $outputs = runWalletProcesses(array_fill(0, 6, ['issue', (string) $member->id, $start]));
+
+    expect(array_sum(array_column($outputs, 'ok')))->toBe(6)
+        ->and(WalletPayToken::query()->where('status', PayTokenStatus::Active->value)->count())->toBe(1)
+        ->and(WalletPayToken::query()->where('status', PayTokenStatus::Cancelled->value)->count())->toBe(5);
+});
+
 it('pembayaran saldo bersamaan tidak membuat saldo negatif atau terpotong ganda', function () {
     $member = memberWithBalance(30000);
     $product = productWithStock(10, ['selling_price' => 20000]);
