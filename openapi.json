@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.25.0",
+        "version": "0.26.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -385,7 +385,7 @@
         "/auth/login": {
             "post": {
                 "operationId": "auth.login",
-                "description": "Membuat sesi cookie (Sanctum SPA). Panggil `GET /sanctum/csrf-cookie` lebih dulu.\nDibatasi 5 percobaan per menit per username dan IP.\n\nError bisnis: `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403).",
+                "description": "Membuat sesi cookie (Sanctum SPA). Panggil `GET /sanctum/csrf-cookie` lebih dulu.\nDibatasi 5 percobaan per menit per username dan IP.\n\nError bisnis: `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403),\n`TEMPORARY_PASSWORD_EXPIRED` (403; anggota meminta password baru ke pengurus).",
                 "summary": "Masuk",
                 "tags": [
                     "Auth"
@@ -4810,6 +4810,14 @@
                         }
                     },
                     {
+                        "name": "account_status",
+                        "in": "query",
+                        "description": "Tahap akun login: belum punya password, memegang password sementara, atau sudah mengganti password.",
+                        "schema": {
+                            "$ref": "#/components/schemas/MemberAccountStatus"
+                        }
+                    },
+                    {
                         "name": "membership_status",
                         "in": "query",
                         "schema": {
@@ -5206,6 +5214,126 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/members/issue-passwords": {
+            "post": {
+                "operationId": "members.issue-passwords",
+                "description": "Untuk anggota yang akunnya belum pernah dipakai (mis. hasil impor), paling banyak 50 anggota per permintaan;\nsatu permintaan bisa memakan belasan detik. Password hanya dikirim sekali. Bila respons tidak diterima, ulangi\ndengan `reissue: true`: password sebelumnya langsung tidak berlaku.\n\nDilewati (`skipped`): akun nonaktif, akun yang passwordnya sudah diganti anggota, dan tanpa `reissue` juga akun\nyang password sementaranya masih berlaku. Tercatat di audit log per anggota, tanpa password.",
+                "summary": "Terbitkan password sementara massal",
+                "tags": [
+                    "Member"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IssuePasswordsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "expires_at": {
+                                                    "type": "string"
+                                                },
+                                                "issued": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "member_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "member_number": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "work_unit": {
+                                                                "type": "string"
+                                                            },
+                                                            "temporary_password": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "member_id",
+                                                            "member_number",
+                                                            "name",
+                                                            "work_unit",
+                                                            "temporary_password"
+                                                        ]
+                                                    }
+                                                },
+                                                "skipped": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "member_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "member_number": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "reason": {
+                                                                "$ref": "#/components/schemas/PasswordSkipReason"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "member_id",
+                                                            "member_number",
+                                                            "name",
+                                                            "reason"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "expires_at",
+                                                "issued",
+                                                "skipped"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "$ref": "#/components/headers/X-Request-Id"
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -22774,6 +22902,7 @@
                             "INVALID_CREDENTIALS",
                             "ACCOUNT_INACTIVE",
                             "PASSWORD_CHANGE_REQUIRED",
+                            "TEMPORARY_PASSWORD_EXPIRED",
                             "IMPORT_STALE",
                             "IMPORT_CANCELLED",
                             "IMPORT_EMPTY",
@@ -24122,6 +24251,28 @@
                 ],
                 "title": "IssueIntegrationTokenRequest"
             },
+            "IssuePasswordsRequest": {
+                "type": "object",
+                "properties": {
+                    "member_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "uniqueItems": true
+                    },
+                    "reissue": {
+                        "type": "boolean",
+                        "description": "true: terbitkan ulang untuk anggota yang sudah menerima password sementara tetapi belum menggantinya."
+                    }
+                },
+                "required": [
+                    "member_ids"
+                ],
+                "title": "IssuePasswordsRequest"
+            },
             "LoanPaymentResource": {
                 "type": "object",
                 "properties": {
@@ -24580,6 +24731,16 @@
                 ],
                 "title": "MasterDataResource"
             },
+            "MemberAccountStatus": {
+                "type": "string",
+                "description": "Tahap akun login anggota, terpisah dari status anggota (aktif/nonaktif).\n",
+                "enum": [
+                    "no_password",
+                    "temporary",
+                    "activated"
+                ],
+                "title": "MemberAccountStatus"
+            },
             "MemberResource": {
                 "type": "object",
                 "properties": {
@@ -24657,12 +24818,23 @@
                     "account": {
                         "type": "object",
                         "properties": {
+                            "status": {
+                                "description": "Tahap akun login; `temporary` = memegang password sementara yang belum diganti.",
+                                "$ref": "#/components/schemas/MemberAccountStatus"
+                            },
                             "has_password": {
                                 "type": "boolean",
-                                "description": "Akun hasil impor belum punya password sampai admin melakukan reset password."
+                                "description": "Akun hasil impor belum punya password sampai admin menerbitkannya."
                             },
                             "must_change_password": {
                                 "type": "boolean"
+                            },
+                            "temporary_password_expires_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Batas pakai password sementara; null bila tidak ada batas atau password sudah diganti."
                             },
                             "last_login_at": {
                                 "type": [
@@ -24672,8 +24844,10 @@
                             }
                         },
                         "required": [
+                            "status",
                             "has_password",
                             "must_change_password",
+                            "temporary_password_expires_at",
                             "last_login_at"
                         ]
                     },
@@ -25023,6 +25197,16 @@
                     "expired"
                 ],
                 "title": "OrderStatus"
+            },
+            "PasswordSkipReason": {
+                "type": "string",
+                "description": "Alasan anggota dilewati pada penerbitan password massal.\n",
+                "enum": [
+                    "account_inactive",
+                    "already_activated",
+                    "already_issued"
+                ],
+                "title": "PasswordSkipReason"
             },
             "PayTokenResource": {
                 "type": "object",

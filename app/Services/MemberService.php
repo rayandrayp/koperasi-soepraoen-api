@@ -3,17 +3,24 @@
 namespace App\Services;
 
 use App\Enums\ErrorCode;
+use App\Enums\MemberAccountStatus;
 use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
+use App\Enums\PasswordSkipReason;
 use App\Enums\Role;
 use App\Exceptions\BusinessException;
 use App\Models\Member;
 use App\Models\User;
+use App\Support\TemporaryPassword;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Hash;
 
 class MemberService
 {
+    /** Satu hash bcrypt sekitar 0,2 detik; batas ini menjaga permintaan jauh di bawah batas waktu PHP. */
+    public const ISSUE_LIMIT = 50;
+
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly SavingsService $savings,
@@ -32,7 +39,7 @@ class MemberService
         return DB::transaction(function () use ($data, $withPassword, $recordPrincipal) {
             $number = $data['member_number'];
             $status = $data['status'] ?? MemberStatus::Active;
-            $password = $withPassword ? self::temporaryPassword() : null;
+            $password = $withPassword ? TemporaryPassword::generate() : null;
 
             $user = User::create([
                 'username' => $number,
@@ -40,6 +47,7 @@ class MemberService
                 'password' => $password,
                 'is_active' => $status === MemberStatus::Active,
                 'must_change_password' => true,
+                'temporary_password_expires_at' => $withPassword ? self::passwordExpiry() : null,
             ]);
             $user->assignRole(Role::Anggota->value);
 
@@ -152,8 +160,12 @@ class MemberService
     public function resetPassword(Member $member): string
     {
         return DB::transaction(function () use ($member) {
-            $password = self::temporaryPassword();
-            $member->user->update(['password' => $password, 'must_change_password' => true]);
+            $password = TemporaryPassword::generate();
+            $member->user->update([
+                'password' => $password,
+                'must_change_password' => true,
+                'temporary_password_expires_at' => self::passwordExpiry(),
+            ]);
             $this->revokeSessions($member->user);
             $this->audit->record('member.password_reset', $member);
 
@@ -161,9 +173,76 @@ class MemberService
         });
     }
 
-    private static function temporaryPassword(): string
+    /**
+     * Password sementara untuk banyak anggota yang akunnya belum pernah dipakai. Akun yang sudah aktif tidak tersentuh.
+     * Hash dihitung sebelum transaksi agar baris akun hanya terkunci sebentar, lalu syaratnya diperiksa ulang di bawah kunci.
+     *
+     * @param  list<int>  $memberIds
+     * @return array{expires_at: Carbon, issued: list<array{member: Member, password: string}>, skipped: list<array{member: Member, reason: PasswordSkipReason}>}
+     */
+    public function issuePasswords(array $memberIds, bool $reissue): array
     {
-        return Str::password(10, symbols: false);
+        $members = Member::query()->with(['user', 'workUnit'])->whereIn('id', $memberIds)->orderBy('member_number')->get();
+
+        $prepared = [];
+        foreach ($members as $member) {
+            if (self::passwordSkipReason($member->user, $reissue) === null) {
+                $prepared[$member->user_id] = self::hashedPassword();
+            }
+        }
+
+        $expiresAt = self::passwordExpiry();
+
+        return DB::transaction(function () use ($members, $prepared, $reissue, $expiresAt) {
+            $users = User::query()->whereIn('id', $members->pluck('user_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $issued = [];
+            $skipped = [];
+
+            foreach ($members as $member) {
+                /** @var User $user */
+                $user = $users->get($member->user_id);
+                $reason = self::passwordSkipReason($user, $reissue);
+
+                if ($reason !== null) {
+                    $skipped[] = ['member' => $member, 'reason' => $reason];
+
+                    continue;
+                }
+
+                $new = $prepared[$user->id] ?? self::hashedPassword();
+                $user->update(['password' => $new['hash'], 'must_change_password' => true, 'temporary_password_expires_at' => $expiresAt]);
+                $this->revokeSessions($user);
+                $this->audit->record('member.password_issued', $member, null, ['reissue' => $reissue]);
+                $issued[] = ['member' => $member, 'password' => $new['password']];
+            }
+
+            return ['expires_at' => $expiresAt, 'issued' => $issued, 'skipped' => $skipped];
+        }, attempts: 3);
+    }
+
+    /**
+     * @return array{password: string, hash: string}
+     */
+    private static function hashedPassword(): array
+    {
+        $password = TemporaryPassword::generate();
+
+        return ['password' => $password, 'hash' => Hash::make($password)];
+    }
+
+    private static function passwordExpiry(): Carbon
+    {
+        return now()->addDays((int) config('koperasi.member_password_days'));
+    }
+
+    private static function passwordSkipReason(User $user, bool $reissue): ?PasswordSkipReason
+    {
+        return match (true) {
+            ! $user->is_active => PasswordSkipReason::AccountInactive,
+            $user->accountStatus() === MemberAccountStatus::Activated => PasswordSkipReason::AlreadyActivated,
+            $user->accountStatus() === MemberAccountStatus::Temporary && ! $reissue && ! $user->temporaryPasswordExpired() => PasswordSkipReason::AlreadyIssued,
+            default => null,
+        };
     }
 
     private function revokeSessions(User $user): void

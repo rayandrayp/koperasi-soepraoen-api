@@ -24,6 +24,7 @@ enum ErrorCode: string
     case InvalidCredentials = 'INVALID_CREDENTIALS';
     case AccountInactive = 'ACCOUNT_INACTIVE';
     case PasswordChangeRequired = 'PASSWORD_CHANGE_REQUIRED';
+    case TemporaryPasswordExpired = 'TEMPORARY_PASSWORD_EXPIRED';
 
     // Impor
     case ImportStale = 'IMPORT_STALE';

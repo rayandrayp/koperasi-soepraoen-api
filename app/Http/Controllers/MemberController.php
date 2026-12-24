@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MemberAccountStatus;
 use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
+use App\Enums\PasswordSkipReason;
 use App\Http\Requests\Member\ChangeMembershipStatusRequest;
+use App\Http\Requests\Member\IssuePasswordsRequest;
 use App\Http\Requests\Member\ListMembersRequest;
 use App\Http\Requests\Member\StoreMemberRequest;
 use App\Http\Requests\Member\UpdateMemberRequest;
@@ -38,6 +41,11 @@ class MemberController extends Controller
                 ->orWhere('member_number', 'like', $search.'%')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->value()))
             ->when($request->filled('membership_status'), fn ($q) => $q->where('membership_status', $request->string('membership_status')->value()))
+            ->when($request->enum('account_status', MemberAccountStatus::class), fn ($q, MemberAccountStatus $status) => $q->whereHas('user', fn ($q) => match ($status) {
+                MemberAccountStatus::NoPassword => $q->whereNull('password'),
+                MemberAccountStatus::Temporary => $q->whereNotNull('password')->where('must_change_password', true),
+                MemberAccountStatus::Activated => $q->whereNotNull('password')->where('must_change_password', false),
+            }))
             ->when($request->filled('work_unit_id'), fn ($q) => $q->where('work_unit_id', $request->integer('work_unit_id')))
             ->when($request->filled('rank_id'), fn ($q) => $q->where('rank_id', $request->integer('rank_id')))
             ->when($request->filled('satker_id'), fn ($q) => $q->where('satker_id', $request->integer('satker_id')));
@@ -144,6 +152,47 @@ class MemberController extends Controller
             'data' => [
                 'member_number' => $member->member_number,
                 'temporary_password' => $this->members->resetPassword($member),
+            ],
+        ]);
+    }
+
+    /**
+     * Terbitkan password sementara massal
+     *
+     * Untuk anggota yang akunnya belum pernah dipakai (mis. hasil impor), paling banyak 50 anggota per permintaan;
+     * satu permintaan bisa memakan belasan detik. Password hanya dikirim sekali. Bila respons tidak diterima, ulangi
+     * dengan `reissue: true`: password sebelumnya langsung tidak berlaku.
+     *
+     * Dilewati (`skipped`): akun nonaktif, akun yang passwordnya sudah diganti anggota, dan tanpa `reissue` juga akun
+     * yang password sementaranya masih berlaku. Tercatat di audit log per anggota, tanpa password.
+     *
+     * @response array{data: array{expires_at: string, issued: list<array{member_id: int, member_number: string, name: string, work_unit: string, temporary_password: string}>, skipped: list<array{member_id: int, member_number: string, name: string, reason: PasswordSkipReason}>}}
+     */
+    public function issuePasswords(IssuePasswordsRequest $request): JsonResponse
+    {
+        Gate::authorize('update', Member::class);
+
+        $result = $this->members->issuePasswords(
+            array_values(array_map(intval(...), $request->array('member_ids'))),
+            $request->boolean('reissue'),
+        );
+
+        return response()->json([
+            'data' => [
+                'expires_at' => $result['expires_at']->toIso8601String(),
+                'issued' => array_map(fn (array $row) => [
+                    'member_id' => $row['member']->id,
+                    'member_number' => $row['member']->member_number,
+                    'name' => $row['member']->name,
+                    'work_unit' => $row['member']->workUnit->name,
+                    'temporary_password' => $row['password'],
+                ], $result['issued']),
+                'skipped' => array_map(fn (array $row) => [
+                    'member_id' => $row['member']->id,
+                    'member_number' => $row['member']->member_number,
+                    'name' => $row['member']->name,
+                    'reason' => $row['reason'],
+                ], $result['skipped']),
             ],
         ]);
     }

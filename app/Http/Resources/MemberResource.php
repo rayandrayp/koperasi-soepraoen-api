@@ -38,9 +38,13 @@ class MemberResource extends JsonResource
             /** Saldo belanja saat ini (rupiah). */
             'balance' => $this->wallet->balance,
             'account' => [
-                /** Akun hasil impor belum punya password sampai admin melakukan reset password. */
+                /** Tahap akun login; `temporary` = memegang password sementara yang belum diganti. */
+                'status' => $this->user->accountStatus(),
+                /** Akun hasil impor belum punya password sampai admin menerbitkannya. */
                 'has_password' => $this->user->password !== null,
                 'must_change_password' => $this->user->must_change_password,
+                /** Batas pakai password sementara; null bila tidak ada batas atau password sudah diganti. */
+                'temporary_password_expires_at' => $this->user->temporary_password_expires_at?->toIso8601String(),
                 'last_login_at' => $this->user->last_login_at?->toIso8601String(),
             ],
             'created_at' => $this->created_at->toIso8601String(),

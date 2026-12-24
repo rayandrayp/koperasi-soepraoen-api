@@ -100,7 +100,7 @@ Admin mengunggah CSV, memeriksa pratinjau, lalu commit. Tidak ada data yang disi
 | `satker` | tidak | Nama satker; harus ada di master satker (`/api/v1/satkers`) |
 | `status_keanggotaan` | tidak | `aktif` (default), `mutasi`, `pensiun`, atau `meninggal dunia` (akun ikut nonaktif) |
 
-Akun anggota hasil impor belum memiliki password. Admin memberikan password sementara lewat `POST /api/v1/members/{id}/reset-password`.
+Akun anggota hasil impor belum memiliki password. Admin menerbitkan password sementara untuk paling banyak 50 anggota sekaligus lewat `POST /api/v1/members/issue-passwords`, atau satu per satu lewat `POST /api/v1/members/{id}/reset-password`. Password itu berlaku 30 hari (`MEMBER_PASSWORD_DAYS`) dan wajib diganti saat pertama masuk.
 
 CI (GitHub Actions, `.github/workflows/ci.yml`) menjalankan keempatnya. CI gagal bila `openapi.json` yang di-commit tidak sama dengan hasil ekspor dari kode.
 

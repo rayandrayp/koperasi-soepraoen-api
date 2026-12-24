@@ -7,8 +7,8 @@ use App\Enums\Role;
 use App\Exceptions\BusinessException;
 use App\Models\CashShift;
 use App\Models\User;
+use App\Support\TemporaryPassword;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Akun staf (admin dan kasir). Akun anggota dikelola lewat MemberService.
@@ -27,7 +27,7 @@ class UserService
     public function create(string $username, string $name, Role $role): array
     {
         return DB::transaction(function () use ($username, $name, $role) {
-            $password = self::temporaryPassword();
+            $password = TemporaryPassword::generate();
 
             $user = User::create([
                 'username' => $username,
@@ -110,7 +110,7 @@ class UserService
         }
 
         return DB::transaction(function () use ($user) {
-            $password = self::temporaryPassword();
+            $password = TemporaryPassword::generate();
             $user->update(['password' => $password, 'must_change_password' => true]);
             $this->revokeSessions($user);
             $this->audit->record('user.password_reset', $user);
@@ -144,11 +144,6 @@ class UserService
     private static function selfNotAllowed(string $field, string $message): BusinessException
     {
         return new BusinessException(ErrorCode::ValidationFailed, $message, 422, [$field => [$message]]);
-    }
-
-    private static function temporaryPassword(): string
-    {
-        return Str::password(10, symbols: false);
     }
 
     private function revokeSessions(User $user): void

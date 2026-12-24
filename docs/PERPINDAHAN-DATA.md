@@ -101,11 +101,12 @@ Untuk produk dan anggota, baris bermasalah boleh dilewati lalu diunggah lagi set
 
 ## 9. Setelah pemindahan
 
-- [ ] **Akun anggota.** Anggota hasil impor belum punya password dan belum bisa masuk. Saat ini password sementara hanya bisa diterbitkan satu per satu oleh admin.
+- [ ] **Akun anggota.** Anggota hasil impor belum punya password dan belum bisa masuk. Terbitkan password sementara per unit kerja, cetak slipnya, dan serahkan tertutup langsung ke orangnya: siapa pun yang memegang slip yang belum dipakai bisa masuk dan membuat PIN saldo. Slip berlaku 30 hari. Setelah dua minggu, periksa siapa yang belum mengganti password.
+- [ ] Musnahkan slip yang tidak terambil, lalu terbitkan ulang bila orangnya datang.
 - [ ] Potong gaji Januari 2027: buat daftar potongan, lalu bandingkan dengan daftar Desember di sistem lama sebelum dikirim ke bagian keuangan.
 - [ ] Jalankan `migration:check` sekali lagi setelah hari pertama.
 
 ## 10. Yang belum tersedia
 
 - Layar unggah kredit belanja lama di frontend (API-nya sudah ada).
-- Penerbitan password anggota sekaligus banyak.
+- Halaman penerbitan password massal dan slip cetaknya di frontend (API-nya sudah ada).

@@ -21,7 +21,8 @@ class AuthController extends Controller
      * Membuat sesi cookie (Sanctum SPA). Panggil `GET /sanctum/csrf-cookie` lebih dulu.
      * Dibatasi 5 percobaan per menit per username dan IP.
      *
-     * Error bisnis: `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403).
+     * Error bisnis: `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403),
+     * `TEMPORARY_PASSWORD_EXPIRED` (403; anggota meminta password baru ke pengurus).
      */
     public function login(LoginRequest $request): UserResource
     {
@@ -34,6 +35,10 @@ class AuthController extends Controller
 
         if (! $user->is_active) {
             throw new BusinessException(ErrorCode::AccountInactive, 'Akun tidak aktif. Hubungi pengurus koperasi.', 403);
+        }
+
+        if ($user->temporaryPasswordExpired()) {
+            throw new BusinessException(ErrorCode::TemporaryPasswordExpired, 'Password sementara sudah kedaluwarsa. Minta password baru ke pengurus koperasi.', 403);
         }
 
         Auth::guard('web')->login($user);
@@ -58,6 +63,7 @@ class AuthController extends Controller
         $user->update([
             'password' => $request->string('password')->value(),
             'must_change_password' => false,
+            'temporary_password_expires_at' => null,
         ]);
 
         if ($request->hasSession()) {

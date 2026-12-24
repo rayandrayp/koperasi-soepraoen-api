@@ -20,6 +20,12 @@ return [
     ],
 
     /*
+    | Masa berlaku password sementara anggota. Pemegang slip yang belum dipakai bisa masuk
+    | dan membuat PIN saldo, jadi slip tidak boleh berlaku selamanya.
+    */
+    'member_password_days' => (int) env('MEMBER_PASSWORD_DAYS', 30),
+
+    /*
     | Aturan kasir. Diskon di atas batas persen (dari subtotal) butuh otorisasi admin.
     | Retur hanya dalam sekian hari sejak transaksi.
     */
