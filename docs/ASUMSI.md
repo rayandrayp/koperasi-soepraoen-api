@@ -815,6 +815,15 @@ Kontrak API 0.23.0. Jawaban yang disetujui: template CSV buatan sendiri (belum a
 - `store_credits.sale_id` kini boleh null untuk kredit impor; `legacy_number` unik; `created_at` = tanggal kredit. Nomor kredit `KRD-L{batch}-{baris}`.
 - Angsuran terbayar dicatat sebagai satu pembayaran `migration` atas nama admin yang meng-commit. Commit wajib total kontrol sisa pokok dan berkas tanpa baris bermasalah.
 
+## Uji beban backend (rencana disetujui pemilik proyek, 2026-12-23)
+
+Hasil dan temuan di `docs/UJI-BEBAN.md`. Kode aplikasi tidak diubah.
+
+- Target yang disetujui: p95 baca < 500 ms, p95 transaksi < 1.500 ms, 5xx < 0,1%, nol pelanggaran data. Login dinilai terpisah karena hash password sengaja lambat.
+- Dijalankan lokal dengan 10 worker (sama dengan `pm.max_children` di panduan deployment) dan 24 worker sebagai pembanding. Hasil lokal bukan angka kapasitas produksi.
+- k6 dipasang portabel di luar proyek; tidak ada dependensi baru. `LoadTestSeeder` menolak berjalan di luar `APP_ENV=load` dan database `koperasi_load` di 127.0.0.1:3317.
+- Skenario G (kode bayar serentak) ditambahkan setelah deadlock ditemukan, supaya perbaikannya nanti dapat dibuktikan.
+
 ## Belum diputuskan / diketahui terbuka
 - **Persen jasa dan batas kredit belanja per pangkat** (KB1) perlu ditetapkan pengurus. Sampai ada keputusan, jasa 0 dan batas bawaan 0.
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
