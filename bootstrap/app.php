@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ApiExceptionRenderer;
+use App\Exceptions\BusinessException;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\Bridging\AuthenticateIntegrationClient;
 use App\Http\Middleware\Bridging\EnsureBridgingEnabled;
@@ -57,6 +58,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Penolakan aturan bisnis adalah jawaban normal; hanya gangguan (5xx) yang masuk log.
+        $exceptions->dontReportWhen(fn (Throwable $e) => $e instanceof BusinessException && $e->status < 500);
 
         $exceptions->render(new ApiExceptionRenderer);
     })->create();

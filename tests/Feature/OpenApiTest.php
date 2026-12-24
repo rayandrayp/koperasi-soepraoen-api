@@ -47,6 +47,14 @@ it('menghasilkan dokumen OpenAPI yang memuat endpoint dan skema error', function
         ->and($doc['servers'][0]['url'])->toEndWith('/api/v1');
 });
 
+it('memakai cookie sesi sebagai skema keamanan', function () {
+    $doc = exportedOpenApi();
+    [$name] = array_keys($doc['security'][0]);
+
+    expect($doc['components']['securitySchemes'][$name])->toBe(['type' => 'apiKey', 'in' => 'cookie', 'name' => 'koperasi_session'])
+        ->and($doc['paths']['/auth/login']['post']['security'])->toBe([]);
+});
+
 it('mencantumkan versi kontrak yang sama dengan changelog', function () {
     preg_match('/^## (\d+\.\d+\.\d+) /m', (string) File::get(base_path('docs/CHANGELOG-API.md')), $match);
 

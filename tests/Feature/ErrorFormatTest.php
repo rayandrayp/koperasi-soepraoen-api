@@ -3,6 +3,7 @@
 use App\Enums\ErrorCode;
 use App\Enums\Role;
 use App\Exceptions\BusinessException;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\Route;
 
 beforeEach(function () {
@@ -17,6 +18,14 @@ it('memakai format seragam untuk BusinessException', function () {
     $this->getJson('/api/v1/_uji/bisnis')
         ->assertStatus(409)
         ->assertExactJson(['message' => 'Stok tidak cukup.', 'code' => 'STOCK_INSUFFICIENT']);
+});
+
+it('mencatat BusinessException di log hanya bila berstatus 5xx', function () {
+    $handler = app(ExceptionHandler::class);
+
+    expect($handler->shouldReport(new BusinessException(ErrorCode::StockInsufficient, 'Stok tidak cukup.', 409)))->toBeFalse()
+        ->and($handler->shouldReport(new BusinessException(ErrorCode::PaymentGatewayError, 'Gateway tidak menjawab.', 502)))->toBeTrue()
+        ->and($handler->shouldReport(new RuntimeException('rusak')))->toBeTrue();
 });
 
 it('menyembunyikan detail error server bila debug mati', function () {

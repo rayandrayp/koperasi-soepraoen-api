@@ -64,7 +64,7 @@ Tiap tahap A dan C: naik 30 detik, lalu diukur 60 detik. Tidak ada tahap yang be
 - Kode bayar berlaku 60 detik, jadi anggota di C menerbitkan ulang dengan PIN. Pembuatan kode ikut terukur sebagai transaksi.
 - Kira-kira 10% pengguna C memantau pesanan QRIS, sisanya pesanan biasa.
 - Di D, separuh pesanan dibayar saldo dan separuh bayar di toko.
-- Cache konfigurasi dibuat skrip sendiri karena `config:cache` gagal (temuan 1).
+- Cache konfigurasi dibuat skrip sendiri: `config:cache` waktu itu gagal (temuan 1), dan koneksi MySQL tetap hanya diperlukan di sini.
 - Koneksi MySQL dibuat tetap per worker karena keterbatasan Windows (lihat "Putaran yang dibatalkan").
 
 ## Hasil
@@ -171,7 +171,7 @@ Diperiksa setelah D, E, dan F pada kedua putaran. Semuanya nol pelanggaran:
 
 ## Temuan
 
-Belum ada yang diperbaiki. Usulannya menunggu persetujuan.
+Temuan 1, 2, dan 4 diperbaiki pada 2026-12-24 di cabang `perbaiki/temuan-uji-beban`; buktinya di "Setelah perbaikan". Angka di bagian lain adalah hasil sebelum perbaikan. Temuan 3 menunggu keputusan di frontend, temuan 5 dan 6 dibiarkan.
 
 ### 1. Berat: `config:cache` dan `optimize` gagal, deployment berhenti di mode maintenance
 
@@ -210,6 +210,24 @@ Belum ada yang diperbaiki. Usulannya menunggu persetujuan.
 - **Usulan:** belum perlu diubah. Untuk rekonsiliasi, indeks `wallet_transactions (created_at)` bila mulai lambat.
 
 Tidak ditemukan N+1 di 12 endpoint yang diperiksa (1–9 query per permintaan, ditambah 3 query sesi). Tidak ada query baca di slow log (> 200 ms). Isinya hanya penungguan kunci dan penulisan sesi.
+
+## Setelah perbaikan
+
+Dijalankan 2026-12-24 di lingkungan yang sama. Hanya G dan D yang diulang; A, B, C, E, dan F tidak.
+
+| | Worker | Sebelum | Sesudah |
+|---|---|---|---|
+| G kode bayar gagal (500) | 10 | 28 dari 300 | 0 dari 300 |
+| G kode bayar gagal (500) | 24 | 67 dari 300 | 0 dari 300 |
+| G p50 / p95 / p99 | 10 | 6.117 / 10.401 / 10.738 | 4.523 / 8.062 / 8.320 |
+| G p50 / p95 / p99 | 24 | 7.046 / 9.914 / 10.065 | 3.890 / 6.748 / 6.897 |
+| Deadlock tercatat di MySQL selama G | 10 dan 24 | 28 dan 67 | 0 dan 0 |
+| Log aplikasi dari 204 penolakan stok di D | 10 | ±17 KB per penolakan | kosong |
+
+- **Temuan 1:** `php artisan optimize` berhasil. Skema cookie di dokumentasi API kini diisi `AppServiceProvider`. Dijaga `ConfigCacheTest`.
+- **Temuan 2:** `PayTokenService::issue` memakai transaksi `READ COMMITTED` yang dicoba ulang, dan mengunci baris anggota lebih dulu supaya permintaan bersamaan dari satu anggota tetap menghasilkan satu kode aktif. Dijaga dua test di `WalletConcurrencyTest`.
+- **Temuan 4:** `BusinessException` berstatus di bawah 500 tidak dicatat di log. Gangguan (5xx), misalnya gateway pembayaran, tetap dicatat.
+- Kebenaran data tetap nol pelanggaran di ketiga putaran. Di D stok terbagi 98 dipesan + 2 terjual.
 
 ## Putaran yang dibatalkan
 

@@ -25,6 +25,7 @@ class StockReservations
      * Transaksi READ COMMITTED untuk operasi yang memeriksa reservasi. Setiap penambahan reservasi terjadi
      * sambil memegang kunci produk, sehingga setelah produk dikunci pembacaan reservasi harus melihat data
      * terbaru yang sudah di-commit, bukan snapshot REPEATABLE READ yang diambil sebelum kunci didapat.
+     * Dipakai juga oleh {@see PayTokenService::issue()}, yang butuh isolasi dan percobaan ulang yang sama.
      * Di dalam transaksi yang sudah berjalan (mis. test), level isolasi tidak dapat diubah dan dibiarkan.
      *
      * @template TReturn

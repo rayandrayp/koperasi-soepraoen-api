@@ -3,8 +3,7 @@
 /*
  * Pemeriksaan uji beban (docs/UJI-BEBAN.md), dijalankan oleh uji.ps1:
  *   php scripts/load/periksa.php lingkungan      tampilkan dan pastikan database uji beban
- *   php scripts/load/periksa.php cache-config    cache konfigurasi tanpa scramble.security_strategy, yang membuat
- *                                                `config:cache` gagal (docs/UJI-BEBAN.md, temuan 1)
+ *   php scripts/load/periksa.php cache-config    cache konfigurasi dengan koneksi MySQL tetap per worker
  *   php scripts/load/periksa.php kueri           jumlah dan waktu query per endpoint (satu pengguna, tanpa beban)
  *   php scripts/load/periksa.php data <berkas>   periksa kebenaran data setelah skenario D–F
  */
@@ -27,7 +26,7 @@ LoadTestSeeder::assertLoadDatabase();
 
 if (($argv[1] ?? '') === 'cache-config') {
     // Koneksi MySQL tetap per worker: di Windows koneksi baru per permintaan menghabiskan port lokal.
-    config(['scramble.security_strategy' => null, 'database.connections.mysql.options' => [PDO::ATTR_PERSISTENT => true]]);
+    config(['database.connections.mysql.options' => [PDO::ATTR_PERSISTENT => true]]);
     file_put_contents(app()->getCachedConfigPath(), '<?php return '.var_export(config()->all(), true).';'.PHP_EOL);
     exit(0);
 }

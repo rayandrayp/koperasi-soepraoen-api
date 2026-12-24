@@ -32,7 +32,11 @@ class PayTokenService
             throw new BusinessException(ErrorCode::WalletEmpty, 'Saldo Anda kosong.', 422);
         }
 
-        return DB::transaction(function () use ($member) {
+        return StockReservations::transaction(function () use ($member) {
+            // Anggota dikunci agar permintaan bersamaan darinya tidak menghasilkan dua kode aktif. READ COMMITTED
+            // mencegah deadlock antar-anggota: UPDATE tanpa baris yang cocok tidak mengunci celah indeks.
+            Member::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
+
             // Kode aktif lama dibatalkan; kode yang sedang diproses kasir dibiarkan selesai.
             WalletPayToken::query()
                 ->where('member_id', $member->id)
