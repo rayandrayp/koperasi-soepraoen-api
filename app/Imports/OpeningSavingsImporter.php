@@ -28,14 +28,14 @@ class OpeningSavingsImporter implements Importer
     public function validate(array $rows): array
     {
         $inputs = array_map(fn (array $row) => [
-            'no_anggota' => mb_strtoupper(trim($row['no_anggota'] ?? '')),
+            'no_anggota' => CsvValue::memberNumber($row['no_anggota'] ?? ''),
             'pokok' => CsvValue::rupiah($row['pokok'] ?? ''),
             'wajib' => CsvValue::rupiah($row['wajib'] ?? ''),
             'sukarela' => CsvValue::rupiah($row['sukarela'] ?? ''),
             'tanggal_cutoff' => CsvValue::date($row['tanggal_cutoff'] ?? ''),
         ], $rows);
 
-        $numberCounts = array_count_values(array_filter(array_column($inputs, 'no_anggota')));
+        $numberCounts = CsvValue::occurrences(array_column($inputs, 'no_anggota'));
         $members = Member::query()->with('savingsAccount')->whereIn('member_number', array_keys($numberCounts))->get()->keyBy('member_number');
         $existing = SavingsTransaction::query()
             ->whereIn('savings_account_id', $members->map(fn (Member $member) => $member->savingsAccount->id)->values())

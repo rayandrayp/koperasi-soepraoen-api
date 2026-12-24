@@ -42,12 +42,13 @@ class MemberImporter implements Importer
     {
         $inputs = array_map($this->normalize(...), $rows);
 
-        $numberCounts = array_count_values(array_filter(array_column($inputs, 'no_anggota')));
+        $numberCounts = CsvValue::occurrences(array_column($inputs, 'no_anggota'));
         $existingNumbers = Member::query()->whereIn('member_number', array_keys($numberCounts))->pluck('member_number')
             ->merge(User::query()->whereIn('username', array_keys($numberCounts))->pluck('username'))
             ->flip();
-        $usipaCounts = array_count_values(array_filter(array_column($inputs, 'id_pelanggan_usipa')));
-        $existingUsipa = Member::query()->whereIn('usipa_customer_id', array_keys($usipaCounts))->pluck('usipa_customer_id')->flip();
+        $usipaCounts = CsvValue::occurrences(array_map(fn (array $input) => mb_strtolower((string) $input['id_pelanggan_usipa']), $inputs));
+        $existingUsipa = Member::query()->whereIn('usipa_customer_id', array_map(strval(...), array_keys($usipaCounts)))->pluck('usipa_customer_id')
+            ->map(fn (string $id) => mb_strtolower($id))->flip();
         $inactiveUnits = WorkUnit::query()->whereIn('name', array_unique(array_column($inputs, 'unit_kerja')))
             ->where('is_active', false)->pluck('name')
             ->mapWithKeys(fn (string $name) => [mb_strtolower($name) => true]);
@@ -76,13 +77,17 @@ class MemberImporter implements Importer
             if ($number !== null && $numberCounts[$number] > 1) {
                 $errors[] = "NRP {$number} muncul lebih dari sekali di berkas.";
             }
+            if ($number !== null && preg_match('/^\d{15}000$/', $number) === 1) {
+                // Excel hanya menyimpan 15 digit; nomor urut NIP 18 digit dimulai dari 001.
+                $errors[] = "NRP {$number} berakhiran 000: kemungkinan dibulatkan Excel. Format kolom no_anggota sebagai Teks, lalu isi ulang.";
+            }
             if ($number !== null && $existingNumbers->has($number)) {
                 $errors[] = "NRP {$number} sudah terdaftar.";
             }
-            if ($usipa !== null && $usipaCounts[$usipa] > 1) {
+            if ($usipa !== null && $usipaCounts[mb_strtolower($usipa)] > 1) {
                 $errors[] = "ID Pelanggan USIPA {$usipa} muncul lebih dari sekali di berkas.";
             }
-            if ($usipa !== null && $existingUsipa->has($usipa)) {
+            if ($usipa !== null && $existingUsipa->has(mb_strtolower($usipa))) {
                 $errors[] = "ID Pelanggan USIPA {$usipa} sudah terdaftar.";
             }
             if ($inactiveUnits->has(mb_strtolower($input['unit_kerja']))) {
@@ -150,7 +155,7 @@ class MemberImporter implements Importer
      */
     private function normalize(array $row): array
     {
-        $number = preg_replace('/\s+/', '', $row['no_anggota'] ?? '') ?? '';
+        $number = CsvValue::memberNumber($row['no_anggota'] ?? '');
         $status = mb_strtolower(trim($row['status'] ?? ''));
         $membership = mb_strtolower(preg_replace('/\s+/', ' ', trim($row['status_keanggotaan'] ?? '')) ?? '');
 

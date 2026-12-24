@@ -212,14 +212,14 @@ Total kontrol = total sisa pokok. Sistem menyusun ulang jadwal angsuran dengan r
 
 - **Ringkasan simpan pinjam** (admin): total simpanan per jenis, jumlah pinjaman berjalan, sisa pokok, tagihan bulan berjalan, tunggakan, pengajuan menunggu, dan status posting potong gaji.
 - **Daftar simpanan** per anggota beserta plafon, dan **daftar pinjaman** dengan filter status dan tunggakan.
-- **Pemeriksaan ledger** (server): `php artisan savings-loan:check` memastikan saldo simpanan dan pembayaran pinjaman sama dengan buku mutasinya. Jalankan setelah migrasi dan setelah restore backup.
+- **Pemeriksaan ledger** (server): `php artisan savings-loan:check` memastikan saldo simpanan serta pembayaran pinjaman dan kredit belanja sama dengan buku mutasinya. Jalankan setelah migrasi dan setelah restore backup.
 
 ## 9. Langkah agar simpan pinjam aktif di tahap 1
 
 1. **Pengurus mengonfirmasi angka aturan** di bagian 3 dan keputusan di bagian 10. Admin server mengisi `.env` produksi sesuai keputusan.
 2. **Isi `SAVINGS_LOAN_POSTING_START`** dengan bulan potong gaji simpan pinjam pertama di sistem baru (format `YYYY-MM`), agar tidak bentrok dengan bulan yang masih diproses di sistem lama.
 3. **Siapkan berkas migrasi** simpanan awal dan pinjaman berjalan per tanggal cut-off yang sama, beserta total kontrolnya dari sistem lama.
-4. **Urutan migrasi**: impor anggota → impor simpanan awal → impor pinjaman berjalan → impor kredit belanja lama (`/imports/opening-store-credits`, README bagian Kredit belanja) → `php artisan savings-loan:check`.
+4. **Urutan migrasi**: ikuti `docs/PERPINDAHAN-DATA.md`, lalu jalankan `php artisan migration:check`.
 5. **Frontend menyelesaikan milestone F9** (spec frontend §8.7 dan §11): layar simpan pinjam di prototype saat ini **masih memakai data demo** dan belum tersambung ke API. F9 menyambungkan layar ke endpoint di lampiran, menghapus mode **tarik** simpanan, mengambil semua hitungan (simulasi, plafon, jadwal, rekonsiliasi) dari server, dan menambahkan isian total kontrol saat posting potong gaji. Simpan pinjam baru boleh dibuka untuk pengguna setelah F9 selesai.
 6. **Sepakati dengan bagian keuangan** format berkas daftar potongan dan realisasi (bagian 6). Bila keuangan menginginkan satu berkas gabungan dengan top-up saldo belanja, perlu dibahas dulu karena saat ini keduanya terpisah.
 7. **Uji coba satu periode** di server staging dengan data nyata yang disamarkan sebelum posting pertama di produksi.

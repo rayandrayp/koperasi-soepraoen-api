@@ -106,7 +106,7 @@ class SavingsLoanPostingService
 
             foreach ($parsed['rows'] as $row) {
                 $values = $row['values'];
-                $number = mb_strtoupper(trim($values['no_anggota'] ?? ''));
+                $number = CsvValue::memberNumber($values['no_anggota'] ?? '');
                 $raw = trim($values['terpotong'] ?? '');
                 $amount = CsvValue::rupiah($raw);
                 $amount = is_int($amount) ? $amount : null;

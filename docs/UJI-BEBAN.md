@@ -171,7 +171,7 @@ Diperiksa setelah D, E, dan F pada kedua putaran. Semuanya nol pelanggaran:
 
 ## Temuan
 
-Temuan 1, 2, dan 4 diperbaiki pada 2026-12-24 di cabang `perbaiki/temuan-uji-beban`; buktinya di "Setelah perbaikan". Angka di bagian lain adalah hasil sebelum perbaikan. Temuan 3 menunggu keputusan di frontend, temuan 5 dan 6 dibiarkan.
+Temuan 1, 2, dan 4 diperbaiki pada 2026-12-24 di cabang `perbaiki/temuan-uji-beban`; buktinya di "Setelah perbaikan". Angka di bagian lain adalah hasil sebelum perbaikan. Temuan 3, 5, dan 6 dibiarkan.
 
 ### 1. Berat: `config:cache` dan `optimize` gagal, deployment berhenti di mode maintenance
 
@@ -186,10 +186,12 @@ Temuan 1, 2, dan 4 diperbaiki pada 2026-12-24 di cabang `perbaiki/temuan-uji-beb
 - **Dampak:** anggota melihat error di depan kasir dan harus mencoba lagi. Tidak ada uang atau data yang salah. G adalah keadaan terburuk; pada polling 10 worker tidak terjadi di putaran utama.
 - **Usulan:** jalankan transaksi ini dengan pembantu yang sudah dipakai checkout (`READ COMMITTED`, dicoba ulang sampai 3 kali), ditambah test konkurensi. G dijalankan ulang untuk membuktikannya.
 
-### 3. Sedang: polling tiap 2 detik menghabiskan CPU lebih dulu
+### 3. Rendah: polling tiap 2 detik menghabiskan CPU lebih dulu
+
+> **Koreksi 2026-12-24, setelah membaca kode frontend.** Semula dinilai sedang. Skenario C lebih berat daripada pemakaian sebenarnya: frontend tidak memantau pesanan biasa, hanya pembayaran yang sedang berlangsung (kode bayar, QR tagihan, QRIS), dan TanStack Query menghentikannya saat tab tidak tampak. Batasnya baru tercapai bila ratusan orang membayar pada saat yang sama, jadi frontend tidak perlu diubah.
 
 - **Bukti:** tabel C. Bebannya ditentukan jumlah permintaan, bukan jumlah pengguna: 1.200 pengguna wajar hanya 186 permintaan/detik.
-- **Usulan, dari yang termurah:** (a) di frontend, polling melambat bertahap (2 detik pada 20 detik pertama, lalu 5 detik) dan berhenti saat layar tidak tampak; (b) ukur ulang di server RS sebelum menambah worker, karena di sini 24 worker tidak menambah kapasitas berarti; (c) bila masih kurang, pindahkan sesi dan cache dari database.
+- **Bila kelak diperlukan, dari yang termurah:** (a) di frontend, polling melambat bertahap (2 detik pada 20 detik pertama, lalu 5 detik); (b) ukur ulang di server RS sebelum menambah worker, karena di sini 24 worker tidak menambah kapasitas berarti; (c) bila masih kurang, pindahkan sesi dan cache dari database.
 
 ### 4. Sedang: penolakan bisnis dicatat sebagai error lengkap dengan stack trace
 

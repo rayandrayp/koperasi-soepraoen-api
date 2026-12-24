@@ -27,12 +27,12 @@ class OpeningBalanceImporter implements Importer
     public function validate(array $rows): array
     {
         $inputs = array_map(fn (array $row) => [
-            'no_anggota' => mb_strtoupper(trim($row['no_anggota'] ?? '')),
+            'no_anggota' => CsvValue::memberNumber($row['no_anggota'] ?? ''),
             'saldo' => CsvValue::rupiah($row['saldo'] ?? ''),
             'tanggal_cutoff' => CsvValue::date($row['tanggal_cutoff'] ?? ''),
         ], $rows);
 
-        $numberCounts = array_count_values(array_filter(array_column($inputs, 'no_anggota')));
+        $numberCounts = CsvValue::occurrences(array_column($inputs, 'no_anggota'));
         $members = Member::query()->with('wallet')->whereIn('member_number', array_keys($numberCounts))->get()->keyBy('member_number');
         $hasOpening = WalletTransaction::query()
             ->where('type', WalletTransactionType::OpeningBalance->value)

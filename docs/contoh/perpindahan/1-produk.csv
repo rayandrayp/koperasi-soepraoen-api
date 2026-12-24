@@ -1,0 +1,4 @@
+sku;nama;kategori;satuan;barcode;harga_beli;harga_jual;stok_awal;stok_minimum
+BRS-05;Beras 5 kg;Sembako;Karung;8991111111111;68000;72500;20;5
+GLA-01;Gula pasir 1 kg;Sembako;Kg;8992222222222|89922222;14500;16000;50;10
+SBN-01;Sabun mandi;Kebersihan;Pcs;;3500;4500;0;12

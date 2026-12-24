@@ -37,20 +37,23 @@ class OpeningStoreCreditImporter implements Importer
     public function validate(array $rows): array
     {
         $inputs = array_map(fn (array $row) => [
-            'no_anggota' => mb_strtoupper(trim($row['no_anggota'] ?? '')),
+            'no_anggota' => CsvValue::memberNumber($row['no_anggota'] ?? ''),
             'no_kredit_lama' => trim($row['no_kredit_lama'] ?? '') ?: null,
             'tanggal_kredit' => CsvValue::date($row['tanggal_kredit'] ?? ''),
             'nominal' => CsvValue::rupiah($row['nominal'] ?? ''),
             'tenor' => CsvValue::integer($row['tenor'] ?? '', -1),
             'jasa_bp' => CsvValue::basisPoints($row['jasa_persen'] ?? ''),
-            'periode_angsuran_pertama' => trim($row['periode_angsuran_pertama'] ?? ''),
+            'periode_angsuran_pertama' => CsvValue::period($row['periode_angsuran_pertama'] ?? ''),
             'angsuran_terbayar' => CsvValue::integer($row['angsuran_terbayar'] ?? '', -1),
             'sisa_pokok' => CsvValue::rupiah($row['sisa_pokok'] ?? ''),
         ], $rows);
 
-        $members = Member::query()->whereIn('member_number', array_unique(array_filter(array_column($inputs, 'no_anggota'))))->get()->keyBy('member_number');
-        $legacyCounts = array_count_values(array_filter(array_column($inputs, 'no_kredit_lama')));
-        $existingLegacy = StoreCredit::query()->whereIn('legacy_number', array_keys($legacyCounts))->pluck('legacy_number')->flip();
+        $members = Member::query()->whereIn('member_number', array_unique(array_column($inputs, 'no_anggota')))->get()->keyBy('member_number');
+        $legacyCounts = CsvValue::occurrences(array_map(fn (array $input) => mb_strtolower((string) $input['no_kredit_lama']), $inputs));
+        $imported = StoreCredit::query()->whereNotNull('import_batch_id')->get(['member_id', 'legacy_number', 'created_at', 'amount', 'tenor']);
+        $existingLegacy = $imported->map(fn (StoreCredit $credit) => mb_strtolower((string) $credit->legacy_number))->filter()->flip();
+        // Kredit tanpa nomor lama dikenali dari anggota, tanggal, nominal, dan tenornya.
+        $existingUnnumbered = $imported->mapWithKeys(fn (StoreCredit $credit) => [self::fingerprint($credit->member_id, $credit->created_at->setTimezone((string) config('koperasi.timezone'))->toDateString(), $credit->amount, $credit->tenor) => true]);
 
         $results = [];
 
@@ -79,11 +82,14 @@ class OpeningStoreCreditImporter implements Importer
             if ($number !== '' && $member === null) {
                 $errors[] = "Nomor anggota {$number} tidak dikenal.";
             }
-            if ($legacy !== null && $legacyCounts[$legacy] > 1) {
+            if ($legacy !== null && $legacyCounts[mb_strtolower($legacy)] > 1) {
                 $errors[] = "Nomor kredit lama {$legacy} muncul lebih dari sekali di berkas.";
             }
-            if ($legacy !== null && $existingLegacy->has($legacy)) {
+            if ($legacy !== null && $existingLegacy->has(mb_strtolower($legacy))) {
                 $errors[] = "Nomor kredit lama {$legacy} sudah pernah diimpor.";
+            }
+            if ($legacy === null && $member !== null && $existingUnnumbered->has(self::fingerprint($member->id, $input['tanggal_kredit'], $input['nominal'], $input['tenor']))) {
+                $errors[] = "Kredit anggota {$number} dengan tanggal, nominal, dan tenor ini sudah pernah diimpor. Isi no_kredit_lama bila memang kredit lain.";
             }
 
             $schedule = $errors === [] ? $this->schedule($input, $errors) : null;
@@ -131,6 +137,11 @@ class OpeningStoreCreditImporter implements Importer
 
             $row->update(['result_id' => $credit->id]);
         }
+    }
+
+    private static function fingerprint(int $memberId, ?string $date, int|string $amount, int|string $tenor): string
+    {
+        return "{$memberId}|{$date}|{$amount}|{$tenor}";
     }
 
     /**

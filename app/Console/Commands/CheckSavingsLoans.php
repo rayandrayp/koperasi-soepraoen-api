@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 #[Signature('savings-loan:check')]
-#[Description('Membandingkan cache simpanan dan pinjaman dengan ledger-nya (hanya membaca).')]
+#[Description('Membandingkan cache simpanan, pinjaman, dan kredit belanja dengan ledger-nya (hanya membaca).')]
 class CheckSavingsLoans extends Command
 {
     public function handle(SavingsService $savings): int
@@ -25,7 +25,7 @@ class CheckSavingsLoans extends Command
             $this->table(['Rekening', 'Anggota', 'Jenis', 'Saldo (cache)', 'Jumlah mutasi'], $result['mismatched_accounts']);
         }
 
-        // Terbayar (cache) = jumlah loan_payments, dan pokok angsuran lunas = pokok terbayar.
+        // Terbayar (cache) = jumlah pembayaran di ledger, dan pokok angsuran lunas = pokok terbayar.
         $payments = DB::table('loan_payments')->selectRaw('loan_id, SUM(principal) AS principal, SUM(interest) AS interest')->groupBy('loan_id');
         $paidInstallments = DB::table('loan_installments')->whereNotNull('paid_at')->selectRaw('loan_id, SUM(principal) AS principal')->groupBy('loan_id');
         $loans = DB::table('loans')
@@ -42,6 +42,24 @@ class CheckSavingsLoans extends Command
             $ok = false;
             $this->error($loans->count().' pinjaman tidak cocok dengan ledger pembayaran:');
             $this->table(['Pinjaman', 'Pokok (cache)', 'Bunga (cache)', 'Pokok (ledger)', 'Bunga (ledger)', 'Pokok angsuran lunas'], $loans->map(fn (object $row) => (array) $row)->all());
+        }
+
+        $creditPayments = DB::table('store_credit_payments')->selectRaw('store_credit_id, SUM(principal) AS principal, SUM(service) AS service')->groupBy('store_credit_id');
+        $paidCredits = DB::table('store_credit_installments')->whereNotNull('paid_at')->selectRaw('store_credit_id, SUM(principal) AS principal, SUM(service) AS service')->groupBy('store_credit_id');
+        $credits = DB::table('store_credits')
+            ->leftJoinSub($creditPayments, 'p', 'p.store_credit_id', '=', 'store_credits.id')
+            ->leftJoinSub($paidCredits, 'i', 'i.store_credit_id', '=', 'store_credits.id')
+            ->selectRaw('store_credits.number, store_credits.principal_paid, COALESCE(p.principal, 0) AS ledger_principal, COALESCE(p.service, 0) AS ledger_service, COALESCE(i.principal, 0) AS installment_principal, COALESCE(i.service, 0) AS installment_service')
+            ->whereRaw('store_credits.principal_paid <> COALESCE(p.principal, 0) OR COALESCE(p.principal, 0) <> COALESCE(i.principal, 0) OR COALESCE(p.service, 0) <> COALESCE(i.service, 0)')
+            ->orderBy('store_credits.id')
+            ->get();
+
+        if ($credits->isEmpty()) {
+            $this->info('Pembayaran semua kredit belanja cocok dengan ledger.');
+        } else {
+            $ok = false;
+            $this->error($credits->count().' kredit belanja tidak cocok dengan ledger pembayaran:');
+            $this->table(['Kredit', 'Pokok (cache)', 'Pokok (ledger)', 'Jasa (ledger)', 'Pokok angsuran lunas', 'Jasa angsuran lunas'], $credits->map(fn (object $row) => (array) $row)->all());
         }
 
         return $ok ? self::SUCCESS : self::FAILURE;

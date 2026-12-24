@@ -1,0 +1,6 @@
+no_anggota;nama;unit_kerja;no_hp;tanggal_bergabung;potong_gaji;status;id_pelanggan_usipa;pangkat;satker;status_keanggotaan
+11960012340001;Budi Santoso;Farmasi;081234567890;15/01/2010;300000;aktif;USP-0001;SERMA;RS Tk.II dr. Soepraoen;aktif
+198705122010121003;Dewi Lestari;Laboratorium;081234567891;01/02/2015;250000;aktif;USP-0002;PNS III/C;RS Tk.II dr. Soepraoen;aktif
+031050;Siti Aminah;Farmasi;;10/07/2019;0;aktif;;;;aktif
+512;Agus Wijaya;Umum;081234567893;03/03/2005;0;nonaktif;USP-0004;PELTU;RS Tk.II dr. Soepraoen;pensiun
+11960012340002;Rina Marlina;Umum;081234567894;01/12/2026;200000;aktif;;SERDA;RS Tk.II dr. Soepraoen;aktif
