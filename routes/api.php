@@ -71,6 +71,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('satkers', SatkerController::class)->only(['index', 'store', 'update']);
 
         Route::apiResource('members', MemberController::class)->only(['index', 'store', 'show', 'update']);
+        Route::post('/members/issue-passwords', [MemberController::class, 'issuePasswords'])->name('members.issue-passwords');
         Route::post('/members/{member}/activate', [MemberController::class, 'activate'])->name('members.activate');
         Route::post('/members/{member}/deactivate', [MemberController::class, 'deactivate'])->name('members.deactivate');
         Route::post('/members/{member}/membership-status', [MemberController::class, 'changeMembershipStatus'])->name('members.membership-status');

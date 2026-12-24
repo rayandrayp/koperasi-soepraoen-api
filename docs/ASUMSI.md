@@ -843,8 +843,19 @@ Panduan: `docs/PERPINDAHAN-DATA.md`. Kontrak API tidak berubah.
 - `savings-loan:check` kini juga memeriksa pembayaran kredit belanja.
 - Mutasi impor tetap dicatat pada waktu impor, bukan tanggal cut-off, karena itu waktu sebenarnya data masuk ke ledger.
 
+## P1 — password anggota massal (rencana disetujui pemilik proyek, 2026-12-24)
+
+- **Password acak, bukan NRP atau tanggal lahir.** Pola seperti itu bisa ditebak rekan kerja, padahal anggota yang baru masuk membuat PIN saldo sendiri tanpa pemeriksaan lain.
+- **Masa berlaku 30 hari** (`MEMBER_PASSWORD_DAYS`) untuk semua password sementara anggota, dengan alasan yang sama. Akun staf tidak dibatasi. Password yang terbit sebelum fitur ini tidak punya batas.
+- Pesan kedaluwarsa hanya muncul bila passwordnya benar, sama seperti `ACCOUNT_INACTIVE`.
+- **Paling banyak 50 anggota per permintaan.** Satu hash bcrypt 181 ms di komputer pengembangan, jadi sekitar 9 detik. Tidak memakai queue, karena password asli harus disimpan di suatu tempat sampai diambil.
+- **Password asli hanya ada di respons.** Tidak disimpan di database, log, audit, atau berkas di server. Slip dicetak oleh frontend.
+- **Akun yang sudah mengganti password tidak pernah tersentuh** penerbitan massal, juga dengan `reissue`. Untuk itu tetap ada reset satu per satu.
+- Password sementara yang sudah kedaluwarsa boleh diterbitkan lagi tanpa `reissue`, karena slip lamanya sudah tidak berlaku.
+- Hash dihitung sebelum transaksi, lalu syaratnya diperiksa ulang di bawah kunci baris. Dua admin yang menerbitkan bersamaan tidak menghasilkan dua slip untuk satu anggota (test konkurensi).
+- **Karakter:** huruf kecil dan angka tanpa `0/o`, `1/l/i`. Tanpa huruf besar, karena `c/C` dan `s/S` juga sulit dibedakan di kertas. 31 karakter × 10 tetap jauh di luar jangkauan tebakan dengan batas 5 percobaan login per menit.
+
 ## Belum diputuskan / diketahui terbuka
-- **Password anggota hasil impor** hanya bisa diterbitkan satu per satu. Untuk 1.000+ anggota perlu cara massal; bentuk dan cara membagikannya belum diputuskan.
 - **Persen jasa dan batas kredit belanja per pangkat** (KB1) perlu ditetapkan pengurus. Sampai ada keputusan, jasa 0 dan batas bawaan 0.
 - **Rumus pelunasan dipercepat** (lihat M9a) perlu dikonfirmasi pengurus.
 - **Simpan pinjam anggota yang keluar:** pengembalian simpanan dan pelunasan pinjaman saat anggota berhenti belum diatur. Simpanan tidak dapat ditarik lewat sistem.

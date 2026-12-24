@@ -2,6 +2,26 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.26.0 — 2026-12-24 (password anggota massal, P1)
+
+Password sementara untuk banyak anggota sekaligus, dan masa berlakunya. Rincian keputusan di `docs/ASUMSI.md`, bagian P1.
+
+**Baru**
+- `POST /members/issue-passwords` (admin): `{ member_ids: [1–50], reissue?: boolean }` → `data.issued[]` (`member_id`, `member_number`, `name`, `work_unit`, `temporary_password`), `data.skipped[]` (`reason` = `account_inactive`/`already_activated`/`already_issued`), dan `data.expires_at`. Password hanya dikirim sekali.
+- `GET /members`: filter `account_status` = `no_password`/`temporary`/`activated`.
+- `MemberResource.account`: `status` dan `temporary_password_expires_at`.
+- Kode error `TEMPORARY_PASSWORD_EXPIRED` (403) di `POST /auth/login`.
+- Aksi audit `member.password_issued`.
+
+**Berubah**
+- Password sementara anggota (anggota baru, reset, massal) berlaku 30 hari (`MEMBER_PASSWORD_DAYS`). Password yang sudah terbit sebelum versi ini tidak kedaluwarsa.
+- Semua password sementara, termasuk akun staf, kini huruf kecil dan angka tanpa karakter yang mirip (`0/o`, `1/l/i`). Panjangnya tetap 10.
+
+**Yang perlu disesuaikan di frontend**
+- Halaman terbitkan password: pilih unit kerja, ambil anggota dengan `account_status=no_password&status=active`, kirim berurutan per 50, lalu cetak slip A4. Simpan hasil tiap permintaan di memori halaman saja, dan ingatkan admin sebelum halaman ditutup.
+- Bila respons tidak diterima, anggota itu berstatus `temporary`. Tawarkan penerbitan ulang dengan `reissue: true`, sesudah konfirmasi bahwa slip lama tidak berlaku.
+- Login: tampilkan pesan untuk `TEMPORARY_PASSWORD_EXPIRED`.
+
 ## 0.25.0 — 2026-12-23 (kredit belanja di laporan penjualan)
 
 **Diperbaiki**

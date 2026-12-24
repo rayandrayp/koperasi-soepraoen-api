@@ -4609,6 +4609,7 @@
                             "INVALID_CREDENTIALS",
                             "ACCOUNT_INACTIVE",
                             "PASSWORD_CHANGE_REQUIRED",
+                            "TEMPORARY_PASSWORD_EXPIRED",
                             "IMPORT_STALE",
                             "IMPORT_CANCELLED",
                             "IMPORT_EMPTY",
