@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.26.0",
+        "version": "0.27.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -3101,6 +3101,7 @@
         "/integration-clients": {
             "get": {
                 "operationId": "integration-clients.index",
+                "description": "Termasuk tokennya; `expires_soon` menandai token yang perlu diganti.",
                 "summary": "Daftar klien integrasi",
                 "tags": [
                     "IntegrationClient"
@@ -3116,7 +3117,17 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/components/schemas/IntegrationClientResource"
+                                                "allOf": [
+                                                    {
+                                                        "$ref": "#/components/schemas/IntegrationClientResource"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "tokens"
+                                                        ]
+                                                    }
+                                                ]
                                             }
                                         }
                                     },
@@ -24148,7 +24159,7 @@
                     },
                     "tokens": {
                         "type": "array",
-                        "description": "Token aktif (dimuat di detail dan setelah perubahan).",
+                        "description": "Token klien, tanpa teks tokennya.",
                         "items": {
                             "$ref": "#/components/schemas/IntegrationTokenResource"
                         }
@@ -24204,6 +24215,10 @@
                         ],
                         "format": "date-time"
                     },
+                    "expires_soon": {
+                        "type": "boolean",
+                        "description": "Masih berlaku, tetapi kedaluwarsa dalam 30 hari; buat token pengganti."
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -24218,6 +24233,7 @@
                     "scopes",
                     "last_used_at",
                     "expires_at",
+                    "expires_soon",
                     "created_at"
                 ],
                 "title": "IntegrationTokenResource"

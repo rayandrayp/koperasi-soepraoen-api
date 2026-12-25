@@ -25,7 +25,7 @@ class IntegrationClientResource extends JsonResource
             'allowed_ips' => $this->allowed_ips,
             'last_used_at' => $this->last_used_at,
             'created_at' => $this->created_at,
-            /** Token aktif (dimuat di detail dan setelah perubahan). */
+            /** Token klien, tanpa teks tokennya. */
             'tokens' => IntegrationTokenResource::collection($this->whenLoaded('tokens')),
         ];
     }

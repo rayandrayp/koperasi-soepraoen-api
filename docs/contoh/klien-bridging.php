@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Contoh klien API bridging Koperasi RS Tk.II dr. Soepraoen (kontrak 0.8.0, docs/KONTRAK-INTEGRASI-PUSKOPAD.md).
+ * Contoh klien API bridging Koperasi RS Tk.II dr. Soepraoen (kontrak 0.8.1, docs/KONTRAK-INTEGRASI-PUSKOPAD.md).
  *
  * Butuh PHP 7.4 ke atas dengan ekstensi curl dan json; tanpa pustaka tambahan.
  *

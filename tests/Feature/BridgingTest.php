@@ -138,6 +138,44 @@ it('membatasi jumlah permintaan per klien', function () {
     $this->withToken($second)->getJson('/api/bridging/v1/ping')->assertOk();
 });
 
+it('membatasi panggilan yang ditolak per IP dan berhenti mencatatnya', function (int $status, Closure $prepare) {
+    config(['koperasi.bridging.rate_per_minute' => 3]);
+    $token = $prepare();
+    $call = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip])->withToken($token)->getJson('/api/bridging/v1/ping');
+
+    foreach (range(1, 3) as $ignored) {
+        $call('198.51.100.9')->assertStatus($status);
+    }
+    foreach (range(1, 5) as $ignored) {
+        $call('198.51.100.9')->assertStatus(429)->assertJsonPath('code', 'TOO_MANY_REQUESTS')->assertHeader('Retry-After')->assertHeader('X-Request-Id');
+    }
+    expect(IntegrationAccessLog::query()->pluck('status')->all())->toBe([$status, $status, $status]);
+
+    $call('198.51.100.10')->assertStatus($status);
+
+    $this->travel(61)->seconds();
+    $call('198.51.100.9')->assertStatus($status);
+})->with([
+    'token salah' => [401, fn () => 'rstdev_bukan-token-asli'],
+    'IP tidak terdaftar' => [403, fn () => integrationToken(integrationClient(['203.0.113.5']))],
+    'API dimatikan' => [503, function () {
+        config(['koperasi.bridging.enabled' => false]);
+
+        return integrationToken(integrationClient());
+    }],
+]);
+
+it('panggilan yang berhasil tidak dihitung sebagai penolakan', function () {
+    config(['koperasi.bridging.rate_per_minute' => 3]);
+    $valid = integrationToken(integrationClient());
+
+    foreach (range(1, 2) as $ignored) {
+        $this->withToken('rstdev_salah')->getJson('/api/bridging/v1/ping')->assertUnauthorized();
+        $this->withToken($valid)->getJson('/api/bridging/v1/ping')->assertOk();
+    }
+    $this->withToken($valid)->getJson('/api/bridging/v1/ping')->assertOk();
+});
+
 it('mencatat setiap akses, termasuk yang ditolak', function () {
     $client = integrationClient(['203.0.113.5']);
     $token = integrationToken($client);

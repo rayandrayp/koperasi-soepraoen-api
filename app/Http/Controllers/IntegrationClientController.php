@@ -34,12 +34,14 @@ class IntegrationClientController extends Controller
 
     /**
      * Daftar klien integrasi
+     *
+     * Termasuk tokennya; `expires_soon` menandai token yang perlu diganti.
      */
     public function index(): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', IntegrationClient::class);
 
-        return IntegrationClientResource::collection(IntegrationClient::query()->orderBy('name')->get());
+        return IntegrationClientResource::collection(IntegrationClient::query()->with('tokens')->orderBy('name')->get());
     }
 
     /**

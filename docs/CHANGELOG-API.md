@@ -2,6 +2,17 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.27.0 — 2026-12-25 (token integrasi yang hampir habis)
+
+**Baru**
+- Token klien integrasi: `expires_soon` (boolean), true bila token masih berlaku tetapi kedaluwarsa dalam 30 hari.
+
+**Berubah**
+- `GET /integration-clients`: `tokens` kini ikut dimuat di daftar, sebelumnya hanya di detail.
+
+**Yang perlu disesuaikan di frontend**
+- Integrasi PUSKOPAD: tandai token `expires_soon` di detail klien, dan klien yang punya token seperti itu di daftar.
+
 ## 0.26.0 — 2026-12-24 (password anggota massal, P1)
 
 Password sementara untuk banyak anggota sekaligus, dan masa berlakunya. Rincian keputusan di `docs/ASUMSI.md`, bagian P1.

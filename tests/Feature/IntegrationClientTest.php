@@ -78,6 +78,24 @@ it('mengubah klien dan mencabut token', function () {
     $this->getJson('/api/v1/integration-clients')->assertOk()->assertJsonPath('data.0.name', 'Lain')->assertJsonPath('data.1.name', 'PUSKOPAD');
 });
 
+it('menandai token yang kedaluwarsa dalam 30 hari, juga di daftar klien', function () {
+    $this->travelTo('2026-12-25 03:00:00');
+    $id = $this->postJson('/api/v1/integration-clients', ['name' => 'PUSKOPAD', 'allowed_ips' => []])->json('data.id');
+    foreach ([30, 31] as $days) {
+        $this->postJson("/api/v1/integration-clients/{$id}/tokens", ['name' => "t{$days}", 'scopes' => [], 'expires_in_days' => $days])->assertCreated();
+    }
+    $flags = fn () => collect($this->getJson('/api/v1/integration-clients')->assertOk()->json('data.0.tokens'))->pluck('expires_soon', 'name')->all();
+
+    expect($flags())->toBe(['t30' => true, 't31' => false]);
+
+    $this->travel(1)->days();
+    expect($flags())->toBe(['t30' => true, 't31' => true]);
+
+    // Yang sudah lewat bukan lagi "segera habis".
+    $this->travelTo('2027-01-25 02:00:00');
+    expect($flags())->toBe(['t30' => false, 't31' => true]);
+});
+
 it('memvalidasi klien dan token', function (array $payload, array $errors) {
     IntegrationClient::query()->create(['name' => 'Sudah Ada', 'allowed_ips' => []]);
 

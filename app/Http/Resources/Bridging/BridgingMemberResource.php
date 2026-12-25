@@ -33,6 +33,7 @@ class BridgingMemberResource extends JsonResource
             'satker_id' => $this->satker_id,
             'satker' => $this->satker?->name,
             /** Unit kerja internal RST. */
+            /** Unit kerja internal RST. Penggantian nama unit tidak mengubah `updated_at`. */
             'work_unit' => $this->workUnit->name,
             /** Status keanggotaan USIPA. */
             'membership_status' => $this->membership_status,

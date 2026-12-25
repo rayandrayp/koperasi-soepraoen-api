@@ -2,6 +2,14 @@
 
 Perubahan kontrak API bridging PUSKOPAD (`/api/bridging/v1`, `docs/bridging-openapi.json`), terbaru di atas. Perubahan yang merusak kontrak hanya lewat `/api/bridging/v2`. Penambahan field boleh terjadi di v1, dan pemanggil harus mengabaikan field yang tidak dikenal. Rancangan lengkap ada di `docs/RENCANA-BRIDGING.md`.
 
+## 0.8.1 — 2026-12-25 (batas panggilan ditolak)
+
+**Berubah**
+- Panggilan yang ditolak (401, 403, 503) dibatasi per alamat IP, sebanyak batas per klien (60 per menit). Sesudah itu semua panggilan dari IP itu dijawab 429 `TOO_MANY_REQUESTS` dengan `Retry-After`.
+
+**Dokumentasi**
+- `work_unit` anggota: penggantian nama unit kerja tidak mengubah `updated_at`; perlu sinkron ulang berkala bila kolom ini dipakai.
+
 ## 0.8.0 — 2026-12-23 (semua angsuran sekaligus, B6)
 
 **Baru**

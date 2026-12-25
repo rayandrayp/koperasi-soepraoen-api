@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.8.0",
+        "version": "0.8.1",
         "description": "API baca-saja untuk PUSKOPAD. Autentikasi: header `Authorization: Bearer <token>` milik klien integrasi; IP pemanggil harus terdaftar. Rincian: docs/RENCANA-BRIDGING.md dan docs/CHANGELOG-BRIDGING.md."
     },
     "servers": [
@@ -429,7 +429,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -605,7 +605,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -786,7 +786,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1053,7 +1053,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1218,7 +1218,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1316,7 +1316,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1414,7 +1414,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1577,7 +1577,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1682,7 +1682,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1777,7 +1777,7 @@
                                                 "api_version": {
                                                     "type": "string",
                                                     "description": "Versi kontrak API bridging.",
-                                                    "const": "0.8.0"
+                                                    "const": "0.8.1"
                                                 }
                                             },
                                             "required": [
@@ -1833,7 +1833,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2047,7 +2047,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2219,7 +2219,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2433,7 +2433,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2639,7 +2639,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2830,7 +2830,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3031,7 +3031,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3235,7 +3235,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3429,7 +3429,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3601,7 +3601,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3773,7 +3773,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3958,7 +3958,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4225,7 +4225,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4390,7 +4390,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4544,7 +4544,7 @@
                         }
                     },
                     "429": {
-                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`); lihat header `Retry-After`.",
+                        "description": "`TOO_MANY_REQUESTS`: melewati batas permintaan per menit (`BRIDGING_RATE_PER_MINUTE`), atau terlalu banyak panggilan ditolak dari IP ini; lihat header `Retry-After`.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4934,7 +4934,7 @@
                     },
                     "work_unit": {
                         "type": "string",
-                        "description": "Unit kerja internal RST."
+                        "description": "Unit kerja internal RST. Penggantian nama unit tidak mengubah `updated_at`."
                     },
                     "membership_status": {
                         "description": "Status keanggotaan USIPA.",
