@@ -135,7 +135,7 @@ it('menahan akun yang dicoba dari banyak IP, lalu membukanya setelah 10 menit', 
 
     $log = AuditLog::query()->where('action', 'auth.login_limited')->sole();
     expect($log->auditable_id)->toBe($target->id)
-        ->and($log->new_values)->toEqual(['scope' => 'account', 'failures' => LoginFailureLimiter::MAX_PER_ACCOUNT]);
+        ->and($log->new_values)->toEqual(['scope' => 'account', 'failures' => LoginFailureLimiter::MAX_PER_ACCOUNT, 'username' => 'rani']);
 
     $login('10.3.0.1', 'budi', 'password')->assertOk();
     $this->travel(601)->seconds();

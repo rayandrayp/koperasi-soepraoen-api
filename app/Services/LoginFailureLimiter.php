@@ -40,6 +40,7 @@ class LoginFailureLimiter
                 $this->audit->record('auth.login_limited', $scope === 'account' ? $user : null, null, [
                     'scope' => $scope,
                     'failures' => $max,
+                    ...($scope === 'account' ? ['username' => $user?->username] : []),
                 ]);
             }
         }

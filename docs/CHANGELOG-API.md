@@ -2,6 +2,14 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.28.1 — 2026-12-25 (nama pengguna di audit login)
+
+**Baru**
+- Audit `auth.login_limited` dengan `scope` = `account` kini memuat `new_values.username` (NRP untuk anggota). Baris yang tercatat sebelumnya tidak punya kolom ini.
+
+**Yang perlu disesuaikan di frontend**
+- Tidak wajib. `ip_address` di log audit sudah dikirim sejak dulu dan berguna ditampilkan untuk aksi ini.
+
 ## 0.28.0 — 2026-12-25 (keamanan login)
 
 **Berubah**
