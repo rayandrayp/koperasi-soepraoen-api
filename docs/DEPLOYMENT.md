@@ -92,6 +92,7 @@ Di production, API **menolak melayani permintaan** (error 500, tercatat di log) 
 | `STORE_*` | identitas toko di struk |
 | `BACKUP_PATH` | mis. `/var/backups/koperasi` (di luar direktori aplikasi) |
 | `BACKUP_KEEP_DAYS` | `14` |
+| `LOGIN_FAILURES_PER_IP` | bawaan 60 per 10 menit; naikkan sementara saat password dibagikan bila banyak anggota tertahan |
 | `BRIDGING_ENVIRONMENT` | `production` |
 | `SANCTUM_TOKEN_PREFIX` | `rstprod_` |
 | `SCRAMBLE_DOCS_ENABLED` | `false` |
@@ -220,7 +221,7 @@ Pakai `reload`, bukan `restart`, agar aplikasi lain di server tidak terputus.
 
 ### 5.4 Bila ada proxy di depan Apache
 
-Bila akses dari internet melewati proxy atau load balancer, atur `trustProxies` di `bootstrap/app.php` agar `X-Forwarded-Proto` dan IP klien terbaca benar. IP klien dipakai oleh rate limit dan oleh pembatasan IP API bridging. Pengaturan ini belum ada di kode; tambahkan setelah alamat proxy diketahui, dan jangan mempercayai semua alamat.
+Bila akses dari internet melewati proxy atau load balancer, atur `trustProxies` di `bootstrap/app.php` agar `X-Forwarded-Proto` dan IP klien terbaca benar. IP klien dipakai oleh rate limit (termasuk batas login gagal: tanpa pengaturan ini, 60 login gagal dari siapa pun menahan login semua orang) dan oleh pembatasan IP API bridging. Pengaturan ini belum ada di kode; tambahkan setelah alamat proxy diketahui, dan jangan mempercayai semua alamat.
 
 ## 6. SSL
 
