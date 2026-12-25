@@ -21,7 +21,7 @@ Catatan asumsi dan keputusan untuk repo API. Catatan prototype frontend dipindah
 - **Respons login:**
   - Kredensial salah dan username tidak dikenal memberi respons yang sama: 401 `INVALID_CREDENTIALS`.
   - Akun nonaktif mendapat 403 `ACCOUNT_INACTIVE`, tetapi hanya bila passwordnya benar.
-  - Login dibatasi 5 percobaan per menit per kombinasi username + IP.
+  - Login dibatasi 5 percobaan per menit per kombinasi username + IP. Batas tambahan: lihat "Keamanan login".
 - **Token API (personal access token) tidak dibuat.** Migrasinya dihapus. Spesifikasi menyiapkannya nanti untuk aplikasi mobile.
 - **Tabel `password_reset_tokens` dihapus.** Belum ada reset password lewat email; reset akan dilakukan admin.
 - **Kode error tambahan** di luar daftar spesifikasi:
@@ -853,6 +853,18 @@ Kontrak bridging 0.8.1, kontrak API 0.27.0.
 - **Risiko:** klien sah yang satu IP dengan pengirim panggilan salah ikut tertahan paling lama satu menit. Bila ada proxy dan `trustProxies` belum diatur, semua pemanggil terbaca sebagai satu IP, jadi pengaturan itu wajib sebelum API dibuka (`docs/DEPLOYMENT.md` §5.4).
 - **Token ditandai 30 hari sebelum habis** (`expires_soon`), lebih awal dari jadwal rotasi 14 hari. Tidak ada email atau notifikasi, karena aplikasi belum punya jalur pengiriman.
 - **Unit kerja** tidak diberi endpoint master, karena bukan data USIPA. Perilaku sinkronnya cukup dicatat di kontrak.
+
+## Keamanan login (disetujui pemilik proyek, 2026-12-25)
+
+Kontrak API 0.28.0. NRP dikenal luas karena juga dipakai untuk login SIMRS.
+
+- **NRP tetap menjadi username; tidak ada halaman ganti username.** Username bukan rahasia, dan NRP adalah kunci pencocokan potong gaji, impor, dan laporan.
+- **Login gagal dibatasi per IP**, 60 per 10 menit (`LOGIN_FAILURES_PER_IP`), untuk menahan satu password yang dicoba ke banyak NRP. Login berhasil tidak dihitung. **Risiko:** bila seluruh RS keluar lewat satu IP publik, orang yang sengaja gagal 60 kali menahan login semua orang di RS paling lama 10 menit. Yang sudah masuk tidak terganggu.
+- **Login gagal dibatasi per akun**, 60 per 10 menit dari semua IP. Angkanya di atas 50 (5 per menit × 10), supaya satu IP saja tidak bisa menahan akun orang lain. Penyerang dengan dua IP atau lebih masih bisa; jedanya paling lama 10 menit dan bukan kunci permanen.
+- **Username harus sama persis, selain besar/kecil huruf.** Kolom username menyamakan angka lebar penuh (`１`) dengan `1`, sehingga sebelumnya batas 5 per menit bisa dilewati dengan mengganti bentuk angkanya. Bentuk seperti itu kini dijawab sebagai username tidak dikenal.
+- **Password pilihan sendiri** ditolak bila memuat NRP/username atau berupa kata umum yang ditambah angka. Daftar katanya pendek dan ada di `PasswordRules`; pemeriksaan ke layanan luar (`uncompromised`) tidak dipakai agar tidak ada data password yang keluar dari server. Password lama dan password dari seeder tidak diperiksa.
+- **Audit** `auth.login_limited` dicatat sekali saat batas tercapai, bukan untuk setiap kegagalan, agar log tidak bisa dibanjiri.
+- **Password yang sama dengan SIMRS tidak bisa dideteksi.** Frontend menampilkan peringatan di halaman ganti password dan slip.
 
 ## P1 — password anggota massal (rencana disetujui pemilik proyek, 2026-12-24)
 

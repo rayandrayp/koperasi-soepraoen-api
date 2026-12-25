@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Koperasi Soepraoen API",
-        "version": "0.27.0",
+        "version": "0.28.0",
         "description": "REST API Koperasi Soepraoen, tahap 1 (toko). Autentikasi memakai cookie sesi Sanctum (mode SPA): panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN` pada setiap permintaan yang mengubah data. Semua respons error memakai skema `ApiError`."
     },
     "servers": [
@@ -385,7 +385,7 @@
         "/auth/login": {
             "post": {
                 "operationId": "auth.login",
-                "description": "Membuat sesi cookie (Sanctum SPA). Panggil `GET /sanctum/csrf-cookie` lebih dulu.\nDibatasi 5 percobaan per menit per username dan IP.\n\nError bisnis: `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403),\n`TEMPORARY_PASSWORD_EXPIRED` (403; anggota meminta password baru ke pengurus).",
+                "description": "Membuat sesi cookie (Sanctum SPA). Panggil `GET /sanctum/csrf-cookie` lebih dulu.\nDibatasi 5 percobaan per menit per username dan IP. Login gagal juga dibatasi per IP dan per akun dalam 10 menit;\nselama tertahan, password yang benar pun dijawab 429 dengan `Retry-After`.\n\nError bisnis: `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403),\n`TEMPORARY_PASSWORD_EXPIRED` (403; anggota meminta password baru ke pengurus).",
                 "summary": "Masuk",
                 "tags": [
                     "Auth"
@@ -481,7 +481,7 @@
         "/auth/change-password": {
             "post": {
                 "operationId": "auth.change-password",
-                "description": "Wajib dilakukan bila `must_change_password` bernilai true; sebelum itu endpoint lain\nmenolak dengan `PASSWORD_CHANGE_REQUIRED` (403). Password baru minimal 8 karakter dengan huruf dan angka.",
+                "description": "Wajib dilakukan bila `must_change_password` bernilai true; sebelum itu endpoint lain\nmenolak dengan `PASSWORD_CHANGE_REQUIRED` (403). Password baru minimal 8 karakter dengan huruf dan angka,\ntidak memuat NRP atau username, dan bukan kata umum yang ditambah angka (mis. `password123`).",
                 "summary": "Ganti password",
                 "tags": [
                     "Auth"

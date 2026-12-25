@@ -20,6 +20,11 @@ return [
     ],
 
     /*
+    | Login gagal per IP dalam 10 menit. Longgar, karena seluruh RS bisa keluar lewat satu IP publik.
+    */
+    'login_failures_per_ip' => (int) env('LOGIN_FAILURES_PER_IP', 60),
+
+    /*
     | Masa berlaku password sementara anggota. Pemegang slip yang belum dipakai bisa masuk
     | dan membuat PIN saldo, jadi slip tidak boleh berlaku selamanya.
     */

@@ -2,6 +2,20 @@
 
 Semua perubahan kontrak API (`openapi.json`) dicatat di sini, terbaru di atas.
 
+## 0.28.0 — 2026-12-25 (keamanan login)
+
+**Berubah**
+- `POST /auth/login`: login gagal kini juga dibatasi 60 per IP (`LOGIN_FAILURES_PER_IP`) dan 60 per akun dalam 10 menit. Lewat dari itu dijawab 429 `TOO_MANY_REQUESTS` dengan `Retry-After` paling lama 600 detik, juga bila passwordnya benar.
+- `POST /auth/change-password`: password baru ditolak (422, `errors.password`) bila memuat NRP atau username, atau berupa kata umum yang ditambah angka (mis. `password123`). Password yang sudah dipakai tidak berubah.
+
+**Baru**
+- Aksi audit `auth.login_limited`; `new_values.scope` = `ip` atau `account`.
+
+**Yang perlu disesuaikan di frontend**
+- Halaman masuk: saat 429, tampilkan lama tunggu dari `Retry-After` (bisa sampai 10 menit).
+- Halaman ganti password dan slip password: tambahkan peringatan "Jangan pakai password SIMRS".
+- Beri label untuk aksi audit `auth.login_limited`.
+
 ## 0.27.0 — 2026-12-25 (token integrasi yang hampir habis)
 
 **Baru**

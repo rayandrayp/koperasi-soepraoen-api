@@ -135,13 +135,13 @@ it('password yang sudah diganti anggota tidak kedaluwarsa', function () {
     $this->postJson('/api/v1/auth/login', ['username' => $member->user->username, 'password' => $password])->assertOk();
     $this->postJson('/api/v1/auth/change-password', [
         'current_password' => $password,
-        'password' => 'rahasia123',
-        'password_confirmation' => 'rahasia123',
+        'password' => 'kopitubruk77',
+        'password_confirmation' => 'kopitubruk77',
     ])->assertOk()->assertJsonPath('data.username', $member->user->username);
     $this->postJson('/api/v1/auth/logout')->assertNoContent();
 
     $this->travelTo('2027-06-01 03:00:00');
-    $this->postJson('/api/v1/auth/login', ['username' => $member->user->username, 'password' => 'rahasia123'])->assertOk();
+    $this->postJson('/api/v1/auth/login', ['username' => $member->user->username, 'password' => 'kopitubruk77'])->assertOk();
     expect($member->user->refresh()->temporary_password_expires_at)->toBeNull();
 });
 

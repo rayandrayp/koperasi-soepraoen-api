@@ -69,8 +69,8 @@ it('anggota baru login dengan password sementara lalu wajib menggantinya', funct
 
     $this->postJson('/api/v1/auth/change-password', [
         'current_password' => $password,
-        'password' => 'rahasia123',
-        'password_confirmation' => 'rahasia123',
+        'password' => 'kopitubruk77',
+        'password_confirmation' => 'kopitubruk77',
     ])->assertOk()->assertJsonPath('data.must_change_password', false);
 
     $this->getJson("/api/v1/members/{$memberId}")->assertOk();
