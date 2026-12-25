@@ -247,7 +247,10 @@ it('reset sandbox hanya berjalan di instans sandbox dan meminta konfirmasi', fun
     config(['koperasi.bridging.environment' => 'production']);
     $this->artisan('bridging:sandbox-reset', ['--force' => true])->assertFailed();
 
-    config(['koperasi.bridging.environment' => 'sandbox']);
+    config(['koperasi.bridging.environment' => 'sandbox', 'koperasi.admin_awal.password' => null]);
+    $this->artisan('bridging:sandbox-reset', ['--force' => true])->expectsOutputToContain('ADMIN_PASSWORD')->assertFailed();
+
+    config(['koperasi.admin_awal.password' => 'rahasia-uji']);
     $this->artisan('bridging:sandbox-reset')
         ->expectsConfirmation('Semua data di database "'.config('database.connections.'.config('database.default').'.database').'" akan dihapus dan diganti data sintetis. Lanjutkan?', 'no')
         ->expectsOutput('Dibatalkan.')

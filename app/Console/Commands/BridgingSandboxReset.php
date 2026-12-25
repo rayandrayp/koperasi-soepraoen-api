@@ -24,6 +24,13 @@ class BridgingSandboxReset extends Command
             return self::FAILURE;
         }
 
+        // Diperiksa sebelum migrate:fresh; seeder admin baru menolaknya setelah database terlanjur kosong.
+        if (blank(config('koperasi.admin_awal.password'))) {
+            $this->error('ADMIN_PASSWORD belum diisi di .env. Isi, jalankan config:cache, lalu ulangi. Database tidak diubah.');
+
+            return self::FAILURE;
+        }
+
         $database = (string) config('database.connections.'.config('database.default').'.database');
         if (! $this->option('force') && ! $this->confirm("Semua data di database \"{$database}\" akan dihapus dan diganti data sintetis. Lanjutkan?")) {
             $this->line('Dibatalkan.');

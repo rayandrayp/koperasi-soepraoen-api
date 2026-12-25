@@ -617,7 +617,7 @@ Rencana lengkap: `docs/RENCANA-BRIDGING.md`, disetujui dengan usulan bawaan K3�
 - `BRIDGING_ENVIRONMENT` (`sandbox`/`production`) menandai instans. Bawaannya `sandbox`, sehingga prod **wajib** menyatakan `production` secara eksplisit. Instans prod yang sudah berjalan sebelum B0 harus menambahkan variabel ini sebelum deploy versi ini; tanpa itu API menolak melayani (error 500).
 - Penjaga production menolak tiga hal di APP_ENV=production: `BRIDGING_ENVIRONMENT≠production`, `SANCTUM_TOKEN_PREFIX` berawalan `rstdev_`, dan `SCRAMBLE_DOCS_ENABLED=true`. Tujuannya agar `.env` dev yang tersalin ke prod langsung gagal, bukan diam-diam melayani.
 - `SANCTUM_TOKEN_PREFIX` dipakai Sanctum saat membuat token. Token baru ada di B1; prefix sudah dikonfigurasi sekarang agar setiap token yang pernah terbit sudah berprefix lingkungan.
-- Dokumentasi API interaktif: Scramble membuka `/docs/api` hanya di APP_ENV=local. Gate `viewApiDocs` ditambahkan agar instans dev (APP_ENV=staging) bisa membukanya lewat `SCRAMBLE_DOCS_ENABLED=true`.
+- Dokumentasi API interaktif: Scramble membuka `/docs/api` hanya di APP_ENV=local. Di instans dev (APP_ENV=staging) `SCRAMBLE_DOCS_ENABLED=true` hanya membuka `/docs/bridging`, lewat gate `viewApiDocs`; lihat "Sandbox siap diakses PUSKOPAD".
 - `scripts/deploy.sh dev [cabang]` / `prod vX.Y.Z`:
   - Prod hanya dari tag rilis.
   - Skrip menolak berjalan bila `BRIDGING_ENVIRONMENT` di `.env` direktori itu tidak cocok dengan target.
@@ -746,7 +746,7 @@ Kontrak API utama 0.20.0; kontrak bridging 0.1.0 (`docs/CHANGELOG-BRIDGING.md`).
 **Kontrak dan dokumentasi**
 - Kontrak bridging didaftarkan lewat `Scramble::registerApi('bridging')` dan diekspor ke `docs/bridging-openapi.json`. CI memeriksa berkas ini seperti `openapi.json`.
 - Respons 401/403/429/503 dari middleware ditambahkan ke setiap operasi lewat transformer, karena Scramble tidak membacanya dari middleware.
-- Dokumentasi interaktif `/docs/bridging` memakai gate yang sama dengan `/docs/api`, jadi hanya terbuka di dev.
+- Dokumentasi interaktif `/docs/bridging` memakai gate `viewApiDocs`, jadi tertutup di prod.
 - `composer openapi` kini memakai `memory_limit=1G`. Dengan batas bawaan 128M, ekspor berhenti diam-diam tanpa pesan dan tanpa menulis berkas.
 ## KB1 — kredit belanja potong gaji (rencana disetujui pemilik proyek, 2026-12-22)
 
@@ -853,6 +853,15 @@ Kontrak bridging 0.8.1, kontrak API 0.27.0.
 - **Risiko:** klien sah yang satu IP dengan pengirim panggilan salah ikut tertahan paling lama satu menit. Bila ada proxy dan `trustProxies` belum diatur, semua pemanggil terbaca sebagai satu IP, jadi pengaturan itu wajib sebelum API dibuka (`docs/DEPLOYMENT.md` §5.4).
 - **Token ditandai 30 hari sebelum habis** (`expires_soon`), lebih awal dari jadwal rotasi 14 hari. Tidak ada email atau notifikasi, karena aplikasi belum punya jalur pengiriman.
 - **Unit kerja** tidak diberi endpoint master, karena bukan data USIPA. Perilaku sinkronnya cukup dicatat di kontrak.
+
+## Sandbox siap diakses PUSKOPAD (disetujui pemilik proyek, 2026-12-25)
+
+Ditemukan saat memasang instans dev tiruan dari clone baru menurut `DEPLOYMENT.md` §12.
+
+- `bridging:sandbox-reset` menolak bila `ADMIN_PASSWORD` kosong, sebelum `migrate:fresh`. Sebelumnya database sudah kosong ketika seeder admin gagal.
+- `/docs/api` tertutup di luar `APP_ENV=local`. Instans dev bisa dibuka siapa pun, sedangkan halaman itu memuat seluruh API internal; tim frontend memakai `openapi.json` di repo.
+- Data sandbox tetap relatif terhadap bulan reset. Reset awal bulan dan token barunya dicatat di panduan, bukan diotomatiskan, karena token harus diserahkan orang lewat saluran aman.
+- Kontrak bridging tetap 0.8.1. 405 `METHOD_NOT_ALLOWED` memang sudah dikirim server dan hanya ditambahkan ke tabel error.
 
 ## Keamanan login (disetujui pemilik proyek, 2026-12-25)
 

@@ -182,7 +182,7 @@ return [
         'token_ttl_days' => (int) env('BRIDGING_TOKEN_TTL_DAYS', 365),
     ],
 
-    // Dokumentasi API interaktif (/docs/api) di luar APP_ENV=local, mis. instans dev. Ditolak di production.
+    // Dokumentasi API bridging (/docs/bridging) di luar APP_ENV=local, mis. instans dev. Ditolak di production.
     'api_docs_enabled' => (bool) env('SCRAMBLE_DOCS_ENABLED', false),
 
     // Password semua akun DemoSeeder (lokal/staging saja; seeder ditolak di production).

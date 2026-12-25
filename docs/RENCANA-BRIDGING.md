@@ -126,7 +126,7 @@ Total sekitar 17 endpoint. Jumlahnya akan dipangkas setelah PUSKOPAD mengonfirma
 | `BRIDGING_ENVIRONMENT` | `sandbox` | `production` |
 | IP yang diizinkan | boleh luas (mis. `0.0.0.0/0`) | hanya IP server PUSKOPAD |
 | Payment gateway | `fake` atau Midtrans sandbox | Midtrans produksi |
-| Dokumentasi interaktif | `/docs/api`, `/docs/bridging` aktif | nonaktif |
+| Dokumentasi interaktif | hanya `/docs/bridging` aktif | nonaktif |
 | Backup | harian, retensi 3 hari | harian, retensi 14 hari + salinan luar server |
 | Reset data | `php artisan bridging:sandbox-reset` (menolak berjalan di production) | tidak ada |
 

@@ -9,6 +9,7 @@ Perubahan kontrak API bridging PUSKOPAD (`/api/bridging/v1`, `docs/bridging-open
 
 **Dokumentasi**
 - `work_unit` anggota: penggantian nama unit kerja tidak mengubah `updated_at`; perlu sinkron ulang berkala bila kolom ini dipakai.
+- Tabel error: 405 `METHOD_NOT_ALLOWED` untuk metode selain `GET`; jawabannya sendiri tidak berubah.
 
 ## 0.8.0 — 2026-12-23 (semua angsuran sekaligus, B6)
 
