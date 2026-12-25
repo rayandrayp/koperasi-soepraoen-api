@@ -863,7 +863,7 @@ Kontrak API 0.28.0. NRP dikenal luas karena juga dipakai untuk login SIMRS.
 - **Login gagal dibatasi per akun**, 60 per 10 menit dari semua IP. Angkanya di atas 50 (5 per menit × 10), supaya satu IP saja tidak bisa menahan akun orang lain. Penyerang dengan dua IP atau lebih masih bisa; jedanya paling lama 10 menit dan bukan kunci permanen.
 - **Username harus sama persis, selain besar/kecil huruf.** Kolom username menyamakan angka lebar penuh (`１`) dengan `1`, sehingga sebelumnya batas 5 per menit bisa dilewati dengan mengganti bentuk angkanya. Bentuk seperti itu kini dijawab sebagai username tidak dikenal.
 - **Password pilihan sendiri** ditolak bila memuat NRP/username atau berupa kata umum yang ditambah angka. Daftar katanya pendek dan ada di `PasswordRules`; pemeriksaan ke layanan luar (`uncompromised`) tidak dipakai agar tidak ada data password yang keluar dari server. Password lama dan password dari seeder tidak diperiksa.
-- **Audit** `auth.login_limited` dicatat sekali saat batas tercapai, bukan untuk setiap kegagalan, agar log tidak bisa dibanjiri.
+- **Audit** `auth.login_limited` dicatat sekali saat batas tercapai, bukan untuk setiap kegagalan, agar log tidak bisa dibanjiri. Untuk akun, username ikut dicatat (0.28.1), karena ID akun saja tidak memberi tahu pengurus siapa yang dicoba. Untuk IP, username tidak dicatat karena yang dicoba bisa banyak.
 - **Password yang sama dengan SIMRS tidak bisa dideteksi.** Frontend menampilkan peringatan di halaman ganti password dan slip.
 
 ## P1 — password anggota massal (rencana disetujui pemilik proyek, 2026-12-24)
