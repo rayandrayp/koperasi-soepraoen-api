@@ -28,7 +28,7 @@ Domain di dokumen ini masih contoh (`koperasi.example`); alamat sebenarnya diber
 
 Token dev tidak berlaku di prod, begitu pula sebaliknya. Periksa `environment` dari `GET /ping` saat aplikasi PUSKOPAD mulai berjalan, agar tidak salah lingkungan.
 
-Saat sandbox direset, semua data dev diganti dan token sandbox lama tidak berlaku lagi. Koperasi akan mengirim token baru.
+Saat sandbox direset, semua data dev diganti dan token sandbox lama tidak berlaku lagi. Koperasi akan mengirim token baru. Reset biasanya dilakukan di awal bulan, karena daftar potongan yang sudah diposting hanya tersedia untuk satu bulan sebelum reset.
 
 ## 3. Autentikasi dan pembatasan
 
@@ -339,6 +339,7 @@ Semua error berbentuk:
 | 403 | `INTEGRATION_FORBIDDEN_IP` | IP pemanggil tidak terdaftar | kirim IP server ke koperasi |
 | 403 | `INTEGRATION_SCOPE_MISSING` | token tidak punya cakupan endpoint itu | minta cakupan tambahan |
 | 404 | `NOT_FOUND` | data (mis. NRP, nomor pinjaman, nomor kredit, atau daftar potongan periode itu) tidak ada | |
+| 405 | `METHOD_NOT_ALLOWED` | metode selain `GET` | pakai `GET`; API ini baca-saja |
 | 409 | `PERIOD_NOT_CLOSED` | periode potong gaji belum diposting, atau bulan laporan toko masih berjalan | ulangi setelah periode selesai, atau kirim `include_open=1` untuk angka sementara |
 | 422 | `VALIDATION_FAILED` | parameter salah; rincian di `errors` | perbaiki parameter |
 | 429 | `TOO_MANY_REQUESTS` | melewati 60 permintaan per menit, atau terlalu banyak panggilan ditolak dari IP itu | tunggu `Retry-After` detik |

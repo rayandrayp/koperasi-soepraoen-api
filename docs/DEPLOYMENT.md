@@ -366,7 +366,8 @@ Keduanya di server RS yang sama, sebagai clone git terpisah, bukan salinan atau 
 | `BRIDGING_ENVIRONMENT` | `sandbox` | `production` |
 | `BRIDGING_ENABLED` | `true` | `false` sampai checklist §12.6 selesai |
 | `SANCTUM_TOKEN_PREFIX` | `rstdev_` | `rstprod_` |
-| `SCRAMBLE_DOCS_ENABLED` | `true` (`/docs/api`) | `false` |
+| `SCRAMBLE_DOCS_ENABLED` | `true` (hanya membuka `/docs/bridging`) | `false` |
+| `ADMIN_PASSWORD` | password khusus dev, **tetap diisi**: dipakai setiap reset sandbox | kosongkan setelah seeding pertama |
 | `PAYMENT_GATEWAY` | `fake` atau Midtrans sandbox (`MIDTRANS_IS_PRODUCTION=false`) | `midtrans`, kunci produksi |
 | `BACKUP_PATH` / `BACKUP_KEEP_DAYS` | `/var/backups/koperasi-dev` / `3` | `/var/backups/koperasi` / `14` |
 | `BACKUP_VERIFY_DATABASE` | `koperasi_dev_restore_check` | `koperasi_restore_check` |
@@ -520,6 +521,8 @@ scripts/bridging-smoke.sh https://dev.koperasi.example/api/bridging/v1 '<token y
 ```
 
 - Reset **menghapus seluruh database dev**, termasuk akun staf dev. Command menolak berjalan bila `APP_ENV=production` atau `BRIDGING_ENVIRONMENT` bukan `sandbox`.
+- `ADMIN_PASSWORD` di `.env` dev harus terisi. Bila kosong, command menolak sebelum menghapus apa pun.
+- **Reset di awal bulan** selama PUSKOPAD masih menguji. Daftar potongan yang sudah diposting hanya dibuat untuk satu bulan sebelum reset, sehingga tanpa reset smoke test gagal setelah bulan berganti. Kabari PUSKOPAD lebih dulu.
 - Setelah reset, token sandbox lama tidak berlaku. Kirim token baru ke PUSKOPAD lewat saluran aman.
 - Kirim ke tim PUSKOPAD: base URL dev, token, `docs/KONTRAK-INTEGRASI-PUSKOPAD.md`, `docs/bridging-openapi.json`, dan `docs/contoh/klien-bridging.php`. Pertanyaan yang perlu mereka jawab lebih dulu: `docs/PERTANYAAN-PUSKOPAD.md`.
 - Smoke test memanggil semua endpoint bridging dan keluar dengan kode 1 pada kegagalan pertama. Tokennya harus punya semua cakupan, seperti token dari `bridging:sandbox-reset`. Butuh `curl` dan `php`.

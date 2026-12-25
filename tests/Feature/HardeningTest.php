@@ -65,11 +65,14 @@ it('mendeteksi konfigurasi production yang tidak aman', function () {
     expect(ProductionGuard::problems($unset))->toBe(['BRIDGING_ENVIRONMENT harus production.']);
 });
 
-it('membuka dokumentasi API di luar local hanya bila SCRAMBLE_DOCS_ENABLED', function (bool $enabled, int $status) {
+it('di luar local hanya membuka dokumentasi bridging, itu pun bila SCRAMBLE_DOCS_ENABLED', function (bool $enabled, int $status) {
     $this->app['env'] = 'staging';
     config(['koperasi.api_docs_enabled' => $enabled]);
 
-    $this->get('/docs/api.json')->assertStatus($status);
+    $this->get('/docs/bridging')->assertStatus($status);
+    $this->get('/docs/bridging.json')->assertStatus($status);
+    $this->get('/docs/api')->assertForbidden();
+    $this->get('/docs/api.json')->assertForbidden();
 })->with([
     'instans dev' => [true, 200],
     'bawaan' => [false, 403],

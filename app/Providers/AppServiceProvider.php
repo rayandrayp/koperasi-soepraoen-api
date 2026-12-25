@@ -90,8 +90,10 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Gate::define('viewReports', fn (User $user) => $user->hasRole(Role::Admin->value));
-        // Scramble membuka /docs/api di APP_ENV=local; di luar itu hanya bila diizinkan konfigurasi (instans dev).
-        Gate::define('viewApiDocs', fn (?User $user = null) => config('koperasi.api_docs_enabled') === true);
+        // Scramble membuka semua dokumentasi di APP_ENV=local. Instans dev dibuka untuk PUSKOPAD, jadi di sana hanya
+        // kontrak bridging yang bisa dibuka, bukan API internal di /docs/api.
+        Gate::define('viewApiDocs', fn (?User $user = null) => config('koperasi.api_docs_enabled') === true
+            && request()->is('docs/bridging', 'docs/bridging.json'));
 
         // Nama pendek untuk referensi mutasi stok dan saldo yang tampil di API (kartu stok).
         Relation::morphMap([
